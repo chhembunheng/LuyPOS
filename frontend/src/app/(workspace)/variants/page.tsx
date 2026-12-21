@@ -1,3 +1,4 @@
+import { Message } from "@/features/preferences/provider";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,7 +21,7 @@ export default async function VariantsPage({ searchParams }: { searchParams: Pro
       readCatalog<CatalogPage<Variant>>(`${route.resource}/${id}`, query),
     ]);
     return <>
-      <Link className="mb-4 inline-block text-sm underline" href={route.page}>Choose a different product</Link>
+      <Link className="mb-4 inline-block text-sm underline" href={route.page}><Message text="Choose a different product" /></Link>
       <VariantsScreen session={session} result={result} productId={id} productName={product.name} query={query.toString()} />
     </>;
   }
@@ -33,27 +34,27 @@ export default async function VariantsPage({ searchParams }: { searchParams: Pro
   }
 
   return <section className="max-w-4xl">
-    <h1 className="text-3xl font-semibold">Variants</h1>
-    <p className="mt-2 text-sm text-slate-600">Choose a product to manage its variants.</p>
+    <h1 className="text-3xl font-semibold"><Message text="Variants" /></h1>
+    <p className="mt-2 text-sm text-muted-foreground"><Message text="Choose a product to manage its variants." /></p>
     <form action={route.page} className="my-5 flex items-end gap-2">
-      <label className="grid gap-1 text-sm font-medium">Search products
+      <label className="grid gap-1 text-sm font-medium"><Message text="Search products" />
         <Input name="search" type="search" maxLength={100} placeholder="Name or SKU" defaultValue={query.get("search") ?? ""} />
       </label>
-      <Button type="submit" variant="outline">Search</Button>
+      <Button type="submit" variant="outline"><Message text="Search" /></Button>
     </form>
-    <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+    <ul className="divide-y divide-border rounded-lg border border-border bg-card">
       {products.items.map((product) =>
-        <li key={product.id}><Link className="flex items-center justify-between gap-4 px-4 py-3 hover:bg-slate-50"
+        <li key={product.id}><Link className="flex items-center justify-between gap-4 px-4 py-3 hover:bg-muted"
           href={`${route.page}?productId=${product.id}`}>
           <span><NameCell {...product} /></span><span className="text-sm">{product.sku}</span>
         </Link></li>)}
-      {products.items.length === 0 && <li className="px-4 py-5">No matching products.</li>}
+      {products.items.length === 0 && <li className="px-4 py-5"><Message text="No matching products." /></li>}
     </ul>
     {(products.page > 1 || products.total > products.page * products.pageSize) &&
       <nav className="mt-4 flex gap-4 text-sm" aria-label="Product pages">
-        {products.page > 1 && <Link className="underline" href={pageLink(products.page - 1)}>Previous</Link>}
-        <span>Page {products.page}</span>
-        {products.total > products.page * products.pageSize && <Link className="underline" href={pageLink(products.page + 1)}>Next</Link>}
+        {products.page > 1 && <Link className="underline" href={pageLink(products.page - 1)}><Message text="Previous" /></Link>}
+        <span><Message text="Page" /> {products.page}</span>
+        {products.total > products.page * products.pageSize && <Link className="underline" href={pageLink(products.page + 1)}><Message text="Next" /></Link>}
       </nav>}
   </section>;
 }

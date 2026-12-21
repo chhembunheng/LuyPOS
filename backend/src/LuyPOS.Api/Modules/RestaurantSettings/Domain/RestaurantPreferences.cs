@@ -14,7 +14,7 @@ public static class RestaurantPreferences
             errors.Add("Tax and service charge must be between 0 and 100 with at most two decimal places.");
         if (!ValidList(methods, ["CASH_USD", "CASH_KHR", "KHQR", "BANK_TRANSFER", "OTHER"]))
             errors.Add("Select at least one supported payment method without duplicates.");
-        if (!ValidList(languages, ["en", "km"]) || !languages.Contains(defaultLanguage))
+        if (!ValidList(languages, ["en", "km", "zh"]) || !languages.Contains(defaultLanguage))
             errors.Add("Choose English or Khmer and enable the default language.");
         if (!TimeZoneInfo.TryConvertIanaIdToWindowsId(timeZone, out _) || !TimeZoneInfo.TryFindSystemTimeZoneById(timeZone, out _))
             errors.Add("Use an IANA time zone, such as Asia/Phnom_Penh.");

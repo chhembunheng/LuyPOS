@@ -1,5 +1,6 @@
 "use client";
 
+import { Message } from "@/features/preferences/provider";
 import type { ColumnDef } from "@tanstack/react-table";
 import axios from "axios";
 import Link from "next/link";
@@ -154,10 +155,10 @@ export function InvoicesScreen({
   return (
     <section className="max-w-7xl space-y-4">
       <header className="flex items-center justify-between gap-4">
-        <h1 className="text-3xl font-semibold">Invoices</h1>
+        <h1 className="text-3xl font-semibold"><Message text="Invoices" /></h1>
         {canOpenWorkspace(employee, cashierWorkspace) && (
           <Button asChild variant="outline">
-            <Link href={posRoute}>Cashier POS</Link>
+            <Link href={posRoute}><Message text="Cashier POS" /></Link>
           </Button>
         )}
       </header>

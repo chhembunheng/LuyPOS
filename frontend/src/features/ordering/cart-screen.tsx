@@ -1,5 +1,6 @@
 "use client";
 
+import { translate } from "@/features/preferences/locale";
 import axios from "axios";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,7 +21,6 @@ export function CartScreen({ context, lang }: { context: OrderingContext; lang: 
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const router = useRouter();
-  const khmer = lang === "km";
   const payload = cartPayload(cart.items);
   const draft = JSON.stringify(payload);
   const quote = review?.draft === draft ? review.quote : undefined;
@@ -77,51 +77,51 @@ export function CartScreen({ context, lang }: { context: OrderingContext; lang: 
   }
 
   return <section>
-    <h1 className="text-3xl font-semibold">{khmer ? "កន្ត្រក" : "Your cart"}</h1>
-    {cart.items.length === 0 && <p className="mt-4 text-sm text-slate-600">{khmer ? "កន្ត្រករបស់អ្នកទទេ។" : "Your cart is empty."}</p>}
+    <h1 className="text-3xl font-semibold">{translate(lang, "Your cart")}</h1>
+    {cart.items.length === 0 && <p className="mt-4 text-sm text-muted-foreground">{translate(lang, "Your cart is empty.")}</p>}
     <div className="my-5 grid gap-3">
-      {cart.items.map((item, index) => <article className="rounded-lg border border-slate-200 bg-white p-4" key={item.key}>
+      {cart.items.map((item, index) => <article className="rounded-lg border border-border bg-card p-4" key={item.key}>
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="font-semibold">{localized(lang, item.name, item.nameKh)}</h2>
             {item.variantName && <p className="text-sm">{localized(lang, item.variantName, item.variantNameKh)}</p>}
-            {item.options.length > 0 && <p className="text-sm text-slate-600">
+            {item.options.length > 0 && <p className="text-sm text-muted-foreground">
               {item.options.map((option) => localized(lang, option.name, option.nameKh)).join(" · ")}
             </p>}
-            {item.instructions && <p className="mt-1 text-sm text-slate-600">{item.instructions}</p>}
+            {item.instructions && <p className="mt-1 text-sm text-muted-foreground">{item.instructions}</p>}
           </div>
           {quote?.items[index] && <span className="font-medium">{formatMoney(quote.items[index].lineTotal, quote.currency, lang)}</span>}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Button size="sm" type="button" variant="outline" aria-label={khmer ? "បន្ថយចំនួន" : "Decrease quantity"}
+          <Button size="sm" type="button" variant="outline" aria-label={translate(lang, "Decrease quantity")}
             disabled={busy || hold || item.quantity <= 1} onClick={() => update((state) => ({ ...state, items: state.items.map((row) =>
               row.key === item.key ? { ...row, quantity: row.quantity - 1 } : row) }))}>−</Button>
           <span className="min-w-6 text-center text-sm">{item.quantity}</span>
-          <Button size="sm" type="button" variant="outline" aria-label={khmer ? "បង្កើនចំនួន" : "Increase quantity"}
+          <Button size="sm" type="button" variant="outline" aria-label={translate(lang, "Increase quantity")}
             disabled={busy || hold || item.quantity >= 50} onClick={() => update((state) => ({ ...state, items: state.items.map((row) =>
               row.key === item.key ? { ...row, quantity: row.quantity + 1 } : row) }))}>+</Button>
           <Button size="sm" type="button" variant="ghost" disabled={busy || hold} className="ml-auto"
             onClick={() => update((state) => ({ ...state, items: state.items.filter((row) => row.key !== item.key) }))}>
-            {khmer ? "ដកចេញ" : "Remove"}
+            {translate(lang, "Remove")}
           </Button>
           {!hold && !busy && accepting && <Button asChild size="sm" variant="ghost">
             <Link href={guestHref(`${guestRoutes.menu}/${item.productId}`, lang, new URLSearchParams({ edit: item.key }))}>
-              {khmer ? "កែប្រែ" : "Edit"}
+              {translate(lang, "Edit")}
             </Link>
           </Button>}
         </div>
       </article>)}
     </div>
-    {quote && <div className="mb-4 rounded-lg border border-slate-200 bg-white p-4"><Totals amounts={quote.amounts} currency={quote.currency} lang={lang} /></div>}
+    {quote && <div className="mb-4 rounded-lg border border-border bg-card p-4"><Totals amounts={quote.amounts} currency={quote.currency} lang={lang} /></div>}
     {notice && <Alert className="mb-4" variant="destructive" role="alert">{notice}</Alert>}
-    {!accepting && !hold && <p className="mb-4 text-sm">{khmer ? "តុនេះបានស្នើសុំវិក្កយបត្រ។" : "This table is no longer accepting orders."}</p>}
+    {!accepting && !hold && <p className="mb-4 text-sm">{translate(lang, "This table is no longer accepting orders.")}</p>}
     <div className="flex flex-wrap gap-2">
       {cart.attempt ? <Button type="button" disabled={busy} onClick={() => void send(cart.attempt!)}>
-        {khmer ? "ព្យាយាមម្ដងទៀត" : "Retry submission"}
+        {translate(lang, "Retry submission")}
       </Button> : cart.items.length > 0 && accepting && (quote ?
-        <Button type="button" disabled={busy} onClick={place}>{khmer ? "បញ្ជូនការកុម្ម៉ង់" : "Place order"}</Button> :
-        <Button type="button" disabled={busy} onClick={() => void reviewPrices()}>{khmer ? "ពិនិត្យតម្លៃ" : "Review prices"}</Button>)}
-      <Button asChild variant="outline"><Link href={guestHref(guestRoutes.menu, lang)}>{khmer ? "មើលបញ្ជីមុខម្ហូប" : "Browse menu"}</Link></Button>
+        <Button type="button" disabled={busy} onClick={place}>{translate(lang, "Place order")}</Button> :
+        <Button type="button" disabled={busy} onClick={() => void reviewPrices()}>{translate(lang, "Review prices")}</Button>)}
+      <Button asChild variant="outline"><Link href={guestHref(guestRoutes.menu, lang)}>{translate(lang, "Browse menu")}</Link></Button>
     </div>
   </section>;
 }

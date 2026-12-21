@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using LuyPOS.Api.Modules.Dining.Application.Contracts;
 using LuyPOS.Api.Modules.Identity.Application.Contracts;
+using LuyPOS.Api.Modules.RestaurantSettings.Application;
 using Npgsql;
 
 namespace LuyPOS.Api.Tests.Integration;
@@ -36,7 +37,13 @@ public sealed partial class RestaurantApiTests
         Assert.Equal("image/png", png.Content.Headers.ContentType!.MediaType);
         Assert.Equal("attachment", png.Content.Headers.ContentDisposition!.DispositionType);
         Assert.Equal(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }, (await png.Content.ReadAsByteArrayAsync())[..8]);
+        var settings = (await owner.GetFromJsonAsync<SettingsRequest>("/api/settings"))!;
+        var saveSettings = await owner.PutAsJsonAsync("/api/settings",
+            settings with { EnabledLanguages = ["en", "km", "zh"], DefaultLanguage = "zh" });
+        Assert.Equal(HttpStatusCode.OK, saveSettings.StatusCode);
         var landing = (await client.GetFromJsonAsync<GuestLanding>($"/api/guest/tables/{token}"))!;
+        Assert.Equal("zh", landing.DefaultLanguage);
+        Assert.Equal(new[] { "en", "km", "zh" }, landing.EnabledLanguages);
         Assert.False(landing.CanJoin);
         Assert.Equal("P01", landing.TableNumber);
 

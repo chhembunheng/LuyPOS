@@ -1,5 +1,6 @@
 "use client";
 
+import { Message, useMessages } from "@/features/preferences/provider";
 import type { Table, Column } from "@tanstack/react-table";
 import { Check, GripVertical, Settings2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,7 @@ export function DataTableViewOptions<TData>({
   columnMapping,
   size = 'default',
 }: DataTableViewOptionsProps<TData>) {
+  const t = useMessages();
   // Get columns that can be hidden
   const columns = React.useMemo(
     () =>
@@ -175,20 +177,20 @@ export function DataTableViewOptions<TData>({
     <Popover>
       <PopoverTrigger asChild>
         <Button
-          aria-label="Toggle columns"
+          aria-label={t("Toggle columns")}
           variant="outline"
           size={size}
           className="hidden sm:inline-flex"
         >
           <Settings2 className="size-4" />
-          View
+          <Message text="View" />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[220px] p-0">
         <Command>
-          <CommandInput placeholder="Search columns..." />
+          <CommandInput placeholder={t("Search columns...")} />
           <CommandList>
-            <CommandEmpty>No columns found.</CommandEmpty>
+            <CommandEmpty><Message text="No columns found." /></CommandEmpty>
             <CommandGroup>
               {orderedColumns.map((column) => (
                 <CommandItem
@@ -223,7 +225,7 @@ export function DataTableViewOptions<TData>({
                 className="justify-center text-center cursor-pointer"
               >
                 <RotateCcw className="mr-2 h-4 w-4" />
-                Reset Column Order
+                <Message text="Reset Column Order" />
               </CommandItem>
             </CommandGroup>
           </CommandList>

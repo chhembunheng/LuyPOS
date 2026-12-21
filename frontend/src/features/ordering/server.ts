@@ -1,4 +1,5 @@
 import "server-only";
+import { chooseLocale } from "@/features/preferences/locale";
 import { notFound, redirect } from "next/navigation";
 import { guestSessionPage } from "@/features/dining/routes";
 import { guestApi } from "@/features/dining/server";
@@ -29,6 +30,5 @@ export function orderQuery(input: Query) {
 }
 
 export function guestLanguage(context: OrderingContext, requested: unknown): GuestLocale {
-  if ((requested === "en" || requested === "km") && context.enabledLanguages.includes(requested)) return requested;
-  return context.defaultLanguage === "km" ? "km" : "en";
+  return chooseLocale(requested, context.defaultLanguage, context.enabledLanguages);
 }

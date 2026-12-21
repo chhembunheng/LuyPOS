@@ -26,12 +26,13 @@ export const cashierWorkspace = { href: posRoute, label: "Cashier POS", permissi
   anyOf: ["order.create", "order.update", "payment.view"] } as const;
 
 export const workspaceGroups = ["Service", "Catalog", "Inventory", "Administration"] as const;
+export type WorkspaceGroup = (typeof workspaceGroups)[number];
 
 type Workspace = {
   href: string;
   label: string;
   permission: string;
-  group?: (typeof workspaceGroups)[number];
+  group?: WorkspaceGroup;
   anyOf?: readonly string[];
 };
 

@@ -1,3 +1,4 @@
+import { translate } from "@/features/preferences/locale";
 import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,6 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
   const query = orderQuery(input);
   const menu = await readGuestOrdering<Menu>(`menu?${query}`);
   const lang = guestLanguage(menu, input.lang);
-  const khmer = lang === "km";
 
   function categoryLink(categoryId?: number) {
     const next = new URLSearchParams(query);
@@ -29,20 +29,20 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
   }
 
   return <GuestFrame context={menu} lang={lang} page={guestRoutes.menu}>
-    <h1 className="text-3xl font-semibold">{khmer ? "បញ្ជីមុខម្ហូប" : "Menu"}</h1>
-    {menu.sessionStatus === "BILL_REQUESTED" && <p className="mt-3 rounded-md bg-amber-100 p-3 text-sm">
-      {khmer ? "តុនេះបានស្នើសុំវិក្កយបត្រ។" : "The bill has been requested for this table."}
+    <h1 className="text-3xl font-semibold">{translate(lang, "Menu")}</h1>
+    {menu.sessionStatus === "BILL_REQUESTED" && <p className="mt-3 rounded-md bg-warning-surface p-3 text-sm">
+      {translate(lang, "The bill has been requested for this table.")}
     </p>}
     <form action={guestRoutes.menu} className="my-4 flex gap-2">
       <input type="hidden" name="lang" value={lang} />
       {query.has("categoryId") && <input type="hidden" name="categoryId" value={query.get("categoryId")!} />}
-      <Input type="search" name="search" aria-label={khmer ? "ស្វែងរកមុខម្ហូប" : "Search menu"} maxLength={100}
-        placeholder={khmer ? "ស្វែងរកមុខម្ហូប" : "Search menu"} defaultValue={query.get("search") ?? ""} />
-      <Button type="submit" variant="outline">{khmer ? "ស្វែងរក" : "Search"}</Button>
+      <Input type="search" name="search" aria-label={translate(lang, "Search menu")} maxLength={100}
+        placeholder={translate(lang, "Search menu")} defaultValue={query.get("search") ?? ""} />
+      <Button type="submit" variant="outline">{translate(lang, "Search")}</Button>
     </form>
-    <nav className="sticky top-0 z-10 -mx-4 mb-4 flex gap-2 overflow-x-auto bg-[#f6f5ee] px-4 py-2" aria-label={khmer ? "ប្រភេទ" : "Categories"}>
+    <nav className="sticky top-0 z-10 -mx-4 mb-4 flex gap-2 overflow-x-auto bg-background px-4 py-2" aria-label={translate(lang, "Categories")}>
       <Button asChild size="sm" variant={query.has("categoryId") ? "outline" : "secondary"}>
-        <Link href={categoryLink()}>{khmer ? "ទាំងអស់" : "All"}</Link>
+        <Link href={categoryLink()}>{translate(lang, "All")}</Link>
       </Button>
       {menu.categories.map((item) => <Button asChild size="sm" key={item.id}
         variant={query.get("categoryId") === String(item.id) ? "secondary" : "outline"}>
@@ -51,22 +51,22 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
     </nav>
     <div className="grid gap-3 sm:grid-cols-2">
       {menu.products.map((item) => <Link key={item.id} href={guestHref(`${guestRoutes.menu}/${item.id}`, lang)}
-        className="flex min-h-28 gap-3 rounded-xl border border-slate-200 bg-white p-3 hover:border-[#DC8C5A]">
+        className="flex min-h-28 gap-3 rounded-xl border border-border bg-card p-3 hover:border-ring">
         {item.imageUrl && <Image src={item.imageUrl} alt="" width={90} height={90} unoptimized referrerPolicy="no-referrer"
           className="size-[90px] shrink-0 rounded-md object-cover" />}
         <div className="min-w-0">
           <h2 className="font-semibold">{localized(lang, item.name, item.nameKh)}</h2>
-          <p className="line-clamp-2 text-sm text-slate-600">{localized(lang, item.description ?? "", item.descriptionKh)}</p>
+          <p className="line-clamp-2 text-sm text-muted-foreground">{localized(lang, item.description ?? "", item.descriptionKh)}</p>
           <p className="mt-1 text-sm font-medium">{formatMoney(item.unitPrice, menu.currency, lang)}
-            {item.soldOut ? (khmer ? " · អស់ពីស្តុក" : " · Sold out") : ""}</p>
+            {item.soldOut ? (translate(lang, " · Sold out")) : ""}</p>
         </div>
       </Link>)}
-      {menu.products.length === 0 && <p className="rounded-lg bg-white p-4 text-sm">{khmer ? "រកមិនឃើញមុខម្ហូប។" : "No matching menu items."}</p>}
+      {menu.products.length === 0 && <p className="rounded-lg bg-card p-4 text-sm">{translate(lang, "No matching menu items.")}</p>}
     </div>
     {(menu.page > 1 || menu.total > menu.page * menu.pageSize) && <nav className="mt-5 flex items-center gap-4 text-sm" aria-label="Menu pages">
-      {menu.page > 1 && <Link className="underline" href={pageLink(menu.page - 1)}>{khmer ? "មុន" : "Previous"}</Link>}
-      <span>{khmer ? "ទំព័រ" : "Page"} {menu.page}</span>
-      {menu.total > menu.page * menu.pageSize && <Link className="underline" href={pageLink(menu.page + 1)}>{khmer ? "បន្ទាប់" : "Next"}</Link>}
+      {menu.page > 1 && <Link className="underline" href={pageLink(menu.page - 1)}>{translate(lang, "Previous")}</Link>}
+      <span>{translate(lang, "Page")} {menu.page}</span>
+      {menu.total > menu.page * menu.pageSize && <Link className="underline" href={pageLink(menu.page + 1)}>{translate(lang, "Next")}</Link>}
     </nav>}
   </GuestFrame>;
 }

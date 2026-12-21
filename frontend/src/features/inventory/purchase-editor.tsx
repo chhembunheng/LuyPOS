@@ -1,5 +1,7 @@
 "use client";
 
+import { Message, useMessages } from "@/features/preferences/provider";
+import { FieldSelect, SelectOption } from "@/components/field-select";
 import axios from "axios";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -19,6 +21,7 @@ type DraftLine = { product: ProductOption; quantity: string; cost: string };
 export function PurchaseEditor({ employee, initial, initialSuppliers, initialProducts, today }: {
   employee: EmployeeSession; initial?: Purchase; initialSuppliers: SupplierOption[]; initialProducts: ProductOptions; today: string;
 }) {
+  const t = useMessages();
   const router = useRouter();
   const [purchase, setPurchase] = useState(initial);
   const [suppliers, setSuppliers] = useState(initialSuppliers);
@@ -90,83 +93,83 @@ export function PurchaseEditor({ employee, initial, initialSuppliers, initialPro
   return <section className="max-w-6xl space-y-4">
     <header className="flex flex-wrap justify-between gap-3">
       <div><h1 className="text-3xl font-semibold">{purchase?.number ?? "New purchase"}</h1>
-        {purchase && <p className="text-sm text-slate-600">{readable(purchase.status)} · {purchase.supplierName} · {purchase.purchaseDate}</p>}
+        {purchase && <p className="text-sm text-muted-foreground">{readable(purchase.status)} · {purchase.supplierName} · {purchase.purchaseDate}</p>}
       </div>
-      <Button asChild variant="outline"><Link href={inventoryRoutes.purchases}>Back to purchases</Link></Button>
+      <Button asChild variant="outline"><Link href={inventoryRoutes.purchases}><Message text="Back to purchases" /></Link></Button>
     </header>
     <InventoryNav employee={employee} current={inventoryRoutes.purchases} />
     {error && <Alert variant="destructive" role="alert">{error}</Alert>}
     {message && <Alert variant="success" role="status">{message}</Alert>}
-    {edit && <form onSubmit={save} className="space-y-4 rounded-lg border bg-white p-4">
+    {edit && <form onSubmit={save} className="space-y-4 rounded-lg border bg-card p-4">
       <fieldset disabled={busy} className="space-y-4">
         <div className="grid gap-3 md:grid-cols-2">
-          <label className="grid gap-1 text-sm">Supplier
-            <select className={inputClass} required value={selectedSupplier?.id ?? ""} onChange={event => {
-              setSelectedSupplier(supplierOptions.find(option => option.id === Number(event.target.value)) ?? null); setDirty(true);
+          <label className="grid gap-1 text-sm"><Message text="Supplier" />
+            <FieldSelect required value={selectedSupplier?.id ?? ""} onValueChange={selectedValue => {
+              setSelectedSupplier(supplierOptions.find(option => option.id === Number(selectedValue)) ?? null); setDirty(true);
             }}>
-              <option value="">Choose an active supplier</option>
-              {supplierOptions.map(item => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}
-            </select>
+              <SelectOption value=""><Message text="Choose an active supplier" /></SelectOption>
+              {supplierOptions.map(item => <SelectOption key={item.id} value={item.id}>{item.code} · {item.name}</SelectOption>)}
+            </FieldSelect>
           </label>
           <div className="flex items-end gap-2">
-            <input className={`${inputClass} w-full`} maxLength={100} aria-label="Find supplier" placeholder="Find supplier" value={supplierSearch} onChange={event => setSupplierSearch(event.target.value)} />
+            <input className={`${inputClass} w-full`} maxLength={100} aria-label={t("Find supplier")} placeholder={t("Find supplier")} value={supplierSearch} onChange={event => setSupplierSearch(event.target.value)} />
             <Button type="button" variant="outline" onClick={() => void run(async () => {
               const result = await axios.get<Page<SupplierOption>>(restaurantApi("purchases/suppliers"), { params: { search: supplierSearch } });
               setSuppliers(result.data.items);
-            })}>Find</Button>
+            })}><Message text="Find" /></Button>
           </div>
-          <label className="grid gap-1 text-sm">Purchase date<input className={inputClass} type="date" required value={date}
+          <label className="grid gap-1 text-sm"><Message text="Purchase date" /><input className={inputClass} type="date" required value={date}
             onChange={event => { setDate(event.target.value); setDirty(true); }} /></label>
-          <label className="grid gap-1 text-sm">Supplier document reference<input className={inputClass} maxLength={100} value={reference}
+          <label className="grid gap-1 text-sm"><Message text="Supplier document reference" /><input className={inputClass} maxLength={100} value={reference}
             onChange={event => { setReference(event.target.value); setDirty(true); }} /></label>
         </div>
-        <label className="grid gap-1 text-sm">Notes<textarea className={`${inputClass} py-2`} maxLength={500} value={notes}
+        <label className="grid gap-1 text-sm"><Message text="Notes" /><textarea className={`${inputClass} py-2`} maxLength={500} value={notes}
           onChange={event => { setNotes(event.target.value); setDirty(true); }} /></label>
         <div className="flex flex-wrap items-end gap-2 border-t pt-3">
-          <input className={inputClass} aria-label="Find DIRECT product" placeholder="Find product or SKU" maxLength={100}
+          <input className={inputClass} aria-label="Find DIRECT product" placeholder={t("Find product or SKU")} maxLength={100}
             value={productSearch} onChange={event => setProductSearch(event.target.value)} />
           <Button type="button" variant="outline" onClick={() => void run(async () => {
             const result = await axios.get<ProductOptions>(restaurantApi("purchases/products"), { params: { search: productSearch } });
             setProducts(result.data.items); setProductId("");
-          })}>Find products</Button>
-          <select className={inputClass} aria-label="Add DIRECT product" value={productId} onChange={event => setProductId(event.target.value)}>
-            <option value="">Choose a DIRECT product</option>
-            {available.map(item => <option key={item.id} value={item.id}>{item.sku} · {item.name}</option>)}
-          </select>
+          })}><Message text="Find products" /></Button>
+          <FieldSelect aria-label={t("Add DIRECT product")} value={productId} onValueChange={selectedValue => setProductId(selectedValue)}>
+            <SelectOption value=""><Message text="Choose a DIRECT product" /></SelectOption>
+            {available.map(item => <SelectOption key={item.id} value={item.id}>{item.sku} · {item.name}</SelectOption>)}
+          </FieldSelect>
           <Button type="button" disabled={!productId || lines.length >= 100} onClick={() => {
             const product = available.find(item => item.id === Number(productId));
             if (product) { setLines([...lines, { product, quantity: "1", cost: "" }]); setProductId(""); setDirty(true); }
-          }}>Add line</Button>
+          }}><Message text="Add line" /></Button>
         </div>
         {lines.map(line => <div key={line.product.id} className="grid items-end gap-2 rounded border p-3 md:grid-cols-[1fr_8rem_10rem_auto]">
-          <p className="font-medium">{line.product.name}<small className="block text-slate-600">{line.product.sku}</small></p>
-          <label className="grid gap-1 text-sm">Quantity<input type="number" className={inputClass} min={1} max={2147483647} required value={line.quantity}
+          <p className="font-medium">{line.product.name}<small className="block text-muted-foreground">{line.product.sku}</small></p>
+          <label className="grid gap-1 text-sm"><Message text="Quantity" /><input type="number" className={inputClass} min={1} max={2147483647} required value={line.quantity}
             onChange={event => { setLines(lines.map(item => item === line ? { ...item, quantity: event.target.value } : item)); setDirty(true); }} /></label>
-          <label className="grid gap-1 text-sm">Unit cost ({currency})<input type="number" className={inputClass} min={0} step="0.01" required value={line.cost}
+          <label className="grid gap-1 text-sm"><Message text="Unit cost (" />{currency})<input type="number" className={inputClass} min={0} step="0.01" required value={line.cost}
             onChange={event => { setLines(lines.map(item => item === line ? { ...item, cost: event.target.value } : item)); setDirty(true); }} /></label>
-          <Button variant="outline" type="button" onClick={() => { setLines(lines.filter(item => item !== line)); setDirty(true); }}>Remove</Button>
+          <Button variant="outline" type="button" onClick={() => { setLines(lines.filter(item => item !== line)); setDirty(true); }}><Message text="Remove" /></Button>
         </div>)}
-        <Button type="submit" disabled={!lines.length || !selectedSupplier || !dirty}>Save draft</Button>
+        <Button type="submit" disabled={!lines.length || !selectedSupplier || !dirty}><Message text="Save draft" /></Button>
       </fieldset>
     </form>}
     {purchase && <>
       <div className={cardClass}><table className={tableClass}>
-        <thead className="bg-slate-50"><tr>{["Saved lines", "Quantity", "Unit cost", "Line total"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+        <thead className="bg-muted"><tr>{["Saved lines", "Quantity", "Unit cost", "Line total"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
         <tbody className="divide-y">{purchase.items.map(line => <tr key={line.id}><th scope="row">{line.productName} · {line.sku}</th>
           <td>{line.quantity}</td><td>{money(line.unitCost, currency)}</td><td>{money(line.total, currency)}</td></tr>)}</tbody>
-      </table><p className="border-t p-3 font-semibold">Total {money(purchase.total, currency)}</p></div>
-      {purchase.reference && <p>Supplier reference {purchase.reference}</p>}
-      {purchase.receivedAt && <p>Received {receiptDate(purchase.receivedAt)}</p>}
-      {purchase.cancellationReason && <p>Cancellation reason · {purchase.cancellationReason}</p>}
+      </table><p className="border-t p-3 font-semibold"><Message text="Total" /> {money(purchase.total, currency)}</p></div>
+      {purchase.reference && <p><Message text="Supplier reference" /> {purchase.reference}</p>}
+      {purchase.receivedAt && <p><Message text="Received" /> {receiptDate(purchase.receivedAt)}</p>}
+      {purchase.cancellationReason && <p><Message text="Cancellation reason ·" /> {purchase.cancellationReason}</p>}
       {draft && <div className="flex flex-wrap gap-2">
-        {can(employee, "purchase.receive") && <Button type="button" disabled={busy || dirty} onClick={() => action("receive")}>Receive purchase</Button>}
-        {can(employee, "purchase.cancel") && <Button type="button" variant="outline" disabled={busy || dirty} onClick={() => setCancelReason("")}>Cancel draft</Button>}
+        {can(employee, "purchase.receive") && <Button type="button" disabled={busy || dirty} onClick={() => action("receive")}><Message text="Receive purchase" /></Button>}
+        {can(employee, "purchase.cancel") && <Button type="button" variant="outline" disabled={busy || dirty} onClick={() => setCancelReason("")}><Message text="Cancel draft" /></Button>}
       </div>}
       {draft && cancelReason !== null && <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); action("cancel"); }}>
-        <label className="grid gap-1 text-sm">Cancellation reason<input className={inputClass} required maxLength={300} value={cancelReason}
+        <label className="grid gap-1 text-sm"><Message text="Cancellation reason" /><input className={inputClass} required maxLength={300} value={cancelReason}
           onChange={event => setCancelReason(event.target.value)} /></label>
-        <Button type="submit" disabled={busy || dirty}>Confirm cancellation</Button>
-        <Button type="button" variant="outline" onClick={() => setCancelReason(null)}>Keep draft</Button>
+        <Button type="submit" disabled={busy || dirty}><Message text="Confirm cancellation" /></Button>
+        <Button type="button" variant="outline" onClick={() => setCancelReason(null)}><Message text="Keep draft" /></Button>
       </form>}
     </>}
   </section>;

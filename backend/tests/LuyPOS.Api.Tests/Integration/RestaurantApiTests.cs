@@ -91,12 +91,14 @@ public sealed partial class RestaurantApiTests : IAsyncLifetime
         var save = await owner.PutAsJsonAsync("/api/settings", options with
         {
             NameEn = "Market Cafe", NameKh = "ហាងកាហ្វេ", UsdToKhrRate = 4150.25m,
-            Currency = "KHR", DefaultLanguage = "km", AutoConfirmOrders = true
+            Currency = "KHR", DefaultLanguage = "zh", EnabledLanguages = ["en", "km", "zh"], AutoConfirmOrders = true
         });
         Assert.Equal(HttpStatusCode.OK, save.StatusCode);
         var updated = (await save.Content.ReadFromJsonAsync<SettingsRequest>())!;
         Assert.NotEqual(options.Version, updated.Version);
         Assert.Equal("ហាងកាហ្វេ", updated.NameKh);
+        Assert.Equal("zh", updated.DefaultLanguage);
+        Assert.Equal(new[] { "en", "km", "zh" }, updated.EnabledLanguages);
         Assert.Equal(HttpStatusCode.Conflict, (await owner.PutAsJsonAsync("/api/settings", options)).StatusCode);
         Assert.Equal(4150.25m, (await owner.GetFromJsonAsync<SettingsRequest>("/api/settings"))!.UsdToKhrRate);
     }

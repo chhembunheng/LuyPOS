@@ -1,5 +1,7 @@
 "use client";
 
+import { Message, useMessages } from "@/features/preferences/provider";
+import { FieldSelect, SelectOption } from "@/components/field-select";
 import axios from "axios";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
@@ -16,16 +18,17 @@ import { billingApi, invoicePage, invoiceRoute, restaurantApi, waiterRoute } fro
 import type { Invoice } from "./types";
 
 const statusStyle: Record<string, string> = {
-  AVAILABLE: "border-emerald-200 bg-emerald-50", OCCUPIED: "border-blue-200 bg-blue-50",
-  BILL_REQUESTED: "border-orange-200 bg-orange-50", CLEANING: "border-violet-200 bg-violet-50",
-  OUT_OF_SERVICE: "border-slate-200 bg-slate-100",
+  AVAILABLE: "border-success-border bg-success-surface", OCCUPIED: "border-info-border bg-info-surface",
+  BILL_REQUESTED: "border-warning-border bg-accent", CLEANING: "border-info-border bg-info-surface",
+  OUT_OF_SERVICE: "border-border bg-muted",
 };
 const pageSize = 48;
-const inputClass = "min-h-11 rounded-md border border-slate-300 bg-white px-3";
+const inputClass = "min-h-11 rounded-md border border-input bg-card px-3";
 
 export function CashierPos({ employee, initial, areas }: {
   employee: EmployeeSession; initial: DiningPage<DiningTable>; areas: AreaOption[];
 }) {
+  const t = useMessages();
   const [page, setPage] = useState(initial);
   const [area, setArea] = useState("");
   const [selected, setSelected] = useState<number | null>(null);
@@ -128,96 +131,96 @@ export function CashierPos({ employee, initial, areas }: {
 
   return <section className="space-y-5">
     <header className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-3xl font-semibold">Cashier POS</h1>
-      {hasInvoice && <Button variant="outline" asChild><Link href={invoiceRoute}>Invoice history</Link></Button>}
+      <h1 className="text-3xl font-semibold"><Message text="Cashier POS" /></h1>
+      {hasInvoice && <Button variant="outline" asChild><Link href={invoiceRoute}><Message text="Invoice history" /></Link></Button>}
     </header>
     {error && <Alert variant="destructive" role="alert">{error}</Alert>}
     <div className="grid gap-5 lg:grid-cols-[minmax(14rem,21rem)_1fr]">
       <section className="space-y-3">
-        <select className={`${inputClass} w-full`} aria-label="Dining area" value={area} onChange={event => {
-          const next = event.target.value;
+        <FieldSelect aria-label={t("Dining area")} value={area} onValueChange={selectedValue => {
+          const next = selectedValue;
           setArea(next);
           select(null);
           void run(() => loadTables(1, next));
         }}>
-          <option value="">All dining areas</option>
-          {areas.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
-        {!page.items.length && <p>No tables in this area.</p>}
+          <SelectOption value=""><Message text="All dining areas" /></SelectOption>
+          {areas.map(item => <SelectOption key={item.id} value={item.id}>{item.name}</SelectOption>)}
+        </FieldSelect>
+        {!page.items.length && <p><Message text="No tables in this area." /></p>}
         <div className="grid grid-cols-2 gap-2">
           {page.items.map(item => <button key={item.id} type="button" aria-pressed={selected === item.id} disabled={busy}
-            className={`min-h-24 rounded-lg border p-3 text-left ${statusStyle[item.state] ?? "bg-white"} ${selected === item.id ? "ring-2 ring-orange-500" : ""}`}
+            className={`min-h-24 rounded-lg border p-3 text-left ${statusStyle[item.state] ?? "bg-card"} ${selected === item.id ? "ring-2 ring-ring" : ""}`}
             onClick={() => select(item)}>
             <strong className="block text-lg">{item.number}</strong>
             <span className="block truncate text-sm">{item.displayName}</span>
             <span className="text-xs">{readable(item.state)}</span>
           </button>)}
         </div>
-        <nav className="flex gap-2" aria-label="Table pages">
-          {page.page > 1 && <Button variant="outline" size="sm" disabled={busy} onClick={() => { select(null); void run(() => loadTables(page.page - 1, area)); }}>Previous</Button>}
+        <nav className="flex gap-2" aria-label={t("Table pages")}>
+          {page.page > 1 && <Button variant="outline" size="sm" disabled={busy} onClick={() => { select(null); void run(() => loadTables(page.page - 1, area)); }}><Message text="Previous" /></Button>}
           {page.page * page.pageSize < page.total && <Button variant="outline" size="sm" disabled={busy}
-            onClick={() => { select(null); void run(() => loadTables(page.page + 1, area)); }}>Next</Button>}
+            onClick={() => { select(null); void run(() => loadTables(page.page + 1, area)); }}><Message text="Next" /></Button>}
         </nav>
       </section>
-      <section className="min-w-0 rounded-xl border bg-slate-50 p-4">
-        {!table && <p>Select a table to open it, enter orders, or start checkout.</p>}
+      <section className="min-w-0 rounded-xl border bg-muted p-4">
+        {!table && <p><Message text="Select a table to open it, enter orders, or start checkout." /></p>}
         {table && <div className="space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div><h2 className="text-xl font-semibold">Table {table.number}</h2>
-              <p className="text-sm text-slate-600">{table.areaName} · {readable(table.state)}</p></div>
+            <div><h2 className="text-xl font-semibold"><Message text="Table" /> {table.number}</h2>
+              <p className="text-sm text-muted-foreground">{table.areaName} · {readable(table.state)}</p></div>
             <div className="flex flex-wrap gap-2">
               {table.state === "AVAILABLE" && can(employee, "table.open") && <Button type="button" disabled={busy} onClick={() => void run(async () => {
                 const result = await axios.post<IssuedPin>(restaurantApi(`tables/${table.id}/sessions`), {});
                 setPin(result.data);
                 await loadTables(page.page, area);
-              })}>Open table</Button>}
+              })}><Message text="Open table" /></Button>}
               {seating?.status === "OPEN" && can(employee, "table.bill") && <Button type="button" disabled={busy} variant="outline"
                 onClick={() => void run(async () => {
                   await axios.post(restaurantApi(`table-sessions/${seating.id}/bill`));
                   setShowMenu(false);
                   await loadTables(page.page, area);
-                })}>Request bill</Button>}
-              {seating && hasOrders && <Button variant="outline" asChild><Link href={`${orderRoute.page}?sessionId=${seating.id}`}>All table orders</Link></Button>}
-              {can(employee, "service.view") && <Button variant="outline" asChild><Link href={waiterRoute}>Waiter</Link></Button>}
+                })}><Message text="Request bill" /></Button>}
+              {seating && hasOrders && <Button variant="outline" asChild><Link href={`${orderRoute.page}?sessionId=${seating.id}`}><Message text="All table orders" /></Link></Button>}
+              {can(employee, "service.view") && <Button variant="outline" asChild><Link href={waiterRoute}><Message text="Waiter" /></Link></Button>}
             </div>
           </div>
-          {pin && pin.session.id === seating?.id && <Alert role="status">Guest PIN <strong className="ml-2 font-mono tracking-widest">{pin.pin}</strong></Alert>}
+          {pin && pin.session.id === seating?.id && <Alert role="status"><Message text="Guest PIN" /> <strong className="ml-2 font-mono tracking-widest">{pin.pin}</strong></Alert>}
           {information && <Alert role="status">{information}</Alert>}
           {seating && <>
-            {orderPage && <div className="divide-y rounded-lg border bg-white">
+            {orderPage && <div className="divide-y rounded-lg border bg-card">
               {orderPage.items.slice(0, 10).map(order => <div key={order.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
                 <div><strong>{order.number}</strong><span className="ml-2">{readable(order.status)}</span>
-                  <p className="text-slate-600">{order.items.map(item => `${item.quantity} × ${item.name}`).join(", ")}</p></div>
+                  <p className="text-muted-foreground">{order.items.map(item => `${item.quantity} × ${item.name}`).join(", ")}</p></div>
                 <div className="flex items-center gap-2"><span>{money(order.amounts.total, order.currency)}</span>
                   {order.status === "PENDING" && can(employee, "order.confirm") && <Button size="sm" type="button" disabled={busy}
                     onClick={() => void run(async () => {
                       await axios.post(restaurantApi(`orders/${order.id}/confirm`));
                       await loadTables(page.page, area);
-                    })}>Confirm</Button>}</div>
+                    })}><Message text="Confirm" /></Button>}</div>
               </div>)}
-              {!orderPage.items.length && <p className="p-3 text-sm">No orders at this table yet.</p>}
+              {!orderPage.items.length && <p className="p-3 text-sm"><Message text="No orders at this table yet." /></p>}
             </div>}
             {seating.status === "OPEN" && (canEdit || canCreate) && !showMenu && <Button type="button" disabled={busy}
               onClick={() => void run(async () => {
                 const result = await axios.get<Menu>(restaurantApi(billingApi.menu(seating.id)));
                 setMenu(result.data);
                 setShowMenu(true);
-              })}>Manual order</Button>}
+              })}><Message text="Manual order" /></Button>}
             {productView && <ManualCart key={seating.id} sessionId={seating.id} initial={menu} canCreate={canCreate} canEdit={canEdit} onSaved={orderSaved} />}
-            {invoice ? <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-white p-3">
-              <p><strong>{invoice.number}</strong> · Balance {money(invoice.balance, invoice.currency)}</p>
-              <Button asChild><Link href={invoicePage(invoice.id)}>Open invoice</Link></Button>
-            </div> : hasInvoice && can(employee, "payment.create") && <form className="space-y-3 rounded-lg border bg-white p-3" onSubmit={issueInvoice}>
-              <h3 className="font-semibold">Issue invoice</h3>
-              <p className="text-sm text-slate-600">Serve or resolve all active orders before issuing the invoice.</p>
+            {invoice ? <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-3">
+              <p><strong>{invoice.number}</strong> <Message text="· Balance" /> {money(invoice.balance, invoice.currency)}</p>
+              <Button asChild><Link href={invoicePage(invoice.id)}><Message text="Open invoice" /></Link></Button>
+            </div> : hasInvoice && can(employee, "payment.create") && <form className="space-y-3 rounded-lg border bg-card p-3" onSubmit={issueInvoice}>
+              <h3 className="font-semibold"><Message text="Issue invoice" /></h3>
+              <p className="text-sm text-muted-foreground"><Message text="Serve or resolve all active orders before issuing the invoice." /></p>
               {can(employee, "discount.apply") && <div className="grid gap-2 md:grid-cols-2">
-                <label className="grid gap-1 text-sm">Discount in order currency
+                <label className="grid gap-1 text-sm"><Message text="Discount in order currency" />
                   <input type="number" min="0" step="0.01" className={inputClass} value={discount} onChange={event => setDiscount(event.target.value)} /></label>
-                <label className="grid gap-1 text-sm">Discount reason
+                <label className="grid gap-1 text-sm"><Message text="Discount reason" />
                   <input className={inputClass} maxLength={300} required={Number(discount) > 0} value={discountReason}
                     onChange={event => setDiscountReason(event.target.value)} /></label>
               </div>}
-              <Button type="submit" variant="secondary" disabled={busy}>Issue invoice</Button>
+              <Button type="submit" variant="secondary" disabled={busy}><Message text="Issue invoice" /></Button>
             </form>}
           </>}
         </div>}

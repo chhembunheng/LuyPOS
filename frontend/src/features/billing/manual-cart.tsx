@@ -1,5 +1,7 @@
 "use client";
 
+import { Message, useMessages } from "@/features/preferences/provider";
+import { FieldSelect, SelectOption } from "@/components/field-select";
 import axios from "axios";
 import { useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -10,11 +12,12 @@ import { money } from "./display";
 import { billingApi, restaurantApi } from "./routes";
 
 type Entry = { line: LineInput; label: string };
-const inputClass = "min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2";
+const inputClass = "min-h-11 w-full rounded-md border border-input bg-card px-3 py-2";
 
 export function ManualCart({ sessionId, initial, canCreate, canEdit, onSaved }: {
   sessionId: number; initial: Menu; canCreate: boolean; canEdit: boolean; onSaved: (order: Order) => void;
 }) {
+  const t = useMessages();
   const [menu, setMenu] = useState(initial);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
@@ -76,17 +79,17 @@ export function ManualCart({ sessionId, initial, canCreate, canEdit, onSaved }: 
     });
   }
 
-  return <section className="grid gap-4 xl:grid-cols-[1fr_20rem]" aria-label="Manual order">
+  return <section className="grid gap-4 xl:grid-cols-[1fr_20rem]" aria-label={t("Manual order")}>
     <div className="min-w-0 space-y-3">
       {error && <Alert variant="destructive" role="alert">{error}</Alert>}
       <form className="flex flex-wrap gap-2" onSubmit={event => { event.preventDefault(); searchMenu(); }}>
-        <input className={`${inputClass} min-w-36 flex-1`} aria-label="Search menu" placeholder="Search menu" value={search}
+        <input className={`${inputClass} min-w-36 flex-1`} aria-label={t("Search menu")} placeholder={t("Search menu")} value={search}
           onChange={event => setSearch(event.target.value)} maxLength={100} />
-        <Button disabled={busy} type="submit" variant="outline">Search</Button>
+        <Button disabled={busy} type="submit" variant="outline"><Message text="Search" /></Button>
       </form>
       {menu.categories.length > 0 && <div className="flex flex-wrap gap-2">
         <Button variant={category === "" ? "secondary" : "outline"} size="sm" type="button" disabled={busy}
-          onClick={() => { setCategory(""); searchMenu(1, ""); }}>All</Button>
+          onClick={() => { setCategory(""); searchMenu(1, ""); }}><Message text="All" /></Button>
         {menu.categories.map(item => <Button type="button" key={item.id} disabled={busy} size="sm"
           variant={category === String(item.id) ? "secondary" : "outline"}
           onClick={() => { setCategory(String(item.id)); searchMenu(1, String(item.id)); }}>{item.name}</Button>)}
@@ -94,25 +97,25 @@ export function ManualCart({ sessionId, initial, canCreate, canEdit, onSaved }: 
       {product && <LineEditor key={product.product.id} product={product} currency={menu.currency} onClose={() => setProduct(null)}
         onAdd={line => { edited([...cart, { line, label: product.product.name }]); setProduct(null); }} />}
       <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
-        {menu.products.map(item => <button className="min-h-24 rounded-lg border bg-white p-3 text-left enabled:hover:border-orange-400 disabled:opacity-55"
+        {menu.products.map(item => <button className="min-h-24 rounded-lg border bg-card p-3 text-left enabled:hover:border-ring disabled:opacity-55"
           key={item.id} type="button" onClick={() => void openProduct(item.id)} disabled={busy || uncertain || cart.length >= 30 || (!canCreate && replaceOrderId === null)}>
           <span className="block font-semibold">{item.name}</span>
-          <span className="text-sm text-slate-600">{item.soldOut && replaceOrderId === null ? "Check stock · " : ""}{money(item.unitPrice, menu.currency)}</span>
+          <span className="text-sm text-muted-foreground">{item.soldOut && replaceOrderId === null ? "Check stock · " : ""}{money(item.unitPrice, menu.currency)}</span>
         </button>)}
       </div>
-      {!menu.products.length && <p>No menu products match the selection.</p>}
+      {!menu.products.length && <p><Message text="No menu products match the selection." /></p>}
       <div className="flex gap-2">
-        {menu.page > 1 && <Button disabled={busy} type="button" variant="outline" onClick={() => searchMenu(menu.page - 1)}>Previous</Button>}
-        {menu.page * menu.pageSize < menu.total && <Button disabled={busy} type="button" variant="outline" onClick={() => searchMenu(menu.page + 1)}>Next</Button>}
+        {menu.page > 1 && <Button disabled={busy} type="button" variant="outline" onClick={() => searchMenu(menu.page - 1)}><Message text="Previous" /></Button>}
+        {menu.page * menu.pageSize < menu.total && <Button disabled={busy} type="button" variant="outline" onClick={() => searchMenu(menu.page + 1)}><Message text="Next" /></Button>}
       </div>
     </div>
-    <div className="space-y-3 rounded-lg border bg-white p-4">
+    <div className="space-y-3 rounded-lg border bg-card p-4">
       <h3 className="font-semibold">{replaceOrderId ? "Edit pending order" : "Manual order"}</h3>
       {canEdit && <ManualDraftLoader sessionId={sessionId} disabled={busy || uncertain || cart.length > 0} onLoaded={(id, items) => {
         setReplaceOrderId(id);
         edited(items.map(line => ({ line, label: menu.products.find(x => x.id === line.productId)?.name ?? `Product ${line.productId}` })));
       }} />}
-      {!cart.length && <p className="text-sm text-slate-600">Choose products to build the order.</p>}
+      {!cart.length && <p className="text-sm text-muted-foreground"><Message text="Choose products to build the order." /></p>}
       {cart.map((entry, index) => <div className="grid grid-cols-[1fr_4rem] items-center gap-2 border-b pb-2" key={index}>
         <span className="text-sm font-medium">{quote?.items[index]?.name ?? entry.label}</span>
         <input type="number" min="1" max="50" value={entry.line.quantity} disabled={busy || uncertain}
@@ -122,21 +125,21 @@ export function ManualCart({ sessionId, initial, canCreate, canEdit, onSaved }: 
               edited(cart.map((item, position) => position === index ? { ...item, line: { ...item.line, quantity } } : item));
           }} />
         {quote && <small>{money(quote.items[index].lineTotal, quote.currency)}</small>}
-        <button type="button" disabled={busy || uncertain} className="col-start-2 text-sm underline" onClick={() => edited(cart.filter((_, position) => index !== position))}>Remove</button>
+        <button type="button" disabled={busy || uncertain} className="col-start-2 text-sm underline" onClick={() => edited(cart.filter((_, position) => index !== position))}><Message text="Remove" /></button>
       </div>)}
-      {quote && <p className="font-semibold">Total {money(quote.amounts.total, quote.currency)}</p>}
-      {uncertain && <p className="text-sm" role="status">The result is unknown. Retry the same order to recover it.</p>}
+      {quote && <p className="font-semibold"><Message text="Total" /> {money(quote.amounts.total, quote.currency)}</p>}
+      {uncertain && <p className="text-sm" role="status"><Message text="The result is unknown. Retry the same order to recover it." /></p>}
       <div className="flex flex-wrap gap-2">
         {!!cart.length && !uncertain && <Button type="button" variant="outline" disabled={busy} onClick={() => void run(async () => {
           const result = await axios.post<Quote>(restaurantApi(billingApi.quote(sessionId)), { items: cart.map(x => x.line), replaceOrderId });
           setQuote(result.data);
           setKey(crypto.randomUUID());
           setProduct(null);
-        })}>Review total</Button>}
+        })}><Message text="Review total" /></Button>}
         {quote && <Button type="button" disabled={busy} onClick={() => void submitOrder()}>
           {uncertain ? "Retry order" : replaceOrderId ? "Save replacement" : "Place order"}
         </Button>}
-        {replaceOrderId !== null && !uncertain && <Button type="button" variant="ghost" disabled={busy} onClick={() => { edited([]); setReplaceOrderId(null); }}>Discard draft</Button>}
+        {replaceOrderId !== null && !uncertain && <Button type="button" variant="ghost" disabled={busy} onClick={() => { edited([]); setReplaceOrderId(null); }}><Message text="Discard draft" /></Button>}
       </div>
     </div>
   </section>;
@@ -145,6 +148,7 @@ export function ManualCart({ sessionId, initial, canCreate, canEdit, onSaved }: 
 function ManualDraftLoader({ sessionId, disabled, onLoaded }: {
   sessionId: number; disabled: boolean; onLoaded: (id: number, lines: LineInput[]) => void;
 }) {
+  const t = useMessages();
   const [target, setTarget] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -162,11 +166,11 @@ function ManualDraftLoader({ sessionId, disabled, onLoaded }: {
     finally { setLoading(false); }
   }}>
     <div className="flex gap-1">
-      <input type="text" className="w-full rounded-md border px-2" aria-label="Pending manual order number" placeholder="Order #" maxLength={20}
+      <input type="text" className="w-full rounded-md border px-2" aria-label={t("Pending manual order number")} placeholder="Order #" maxLength={20}
         value={target} pattern="#?[0-9]+" onChange={event => setTarget(event.target.value)} disabled={disabled} />
-      <Button size="sm" variant="outline" type="submit" disabled={disabled || loading || !target}>Edit</Button>
+      <Button size="sm" variant="outline" type="submit" disabled={disabled || loading || !target}><Message text="Edit" /></Button>
     </div>
-    {error && <p className="text-sm text-red-700" role="alert">{error}</p>}
+    {error && <p className="text-sm text-error" role="alert">{error}</p>}
   </form>;
 }
 
@@ -184,13 +188,13 @@ function LineEditor({ product, currency, onClose, onAdd }: {
     onAdd({ productId: product.product.id, variantId: variant ? Number(variant) : null,
       quantity: Number(quantity), modifierIds: selected, instructions: notes.trim() || null });
   };
-  return <form className="grid gap-3 rounded-lg border border-orange-300 bg-white p-4" onSubmit={submit}>
+  return <form className="grid gap-3 rounded-lg border border-warning-border bg-card p-4" onSubmit={submit}>
     <h3 className="font-semibold">{product.product.name}</h3>
-    {!!product.variants.length && <label className="grid gap-1 text-sm">Variant
-      <select className={inputClass} value={variant} onChange={event => setVariant(event.target.value)}>
-        <option value="">Standard · {money(product.product.unitPrice, currency)}</option>
-        {product.variants.map(item => <option key={item.id} value={item.id}>{item.name} · {money(item.unitPrice, currency)}</option>)}
-      </select>
+    {!!product.variants.length && <label className="grid gap-1 text-sm"><Message text="Variant" />
+      <FieldSelect value={variant} onValueChange={selectedValue => setVariant(selectedValue)}>
+        <SelectOption value=""><Message text="Standard ·" /> {money(product.product.unitPrice, currency)}</SelectOption>
+        {product.variants.map(item => <SelectOption key={item.id} value={item.id}>{item.name} · {money(item.unitPrice, currency)}</SelectOption>)}
+      </FieldSelect>
     </label>}
     {product.groups.map(group => {
       const count = group.options.filter(option => selected.includes(option.id)).length;
@@ -202,13 +206,13 @@ function LineEditor({ product, currency, onClose, onAdd }: {
         </label>)}</div>
       </fieldset>;
     })}
-    <label className="grid gap-1 text-sm">Quantity<input type="number" required min="1" max="50" className={inputClass}
+    <label className="grid gap-1 text-sm"><Message text="Quantity" /><input type="number" required min="1" max="50" className={inputClass}
       value={quantity} onChange={event => setQuantity(event.target.value)} /></label>
-    <label className="grid gap-1 text-sm">Preparation notes<input className={inputClass} maxLength={300} value={notes}
+    <label className="grid gap-1 text-sm"><Message text="Preparation notes" /><input className={inputClass} maxLength={300} value={notes}
       onChange={event => setNotes(event.target.value)} /></label>
     <div className="flex gap-2">
-      <Button type="submit" disabled={!valid}>Add to order</Button>
-      <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+      <Button type="submit" disabled={!valid}><Message text="Add to order" /></Button>
+      <Button type="button" variant="outline" onClick={onClose}><Message text="Cancel" /></Button>
     </div>
   </form>;
 }

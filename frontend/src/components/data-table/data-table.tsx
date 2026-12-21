@@ -1,6 +1,7 @@
 "use client";
 
 // ** import types
+import { Message, useMessages } from "@/features/preferences/provider";
 import type { ColumnDef, ColumnResizeMode, Row, ExpandedState } from "@tanstack/react-table";
 import type { TableConfig } from "./utils/table-config";
 import type { CaseFormatConfig } from "./utils/case-utils";
@@ -213,6 +214,7 @@ export function DataTable<TData extends ExportableData, TValue>({
   initialPageSize,
   initialSearch,
 }: DataTableProps<TData, TValue>) {
+  const t = useMessages();
   // Load table configuration with any overrides
   const tableConfig = useTableConfig(config);
 
@@ -1191,9 +1193,9 @@ export function DataTable<TData extends ExportableData, TValue>({
     return (
       <Alert variant="destructive" className="my-4">
         <AlertCircle className="h-4 w-4" />
-        <AlertTitle>Error</AlertTitle>
+        <AlertTitle><Message text="Error" /></AlertTitle>
         <AlertDescription>
-          Failed to load data: {error instanceof Error ? error.message : "Unknown error"}
+          <Message text="Failed to load data:" /> {error instanceof Error ? error.message : "Unknown error"}
         </AlertDescription>
       </Alert>
     );
@@ -1247,8 +1249,8 @@ export function DataTable<TData extends ExportableData, TValue>({
 
       <div
         ref={tableContainerRef}
-        className="overflow-hidden rounded-xl border border-[#e9e5df] bg-white shadow-2xs table-container"
-        aria-label="Data table"
+        className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs table-container"
+        aria-label={t("Data table")}
         onKeyDown={tableConfig.enableKeyboardNavigation ? handleKeyDown : undefined}
       >
         <Table className={tableConfig.enableColumnResizing && hasCustomSizing ? "resizable-table" : ""}>
@@ -1541,9 +1543,9 @@ export function DataTable<TData extends ExportableData, TValue>({
               <TableRow>
                 <TableCell
                   colSpan={columns.length}
-                  className="h-24 text-center text-sm text-[#647084]"
+                  className="h-24 text-center text-sm text-muted-foreground"
                 >
-                  No results.
+                  <Message text="No results." />
                 </TableCell>
               </TableRow>
             )}

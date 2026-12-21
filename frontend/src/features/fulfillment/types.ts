@@ -9,6 +9,3 @@ export type RequestEntry = { id: number; kind: string; status: string; tableNumb
 export const serviceLabels: Record<string, string> = {
   CALL_WAITER: "Call waiter", WATER: "Water", ICE: "Ice", TISSUE: "Tissues", UTENSILS: "Utensils", BILL: "Bill", OTHER: "Other",
 };
-export const serviceLabelsKh: Record<string, string> = {
-  CALL_WAITER: "ហៅបុគ្គលិក", WATER: "ទឹក", ICE: "ទឹកកក", TISSUE: "ក្រដាសជូត", UTENSILS: "ស្លាបព្រា និងសម", BILL: "វិក្កយបត្រ", OTHER: "ផ្សេងៗ",
-};

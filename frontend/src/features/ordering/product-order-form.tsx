@@ -1,5 +1,7 @@
 "use client";
 
+import { translate } from "@/features/preferences/locale";
+import { FieldSelect, SelectOption } from "@/components/field-select";
 import Image from "next/image";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
@@ -19,7 +21,7 @@ export function ProductOrderForm({ context, item, lang, editKey }: FormProps & {
   const store = useCart(context.cartKey);
   const editing = store.cart.items.find((itemInCart) => itemInCart.key === editKey && itemInCart.productId === item.product.id);
   if (editKey && !editing) return <Link className="text-sm underline" href={guestHref(guestRoutes.cart, lang)}>
-    {lang === "km" ? "ត្រឡប់ទៅកន្ត្រក" : "Back to cart"}
+    {translate(lang, "Back to cart")}
   </Link>;
   return <ProductEditor key={editing?.key ?? "new"} context={context} item={item} lang={lang} store={store} editing={editing} />;
 }
@@ -35,7 +37,6 @@ function ProductEditor({ context, item, lang, store, editing }: FormProps & { st
   const variant = variants.find((value) => value.id === Number(variantId));
   const chosen = groups.flatMap((group) => group.options.filter((option) => selected.includes(option.id)));
   const price = (variant?.unitPrice ?? product.unitPrice) + chosen.reduce((sum, option) => sum + option.additionalPrice, 0);
-  const khmer = lang === "km";
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -46,8 +47,9 @@ function ProductEditor({ context, item, lang, store, editing }: FormProps & { st
       return count < group.minSelections || count > group.maxSelections;
     });
     if (invalid) {
-      setNotice({ text: khmer ? `សូមជ្រើសរើស ${invalid.minSelections}–${invalid.maxSelections} សម្រាប់ ${invalid.nameKh ?? invalid.name}។`
-        : `Choose ${invalid.minSelections}–${invalid.maxSelections} options for ${invalid.name}.`, error: true });
+      setNotice({ text: translate(lang, "Choose {min}–{max} for {name}.", {
+        min: invalid.minSelections, max: invalid.maxSelections, name: localized(lang, invalid.name, invalid.nameKh),
+      }), error: true });
       return;
     }
 
@@ -65,41 +67,41 @@ function ProductEditor({ context, item, lang, store, editing }: FormProps & { st
         };
         return { ...previous, items: editing ? previous.items.map((current) => current.key === editing.key ? row : current) : [...previous.items, row] };
       });
-      setNotice(added ? { text: editing ? (khmer ? "បានធ្វើបច្ចុប្បន្នភាពកន្ត្រក។" : "Cart item updated.") :
-        (khmer ? "បានបន្ថែមទៅកន្ត្រក។" : "Added to your cart."), error: false } :
-        { text: khmer ? "សូមពិនិត្យកន្ត្រករបស់អ្នក។" : "Review your cart before adding another item.", error: true });
+      setNotice(added ? { text: editing ? (translate(lang, "Cart item updated.")) :
+        (translate(lang, "Added to your cart.")), error: false } :
+        { text: translate(lang, "Review your cart before adding another item."), error: true });
     } catch {
-      setNotice({ text: "Your browser could not save the cart.", error: true });
+      setNotice({ text: translate(lang, "Your browser could not save the cart."), error: true });
     }
   }
 
   return <section className="grid gap-4">
-    <Link className="text-sm underline" href={guestHref(guestRoutes.menu, lang)}>{khmer ? "ត្រឡប់ទៅបញ្ជីមុខម្ហូប" : "Back to menu"}</Link>
+    <Link className="text-sm underline" href={guestHref(guestRoutes.menu, lang)}>{translate(lang, "Back to menu")}</Link>
     {product.imageUrl && <Image alt="" src={product.imageUrl} unoptimized referrerPolicy="no-referrer" width={700} height={350}
       className="max-h-64 w-full rounded-xl object-cover" />}
     <div>
       <h1 className="text-3xl font-semibold">{localized(lang, product.name, product.nameKh)}</h1>
-      <p className="mt-2 text-sm text-slate-600">{localized(lang, product.description ?? "", product.descriptionKh)}</p>
+      <p className="mt-2 text-sm text-muted-foreground">{localized(lang, product.description ?? "", product.descriptionKh)}</p>
     </div>
-    {product.soldOut && <Alert variant="destructive" role="status">{khmer ? "អស់ពីស្តុក" : "Sold out"}</Alert>}
+    {product.soldOut && <Alert variant="destructive" role="status">{translate(lang, "Sold out")}</Alert>}
     {context.sessionStatus !== "OPEN" && <Alert variant="destructive" role="status">
-      {khmer ? "តុនេះបានស្នើសុំវិក្កយបត្រ។" : "This table is no longer accepting orders."}
+      {translate(lang, "This table is no longer accepting orders.")}
     </Alert>}
     <form className="grid gap-4" onSubmit={submit}>
-      {variants.length > 0 && <label className="grid gap-1 text-sm font-medium">{khmer ? "ប្រភេទ" : "Variant"}
-        <select className="h-11 rounded-md border border-slate-300 bg-white px-2" value={variantId} onChange={(event) => setVariantId(event.target.value)}>
-          <option value="">{khmer ? "ធម្មតា" : "Standard"} · {formatMoney(product.unitPrice, context.currency, lang)}</option>
-          {variants.map((value) => <option key={value.id} value={value.id}>
+      {variants.length > 0 && <label className="grid gap-1 text-sm font-medium">{translate(lang, "Variant")}
+        <FieldSelect value={variantId} onValueChange={selectedValue => setVariantId(selectedValue)}>
+          <SelectOption value="">{translate(lang, "Standard")} · {formatMoney(product.unitPrice, context.currency, lang)}</SelectOption>
+          {variants.map((value) => <SelectOption key={value.id} value={value.id}>
             {localized(lang, value.name, value.nameKh)} · {formatMoney(value.unitPrice, context.currency, lang)}
-          </option>)}
-        </select>
+          </SelectOption>)}
+        </FieldSelect>
       </label>}
       {groups.map((group) => {
         const count = group.options.filter((option) => selected.includes(option.id)).length;
-        return <fieldset className="rounded-lg border border-slate-200 bg-white px-4 pb-3" key={group.id}>
+        return <fieldset className="rounded-lg border border-border bg-card px-4 pb-3" key={group.id}>
           <legend className="px-1 font-semibold">{localized(lang, group.name, group.nameKh)}</legend>
-          <p className="my-2 text-sm text-slate-600">
-            {khmer ? "ជ្រើសរើស" : "Choose"} {group.minSelections}–{group.maxSelections}
+          <p className="my-2 text-sm text-muted-foreground">
+            {translate(lang, "Choose")} {group.minSelections}–{group.maxSelections}
           </p>
           {group.options.map((option) => {
             const checked = selected.includes(option.id);
@@ -112,19 +114,19 @@ function ProductEditor({ context, item, lang, store, editing }: FormProps & { st
           })}
         </fieldset>;
       })}
-      <label className="grid w-24 gap-1 text-sm font-medium">{khmer ? "ចំនួន" : "Quantity"}
+      <label className="grid w-24 gap-1 text-sm font-medium">{translate(lang, "Quantity")}
         <Input name="quantity" type="number" min={1} max={50} required defaultValue={editing?.quantity ?? 1} />
       </label>
-      <label className="grid gap-1 text-sm font-medium">{khmer ? "សំណើពិសេស" : "Special instructions"}
-        <textarea className="min-h-20 rounded-md border border-slate-300 bg-white p-2" maxLength={300} name="instructions"
+      <label className="grid gap-1 text-sm font-medium">{translate(lang, "Special instructions")}
+        <textarea className="min-h-20 rounded-md border border-input bg-card p-2" maxLength={300} name="instructions"
           defaultValue={editing?.instructions ?? ""} />
       </label>
       {notice && <Alert variant={notice.error ? "destructive" : "success"} role={notice.error ? "alert" : "status"}>{notice.text}</Alert>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={product.soldOut || context.sessionStatus !== "OPEN" || cart.attempt !== null}>
-          {editing ? (khmer ? "រក្សាទុក" : "Save item") : (khmer ? "បន្ថែមទៅកន្ត្រក" : "Add to cart")} · {formatMoney(price, context.currency, lang)}
+          {editing ? (translate(lang, "Save item")) : (translate(lang, "Add to cart"))} · {formatMoney(price, context.currency, lang)}
         </Button>
-        <Button asChild variant="outline"><Link href={guestHref(guestRoutes.cart, lang)}>{khmer ? "មើលកន្ត្រក" : "View cart"}</Link></Button>
+        <Button asChild variant="outline"><Link href={guestHref(guestRoutes.cart, lang)}>{translate(lang, "View cart")}</Link></Button>
       </div>
     </form>
   </section>;

@@ -1,5 +1,6 @@
 "use client";
 
+import { Message, useMessages } from "@/features/preferences/provider";
 import type { Table } from "@tanstack/react-table";
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -39,6 +40,7 @@ export function DataTablePagination<TData>({
   pageSizeOptions = [10, 20, 30, 40, 50],
   size = "default",
 }: DataTablePaginationProps<TData>) {
+  const t = useMessages();
   const { pageIndex, pageSize } = table.getState().pagination;
   const pageCount = table.getPageCount() || 1;
   const startItem = totalItems === 0 ? 0 : pageIndex * pageSize + 1;
@@ -46,17 +48,17 @@ export function DataTablePagination<TData>({
 
   return (
     <div className="flex w-full flex-col items-center justify-between gap-3 px-1 py-1 sm:flex-row sm:gap-6">
-      <div className="flex-1 text-xs text-[#647084]">
+      <div className="flex-1 text-xs text-muted-foreground">
         {enableRowSelection
-          ? `${totalSelectedItems} of ${totalItems} row(s) selected.`
+          ? t("{selected} of {total} row(s) selected.", { selected: totalSelectedItems, total: totalItems })
           : totalItems === 0
-            ? "No records"
-            : `Showing ${startItem}–${endItem} of ${totalItems}`}
+            ? t("No records")
+            : t("Showing {start}–{end} of {total}", { start: startItem, end: endItem, total: totalItems })}
       </div>
       <div className="flex flex-wrap items-center gap-4 sm:gap-6">
         <div className="flex items-center gap-2">
-          <p className="whitespace-nowrap text-xs font-medium text-[#3a4562]">
-            Rows per page
+          <p className="whitespace-nowrap text-xs font-medium text-secondary-foreground">
+            <Message text="Rows per page" />
           </p>
           <Select
             value={`${pageSize}`}
@@ -79,7 +81,7 @@ export function DataTablePagination<TData>({
               }
             }}
           >
-            <SelectTrigger className="h-8 w-[70px] cursor-pointer text-xs" size="sm">
+            <SelectTrigger className="h-8 w-[70px] cursor-pointer text-xs" size="sm" aria-label={t("Rows per page")}>
               <SelectValue placeholder={pageSize} />
             </SelectTrigger>
             <SelectContent side="top" className="cursor-pointer">
@@ -91,12 +93,12 @@ export function DataTablePagination<TData>({
             </SelectContent>
           </Select>
         </div>
-        <div className="flex items-center justify-center text-xs font-medium text-[#3a4562]">
-          Page {pageIndex + 1} of {pageCount}
+        <div className="flex items-center justify-center text-xs font-medium text-secondary-foreground">
+          {t("Page {page} of {total}", { page: pageIndex + 1, total: pageCount })}
         </div>
         <div className="flex items-center gap-1.5">
           <Button
-            aria-label="Go to first page"
+            aria-label={t("Go to first page")}
             variant="outline"
             className={`${getButtonSizeClass(size)} hidden lg:flex`}
             onClick={() => table.setPagination({ pageIndex: 0, pageSize })}
@@ -105,7 +107,7 @@ export function DataTablePagination<TData>({
             <ChevronsLeft className="size-4" aria-hidden="true" />
           </Button>
           <Button
-            aria-label="Go to previous page"
+            aria-label={t("Go to previous page")}
             variant="outline"
             className={getButtonSizeClass(size)}
             onClick={() => table.setPagination({ pageIndex: pageIndex - 1, pageSize })}
@@ -114,7 +116,7 @@ export function DataTablePagination<TData>({
             <ChevronLeft className="size-4" aria-hidden="true" />
           </Button>
           <Button
-            aria-label="Go to next page"
+            aria-label={t("Go to next page")}
             variant="outline"
             className={getButtonSizeClass(size)}
             onClick={() => table.setPagination({ pageIndex: pageIndex + 1, pageSize })}
@@ -123,7 +125,7 @@ export function DataTablePagination<TData>({
             <ChevronRight className="size-4" aria-hidden="true" />
           </Button>
           <Button
-            aria-label="Go to last page"
+            aria-label={t("Go to last page")}
             variant="outline"
             className={`${getButtonSizeClass(size)} hidden lg:flex`}
             onClick={() => table.setPagination({ pageIndex: pageCount - 1, pageSize })}

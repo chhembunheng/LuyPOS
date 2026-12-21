@@ -19,7 +19,7 @@ public sealed class GuestAccessService(IDiningRepository repository, IDiningCred
         var table = await repository.PublicTableAsync(token, false, now, ct) ?? throw new NotFoundException("This table QR code is unavailable.");
         var restaurant = await repository.RestaurantAsync(ct);
         return new GuestLanding(restaurant.NameEn, restaurant.NameKh, restaurant.LogoUrl, restaurant.DefaultLanguage,
-            table.Number, table.DisplayName, table.Area.Name, table.Area.NameKh, table.ActiveSession?.AllowsJoining(now) == true);
+            table.Number, table.DisplayName, table.Area.Name, table.Area.NameKh, table.ActiveSession?.AllowsJoining(now) == true, restaurant.EnabledLanguages);
     }
 
     public Task<GuestJoinResult> JoinAsync(string token, string pin, CancellationToken ct) =>

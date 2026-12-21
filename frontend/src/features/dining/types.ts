@@ -14,7 +14,7 @@ export type IssuedPin = { session: TableSession; pin: string };
 export type QrInfo = { url: string; tableNumber: string; displayName: string };
 export type SessionTarget = { tableId: number; number: string; displayName: string; areaName: string; sessionId: number | null };
 export type GuestLanding = {
-  restaurantNameEn: string; restaurantNameKh: string; logoUrl: string | null; defaultLanguage: string;
+  restaurantNameEn: string; restaurantNameKh: string; logoUrl: string | null; defaultLanguage: string; enabledLanguages?: string[];
   tableNumber: string; displayName: string; areaName: string; areaNameKh: string | null; canJoin: boolean;
 };
 export type GuestSession = { tableNumber: string; displayName: string; areaName: string; status: "OPEN" | "BILL_REQUESTED"; expiresAt: string };

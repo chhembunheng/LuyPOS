@@ -109,7 +109,7 @@ public sealed class DiningRepository(LuyPosDbContext db) : IDiningRepository
 
     public Task<GuestRestaurant> RestaurantAsync(CancellationToken ct) => db.RestaurantSettings.AsNoTracking()
         .Where(x => x.Id == RestaurantSetting.SingletonId)
-        .Select(x => new GuestRestaurant(x.NameEn, x.NameKh, x.LogoUrl, x.DefaultLanguage, x.TableSessionTimeoutMinutes)).SingleAsync(ct);
+        .Select(x => new GuestRestaurant(x.NameEn, x.NameKh, x.LogoUrl, x.DefaultLanguage, x.EnabledLanguages, x.TableSessionTimeoutMinutes)).SingleAsync(ct);
 
     public Task<TableSessionGuest?> GuestAsync(string hash, DateTime now, CancellationToken ct) =>
         ActiveGuests(now).AsNoTracking().SingleOrDefaultAsync(x => x.TokenHash == hash, ct);

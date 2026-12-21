@@ -1,5 +1,9 @@
 "use client";
 
+import { Message } from "@/features/preferences/provider";
+import { Users } from "lucide-react";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { FieldSelect, SelectOption } from "@/components/field-select";
 import type { ColumnDef } from "@tanstack/react-table";
 import axios from "axios";
 import { useMemo, useRef, useState, type FormEvent } from "react";
@@ -8,7 +12,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { can, catalogRoutes } from "@/features/identity/access";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { Field, localFields, money, NameCell, Names, optionalField, selectStyle, StatusFields, TextField } from "./catalog-fields";
+import { Field, localFields, money, NameCell, Names, optionalField, StatusFields, TextField } from "./catalog-fields";
 import { CatalogManager, type CatalogScreenData } from "./catalog-manager";
 import type { Category, Modifier, ModifierGroup, Station, StationAssignments, Variant } from "./types";
 
@@ -118,13 +122,13 @@ export function StationsScreen(props: CatalogScreenData<Station>) {
       permission={route.permission} columns={columns} exportConfig={exportConfig} headers={["Station", "Code", "Type", "Display order"]}
       cells={(item) => [<NameCell key="name" {...item} />, item.code, item.kind, item.displayOrder]}
       extraActions={can(props.session, "station.assign") ? (item) =>
-        <Button variant="ghost" size="sm" disabled={loading} onClick={() => void open(item)}>Assign employees</Button> : undefined}
+        <DropdownMenuItem disabled={loading} onSelect={() => void open(item)}><Users aria-hidden="true" /> <Message text="Assign employees" /></DropdownMenuItem> : undefined}
       renderFields={(item) => <>
         <Names item={item} />
         <TextField label="Code" name="code" required maxLength={32} pattern="[A-Za-z0-9][A-Za-z0-9_\x2D]{0,31}" defaultValue={item?.code} />
-        <Field label="Station type"><select className={selectStyle} name="kind" defaultValue={item?.kind ?? "CUSTOM"}>
-          {kinds.map((kind) => <option key={kind}>{kind}</option>)}
-        </select></Field>
+        <Field label="Station type"><FieldSelect name="kind" defaultValue={item?.kind ?? "CUSTOM"}>
+          {kinds.map((kind) => <SelectOption key={kind}>{kind}</SelectOption>)}
+        </FieldSelect></Field>
         <StatusFields item={item} />
       </>}
       toPayload={(data) => ({ ...localFields(data), code: data.get("code"), kind: data.get("kind") })} />
@@ -154,19 +158,19 @@ function AssignmentForm({ station, value, close, saved }: { station: Station; va
     }
   }
 
-  return <form onSubmit={submit} className="mt-5 max-w-xl rounded-lg border border-slate-200 bg-white p-5">
-    <h2 className="text-lg font-semibold">Employees assigned to {station.name}</h2>
+  return <form onSubmit={submit} className="mt-5 max-w-xl rounded-lg border border-border bg-card p-5">
+    <h2 className="text-lg font-semibold"><Message text="Employees assigned to" /> {station.name}</h2>
     <fieldset className="my-4 grid max-h-64 gap-2 overflow-auto" disabled={busy}>
       {value.employees.map((employee) => <label key={employee.id} className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="employeeId" value={employee.id} defaultChecked={value.employeeIds.includes(employee.id)} />
         {employee.username}{employee.enabled ? "" : " (unavailable)"}
       </label>)}
-      {value.employees.length === 0 && <p className="text-sm">There are no eligible employees.</p>}
+      {value.employees.length === 0 && <p className="text-sm"><Message text="There are no eligible employees." /></p>}
     </fieldset>
     {error && <Alert className="mb-3" variant="destructive" role="alert">{error}</Alert>}
     <div className="flex gap-2">
       <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save assignments"}</Button>
-      <Button type="button" variant="outline" disabled={busy} onClick={close}>Cancel</Button>
+      <Button type="button" variant="outline" disabled={busy} onClick={close}><Message text="Cancel" /></Button>
     </div>
   </form>;
 }
@@ -248,16 +252,16 @@ function ModifierFields({ item }: { item?: ModifierGroup }) {
     <StatusFields item={item} />
     <div className="grid gap-3 sm:col-span-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold">Options</h3>
+        <h3 className="font-semibold"><Message text="Options" /></h3>
         <Button type="button" variant="outline" size="sm" disabled={options.length >= 50} onClick={() => {
           const key = `new-${next.current++}`;
           setOptions((rows) => [...rows, { key }]);
-        }}>Add option</Button>
+        }}><Message text="Add option" /></Button>
       </div>
       {options.map(({ key, value }, index) => {
         const prefix = `option-${key}-`;
-        return <fieldset key={key} className="grid gap-3 rounded-md border border-slate-200 p-3 sm:grid-cols-2">
-          <legend className="px-1 text-sm font-medium">Option {index + 1}</legend>
+        return <fieldset key={key} className="grid gap-3 rounded-md border border-border p-3 sm:grid-cols-2">
+          <legend className="px-1 text-sm font-medium"><Message text="Option" /> {index + 1}</legend>
           <input type="hidden" name="optionKey" value={key} />
           <input type="hidden" name={prefix + "id"} value={value?.id ?? ""} />
           <TextField label="Name (English)" name={prefix + "name"} required maxLength={160} defaultValue={value?.name} />
@@ -265,9 +269,9 @@ function ModifierFields({ item }: { item?: ModifierGroup }) {
           <TextField label="Additional price" name={prefix + "price"} type="number" min={0} step={0.01} required defaultValue={value?.additionalPrice ?? 0} />
           <TextField label="Display order" name={prefix + "order"} type="number" min={0} max={1000000} required defaultValue={value?.displayOrder ?? index} />
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name={prefix + "active"}
-            defaultChecked={value?.isActive ?? true} /> Available</label>
+            defaultChecked={value?.isActive ?? true} /> <Message text="Available" /></label>
           <div className="justify-self-end">
-            <Button type="button" size="sm" variant="ghost" onClick={() => setOptions((rows) => rows.filter((row) => row.key !== key))}>Remove option</Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setOptions((rows) => rows.filter((row) => row.key !== key))}><Message text="Remove option" /></Button>
           </div>
         </fieldset>;
       })}

@@ -19,7 +19,7 @@ export function TableHeader({ className, ...props }: React.ComponentProps<"thead
   return (
     <thead
       data-slot="table-header"
-      className={cn("bg-[#faf9f7] [&_tr]:border-b [&_tr]:border-[#e9e5df] [&_tr]:hover:bg-[#faf9f7]", className)}
+      className={cn("bg-muted [&_tr]:border-b [&_tr]:border-border [&_tr]:hover:bg-muted", className)}
       {...props}
     />
   );
@@ -39,7 +39,7 @@ export function TableFooter({ className, ...props }: React.ComponentProps<"tfoot
   return (
     <tfoot
       data-slot="table-footer"
-      className={cn("border-t border-[#e9e5df] bg-[#faf9f7]/70 font-medium [&>tr]:last:border-b-0", className)}
+      className={cn("border-t border-border bg-muted/70 font-medium [&>tr]:last:border-b-0", className)}
       {...props}
     />
   );
@@ -50,7 +50,7 @@ export function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b border-[#e9e5df] transition-colors hover:bg-[#faf9f7] data-[state=selected]:bg-[#fff8f3]",
+        "border-b border-border transition-colors hover:bg-muted data-[state=selected]:bg-accent",
         className,
       )}
       {...props}
@@ -63,7 +63,7 @@ export function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-10 px-4 text-left align-middle text-xs font-medium text-[#647084] whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+        "h-10 px-4 text-left align-middle text-xs font-medium text-muted-foreground whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
         className,
       )}
       {...props}
@@ -76,7 +76,7 @@ export function TableCell({ className, ...props }: React.ComponentProps<"td">) {
     <td
       data-slot="table-cell"
       className={cn(
-        "px-4 py-3 align-middle text-sm text-[#182748] [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+        "px-4 py-3 align-middle text-sm text-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
         className,
       )}
       {...props}
@@ -88,7 +88,7 @@ export function TableCaption({ className, ...props }: React.ComponentProps<"capt
   return (
     <caption
       data-slot="table-caption"
-      className={cn("mt-4 text-sm text-[#647084]", className)}
+      className={cn("mt-4 text-sm text-muted-foreground", className)}
       {...props}
     />
   );

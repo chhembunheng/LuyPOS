@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { Message } from "@/features/preferences/provider";
 import * as React from "react";
 import { CalendarIcon } from "lucide-react";
 import {
@@ -538,7 +539,7 @@ export const CalendarDatePicker = React.forwardRef<
                     </>
                   )
                 ) : (
-                  <span>Select a date</span>
+                  <span><Message text="Select a date" /></span>
                 )}
               </span>
             </Button>

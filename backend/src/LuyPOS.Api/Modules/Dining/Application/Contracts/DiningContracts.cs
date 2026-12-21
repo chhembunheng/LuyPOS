@@ -36,9 +36,9 @@ public sealed record MergeRequest([Range(1, long.MaxValue)] long TargetSessionId
 public sealed record QrResponse(string Url, string TableNumber, string DisplayName);
 public sealed record SessionTarget(long TableId, string Number, string DisplayName, string AreaName, long? SessionId);
 
-public sealed record GuestRestaurant(string NameEn, string NameKh, string? LogoUrl, string DefaultLanguage, int SessionTimeoutMinutes);
+public sealed record GuestRestaurant(string NameEn, string NameKh, string? LogoUrl, string DefaultLanguage, string[] EnabledLanguages, int SessionTimeoutMinutes);
 public sealed record GuestLanding(string RestaurantNameEn, string RestaurantNameKh, string? LogoUrl, string DefaultLanguage,
-    string TableNumber, string DisplayName, string AreaName, string? AreaNameKh, bool CanJoin);
+    string TableNumber, string DisplayName, string AreaName, string? AreaNameKh, bool CanJoin, string[] EnabledLanguages);
 public sealed record GuestSessionResponse(string TableNumber, string DisplayName, string AreaName, string Status, DateTime ExpiresAt);
 public sealed record GuestJoinRequest([Required, RegularExpression("^[0-9]{6}$")] string Pin);
 public sealed record GuestJoinResponse(string Credential, GuestSessionResponse Session);

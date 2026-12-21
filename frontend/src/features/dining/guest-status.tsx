@@ -1,14 +1,15 @@
 "use client";
 
 import axios from "axios";
+import { translate, type Locale } from "@/features/preferences/locale";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { guestRoutes } from "@/features/ordering/routes";
+import { guestHref, guestRoutes } from "@/features/ordering/routes";
 import type { GuestSession } from "./types";
 
-export function GuestStatus({ initial }: { initial: GuestSession }) {
+export function GuestStatus({ initial, locale }: { initial: GuestSession; locale: Locale }) {
   const [session, setSession] = useState<GuestSession | null>(initial);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -47,16 +48,18 @@ export function GuestStatus({ initial }: { initial: GuestSession }) {
     }
   }
 
+  const t = (message: string) => translate(locale, message);
+
   return <>
-    <h1 className="text-3xl font-semibold">{session ? `Table ${session.tableNumber}` : "Table session ended"}</h1>
+    <h1 className="text-3xl font-semibold">{session ? translate(locale, "Table {name}", { name: session.tableNumber }) : t("Table session ended")}</h1>
     {session ? <>
-      <p className="mt-2 text-sm text-slate-600">{session.displayName} · {session.areaName}</p>
-      <p className="mt-5 rounded-md bg-slate-50 p-3 text-sm font-medium">
-        {session.status === "BILL_REQUESTED" ? "Your server has requested the bill." : "You joined this table."}
+      <p className="mt-2 text-sm text-muted-foreground">{session.displayName} · {session.areaName}</p>
+      <p className="mt-5 rounded-md bg-muted p-3 text-sm font-medium">
+        {t(session.status === "BILL_REQUESTED" ? "Your server has requested the bill." : "You joined this table.")}
       </p>
-      <Button className="mt-5 w-full" asChild><Link href={guestRoutes.menu}>View menu</Link></Button>
-      <Button className="mt-5 w-full" variant="outline" disabled={busy} onClick={leave}>{busy ? "Leaving…" : "Leave table"}</Button>
-    </> : <p className="mt-3 text-sm text-slate-600">Scan your table’s QR code and ask staff for its current PIN to join.</p>}
-    {notice && <Alert className="mt-3" variant="destructive" role="alert">{notice}</Alert>}
+      <Button className="mt-5 w-full" asChild><Link href={guestHref(guestRoutes.menu, locale)}>{t("View menu")}</Link></Button>
+      <Button className="mt-5 w-full" variant="outline" disabled={busy} onClick={leave}>{t(busy ? "Leaving…" : "Leave table")}</Button>
+    </> : <p className="mt-3 text-sm text-muted-foreground">{t("Scan your table’s QR code and ask staff for its current PIN to join.")}</p>}
+    {notice && <Alert className="mt-3" variant="destructive" role="alert">{t(notice)}</Alert>}
   </>;
 }

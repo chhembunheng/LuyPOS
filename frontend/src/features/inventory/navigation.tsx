@@ -1,11 +1,12 @@
+import { Message } from "@/features/preferences/provider";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { can, type EmployeeSession } from "@/features/identity/access";
 import { inventoryRoutes } from "./routes";
 import type { Page } from "./types";
 
-export const inputClass = "min-h-11 rounded-md border border-slate-300 bg-white px-3";
-export const cardClass = "overflow-x-auto rounded-lg border border-slate-200 bg-white";
+export const inputClass = "min-h-11 rounded-md border border-input bg-card px-3";
+export const cardClass = "overflow-x-auto rounded-lg border border-border bg-card";
 export const tableClass = "w-full text-left text-sm [&_th]:whitespace-nowrap [&_th]:p-3 [&_td]:p-3";
 
 export function InventoryNav({ employee, current }: { employee: EmployeeSession; current: string }) {
@@ -30,9 +31,9 @@ export function InventoryPager({ path, query, page }: { path: string; query: str
     return `${path}?${params}`;
   }
   return <nav className="flex items-center gap-2" aria-label="Pagination">
-    {page.page > 1 && <Button asChild size="sm" variant="outline"><Link href={url(page.page - 1)}>Previous</Link></Button>}
-    <span className="text-sm text-slate-600">Page {page.page} · {page.total} records</span>
-    {page.page * page.pageSize < page.total && <Button asChild size="sm" variant="outline"><Link href={url(page.page + 1)}>Next</Link></Button>}
+    {page.page > 1 && <Button asChild size="sm" variant="outline"><Link href={url(page.page - 1)}><Message text="Previous" /></Link></Button>}
+    <span className="text-sm text-muted-foreground"><Message text="Page" /> {page.page} · {page.total} <Message text="records" /></span>
+    {page.page * page.pageSize < page.total && <Button asChild size="sm" variant="outline"><Link href={url(page.page + 1)}><Message text="Next" /></Link></Button>}
   </nav>;
 }
 

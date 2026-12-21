@@ -1,5 +1,8 @@
 "use client";
 
+import { languageNames, locales } from "@/features/preferences/locale";
+import { Message } from "@/features/preferences/provider";
+import { FieldSelect, SelectOption } from "@/components/field-select";
 import axios from "axios";
 import { useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -12,10 +15,9 @@ const paymentMethods = [
   ["CASH_USD", "Cash (USD)"], ["CASH_KHR", "Cash (KHR)"], ["KHQR", "KHQR"],
   ["BANK_TRANSFER", "Bank transfer"], ["OTHER", "Other"],
 ];
-const languages = [["en", "English"], ["km", "ខ្មែរ"]];
-const group = "grid gap-4 rounded-lg border border-slate-200 bg-white px-5 pb-5 pt-3 sm:grid-cols-2";
+const languages = locales.map(locale => [locale, languageNames[locale]] as const);
+const group = "grid gap-4 rounded-lg border border-border bg-card px-5 pb-5 pt-3 sm:grid-cols-2";
 const labelStyle = "grid content-start gap-1 text-sm font-medium";
-const selectStyle = "h-11 rounded-md border border-slate-300 bg-white px-3";
 
 export function SettingsForm({ initial }: { initial: RestaurantSettings }) {
   const [settings, setSettings] = useState(initial);
@@ -70,10 +72,10 @@ export function SettingsForm({ initial }: { initial: RestaurantSettings }) {
 
   return (
     <section className="max-w-5xl">
-      <h1 className="text-3xl font-semibold">Restaurant settings</h1>
+      <h1 className="text-3xl font-semibold"><Message text="Restaurant settings" /></h1>
       <form className="mt-6 grid gap-5" onSubmit={submit}>
         <fieldset className={group} disabled={busy}>
-          <legend className="px-2 text-lg font-semibold">Restaurant details</legend>
+          <legend className="px-2 text-lg font-semibold"><Message text="Restaurant details" /></legend>
           {textField("nameEn", "Restaurant name (English)", 160, "text", true)}
           {textField("nameKh", "Restaurant name (Khmer)", 160, "text", true)}
           {textField("logoUrl", "Logo URL (HTTPS)", 1000, "url")}
@@ -85,12 +87,12 @@ export function SettingsForm({ initial }: { initial: RestaurantSettings }) {
         </fieldset>
 
         <fieldset className={group} disabled={busy}>
-          <legend className="px-2 text-lg font-semibold">Billing and receipts</legend>
-          <label className={labelStyle}>Default currency
-            <select className={selectStyle} value={settings.currency}
-              onChange={(event) => update("currency", event.target.value as RestaurantSettings["currency"])}>
-              <option>USD</option><option>KHR</option>
-            </select>
+          <legend className="px-2 text-lg font-semibold"><Message text="Billing and receipts" /></legend>
+          <label className={labelStyle}><Message text="Default currency" />
+            <FieldSelect value={settings.currency}
+              onValueChange={selectedValue => update("currency", selectedValue as RestaurantSettings["currency"])}>
+              <SelectOption>USD</SelectOption><SelectOption>KHR</SelectOption>
+            </FieldSelect>
           </label>
           {decimalField("usdToKhrRate", "Riel per US dollar", 0.0001, 1000000, 0.0001)}
           {decimalField("taxPercent", "Tax (%)", 0, 100, 0.01)}
@@ -98,7 +100,7 @@ export function SettingsForm({ initial }: { initial: RestaurantSettings }) {
           {textField("receiptHeader", "Receipt header", 1000)}
           {textField("receiptFooter", "Receipt footer", 1000)}
           <fieldset className="sm:col-span-2">
-            <legend className="mb-2 text-sm font-medium">Payment methods</legend>
+            <legend className="mb-2 text-sm font-medium"><Message text="Payment methods" /></legend>
             <div className="flex flex-wrap gap-x-5 gap-y-2">
               {paymentMethods.map(([value, label]) => (
                 <label key={value} className="flex items-center gap-2 text-sm">
@@ -113,15 +115,15 @@ export function SettingsForm({ initial }: { initial: RestaurantSettings }) {
         </fieldset>
 
         <fieldset className={group} disabled={busy}>
-          <legend className="px-2 text-lg font-semibold">Ordering and languages</legend>
+          <legend className="px-2 text-lg font-semibold"><Message text="Ordering and languages" /></legend>
           {decimalField("tableSessionTimeoutMinutes", "Table session timeout (minutes)", 15, 1440, 1)}
           <label className="flex items-center gap-2 self-end pb-3 text-sm">
             <input type="checkbox" checked={settings.autoConfirmOrders}
               onChange={(event) => update("autoConfirmOrders", event.target.checked)} />
-            Automatically confirm customer orders
+            <Message text="Automatically confirm customer orders" />
           </label>
           <fieldset>
-            <legend className="mb-2 text-sm font-medium">Enabled languages</legend>
+            <legend className="mb-2 text-sm font-medium"><Message text="Enabled languages" /></legend>
             <div className="flex gap-4">
               {languages.map(([value, label]) => (
                 <label key={value} className="flex items-center gap-2 text-sm">
@@ -134,17 +136,17 @@ export function SettingsForm({ initial }: { initial: RestaurantSettings }) {
               ))}
             </div>
           </fieldset>
-          <label className={labelStyle}>Default language
-            <select className={selectStyle} value={settings.defaultLanguage}
-              onChange={(event) => update("defaultLanguage", event.target.value)}>
+          <label className={labelStyle}><Message text="Default language" />
+            <FieldSelect value={settings.defaultLanguage}
+              onValueChange={selectedValue => update("defaultLanguage", selectedValue)}>
               {languages.filter(([value]) => settings.enabledLanguages.includes(value)).map(([value, label]) => (
-                <option key={value} value={value} lang={value}>{label}</option>
+                <SelectOption key={value} value={value} lang={value}>{label}</SelectOption>
               ))}
-            </select>
+            </FieldSelect>
           </label>
         </fieldset>
         {message && <Alert variant={failed ? "destructive" : "success"} role={failed ? "alert" : "status"}>{message}</Alert>}
-        <div><Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save settings"}</Button></div>
+        <div><Button type="submit" disabled={busy}><Message text={busy ? "Saving…" : "Save settings"} /></Button></div>
       </form>
     </section>
   );

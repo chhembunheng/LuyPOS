@@ -1,3 +1,4 @@
+import { translate } from "@/features/preferences/locale";
 import { Alert } from "@/components/ui/alert";
 import { GuestOrders } from "@/features/ordering/guest-orders";
 import { GuestFrame } from "@/features/ordering/guest-ui";
@@ -15,7 +16,7 @@ export default async function MyOrdersPage({ searchParams }: { searchParams: Pro
   const submitted = orders.items.find((item) => String(item.id) === input.submitted);
   return <GuestFrame context={context} lang={lang} page={guestRoutes.orders}>
     {submitted && <Alert variant="success" className="mb-4" role="status">
-      {lang === "km" ? "បានបញ្ជូនការកុម្ម៉ង់" : "Order sent"} {submitted.number}
+      {translate(lang, "Order sent")} {submitted.number}
     </Alert>}
     <GuestOrders initial={orders} lang={lang} />
   </GuestFrame>;

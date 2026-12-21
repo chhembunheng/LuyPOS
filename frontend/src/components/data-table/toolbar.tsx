@@ -1,5 +1,6 @@
 "use client";
 
+import { Message } from "@/features/preferences/provider";
 import { Cross2Icon } from "@radix-ui/react-icons";
 import type { Table } from "@tanstack/react-table";
 import { useEffect, useState, useRef, useMemo } from "react";
@@ -233,7 +234,7 @@ export function DataTableToolbar<TData extends ExportableData>({
       <div className="flex flex-1 flex-wrap items-center gap-2">
         {config.enableSearch && (
           <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#7C8495]" aria-hidden />
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
             <Input
               placeholder={config.searchPlaceholder || `Search ${entityName}...`}
               value={localSearch}
@@ -263,7 +264,7 @@ export function DataTableToolbar<TData extends ExportableData>({
             onClick={handleResetFilters}
             className={getButtonSizeClass(config.size)}
           >
-            Reset
+            <Message text="Reset" />
             <Cross2Icon className="ml-1.5 h-3.5 w-3.5" />
           </Button>
         )}
@@ -314,13 +315,13 @@ export function DataTableToolbar<TData extends ExportableData>({
               title="Table Settings"
             >
               <Settings className="h-4 w-4" />
-              <span className="sr-only">Open table settings</span>
+              <span className="sr-only"><Message text="Open table settings" /></span>
             </Button>
           </PopoverTrigger>
           <PopoverContent className="w-60" align="end">
             <div className="grid gap-4">
               <div className="space-y-2">
-                <h4 className="font-medium leading-none">Table Settings</h4>
+                <h4 className="font-medium leading-none"><Message text="Table Settings" /></h4>
               </div>
 
               <div className="grid gap-2">
@@ -335,7 +336,7 @@ export function DataTableToolbar<TData extends ExportableData>({
                     }}
                   >
                     <Undo2 className="mr-2 h-4 w-4" />
-                    Reset Column Sizes
+                    <Message text="Reset Column Sizes" />
                   </Button>
                 )}
 
@@ -350,7 +351,7 @@ export function DataTableToolbar<TData extends ExportableData>({
                     }}
                   >
                     <MoveHorizontal className="mr-2 h-4 w-4" />
-                    Reset Column Order
+                    <Message text="Reset Column Order" />
                   </Button>
                 )}
 
@@ -369,7 +370,7 @@ export function DataTableToolbar<TData extends ExportableData>({
                     }}
                   >
                     <CheckSquare className="mr-2 h-4 w-4" />
-                    Clear Selection
+                    <Message text="Clear Selection" />
                   </Button>
                 )}
 
@@ -381,7 +382,7 @@ export function DataTableToolbar<TData extends ExportableData>({
                     onClick={() => table.resetColumnVisibility()}
                   >
                     <EyeOff className="mr-2 h-4 w-4" />
-                    Show All Columns
+                    <Message text="Show All Columns" />
                   </Button>
                 )}
               </div>
