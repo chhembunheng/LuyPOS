@@ -18,8 +18,9 @@ public interface IOrderRepository
     Task<MenuRows> PageMenuAsync(MenuQuery query, int pageSize, CancellationToken ct);
     Task<Product[]> ProductsAsync(long[] ids, CancellationToken ct);
     Task<ProductOptions> OptionsAsync(Product[] products, CancellationToken ct);
-    Task<Dictionary<long, long>> ReservedAsync(long[] ids, CancellationToken ct);
+    Task<Dictionary<long, long>> ReservedAsync(long[] ids, CancellationToken ct, long? excludingOrder = null);
     Task<GuestOrder?> ByKeyAsync(long guestId, Guid key, CancellationToken ct);
+    Task<GuestOrder?> StaffKeyAsync(long employeeId, Guid key, CancellationToken ct);
     Task<int> RecentOrdersAsync(long guestId, DateTime cutoff, CancellationToken ct);
     Task<GuestOrder?> FindAsync(long id, CancellationToken ct);
     Task<(GuestOrder[] Items, int Total)> ListAsync(OrderListQuery query, int size, long? guestId,

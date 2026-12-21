@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text.Json;
 using LuyPOS.Api.Modules.Catalog.Domain;
 using LuyPOS.Api.Modules.Dining.Application;
 using LuyPOS.Api.Modules.Dining.Domain;
@@ -11,7 +9,7 @@ using LuyPOS.Api.Shared.Domain;
 namespace LuyPOS.Api.Modules.Ordering.Application;
 
 public sealed class GuestOrderingService(IDiningRepository dining, IOrderRepository repository, IFulfillmentRepository fulfillment,
-    ISessionServiceRequests requests, IWorkspaceUpdates updates, TimeProvider clock)
+    ISessionServiceRequests requests, ITableSettlement settlement, IWorkspaceUpdates updates, TimeProvider clock)
 {
     private const int MenuPageSize = 24;
     private const int OrdersPageSize = 20;
@@ -28,22 +26,32 @@ public sealed class GuestOrderingService(IDiningRepository dining, IOrderReposit
     public async Task<RestaurantMenu> MenuAsync(long guestId, MenuQuery query, CancellationToken ct)
     {
         var guest = await RequireGuestAsync(guestId, ct);
+        return await MenuForAsync(guest.Session, guest.CartKey, query, ct);
+    }
+
+    internal async Task<RestaurantMenu> MenuForAsync(TableSession session, Guid cartKey, MenuQuery query, CancellationToken ct)
+    {
         var settings = await repository.SettingsAsync(ct);
-        var terms = await repository.SessionTermsAsync(guest.TableSessionId, ct) ?? settings.Terms;
+        var terms = await repository.SessionTermsAsync(session.Id, ct) ?? settings.Terms;
         var categories = await repository.CategoriesAsync(ct);
         var page = await repository.PageMenuAsync(query, MenuPageSize, ct);
         var options = await repository.OptionsAsync(page.Items, ct);
         var reserved = await ReservationsAsync(page.Items, ct);
         var hasVariants = options.Variants.Select(x => x.ProductId).ToHashSet();
         var products = page.Items.Select(x => ToMenuItem(x, reserved, hasVariants.Contains(x.Id))).ToArray();
-        return new RestaurantMenu(guest.CartKey, settings.NameEn, settings.NameKh, settings.LogoUrl, settings.DefaultLanguage,
-            settings.EnabledLanguages, terms.Currency, guest.Session.Table.Number, guest.Session.Status.ToString(),
+        return new RestaurantMenu(cartKey, settings.NameEn, settings.NameKh, settings.LogoUrl, settings.DefaultLanguage,
+            settings.EnabledLanguages, terms.Currency, session.Table.Number, session.Status.ToString(),
             categories, products, query.Page, MenuPageSize, page.Total);
     }
 
     public async Task<MenuProduct> ProductAsync(long guestId, long id, CancellationToken ct)
     {
         await RequireGuestAsync(guestId, ct);
+        return await ProductForAsync(id, ct);
+    }
+
+    internal async Task<MenuProduct> ProductForAsync(long id, CancellationToken ct)
+    {
         var products = await repository.ProductsAsync([id], ct);
         var product = products.SingleOrDefault() ?? throw new NotFoundException("This item is unavailable.");
         var options = await repository.OptionsAsync(products, ct);
@@ -60,7 +68,7 @@ public sealed class GuestOrderingService(IDiningRepository dining, IOrderReposit
     {
         var guest = await RequireGuestAsync(guestId, ct);
         EnsureOpen(guest);
-        var order = await PriceAsync(guest, Normalize(request.Items), ct);
+        var order = await PriceAsync(guest.Session, Normalize(request.Items), ct);
         return ToQuote(order);
     }
 
@@ -70,7 +78,7 @@ public sealed class GuestOrderingService(IDiningRepository dining, IOrderReposit
             throw new RequestValidationException(["An order submission requires a nonempty idempotency key."]);
 
         var items = Normalize(request.Items);
-        var fingerprint = Fingerprint(new { request.QuoteVersion, Items = items });
+        var fingerprint = RequestFingerprint.Create(new { request.QuoteVersion, Items = items });
         var (submission, update) = await dining.WriteAsync(async () =>
         {
             var guest = await RequireGuestAsync(guestId, ct);
@@ -86,7 +94,8 @@ public sealed class GuestOrderingService(IDiningRepository dining, IOrderReposit
             if (await repository.RecentOrdersAsync(guestId, Now.AddMinutes(-1), ct) >= 8)
                 throw new OrderRateLimitException();
             await repository.LockCatalogAsync(ct);
-            var order = await PriceAsync(guest, items, ct);
+            var order = await PriceAsync(guest.Session, items, ct);
+            order.GuestId = guest.Id;
             if (!guest.Session.GrantsGuestAccess(Now) || guest.ExpiresAt <= Now)
                 throw new UnauthorizedAccessException();
             if (ToQuote(order).Version != request.QuoteVersion)
@@ -146,18 +155,23 @@ public sealed class GuestOrderingService(IDiningRepository dining, IOrderReposit
     private async Task<SharedBill> BillForAsync(TableSessionGuest guest, CancellationToken ct)
     {
         var (count, currency, amounts) = await repository.BillAsync(guest.TableSessionId, ct);
+        var invoice = await settlement.SummaryAsync(guest.TableSessionId, ct);
+        if (invoice is not null)
+            return new SharedBill(guest.Session.Table.Number, guest.Session.Status.ToString(), invoice.Currency,
+                count, invoice.Amounts, invoice.Discount, invoice.Paid, invoice.Balance);
         return new SharedBill(guest.Session.Table.Number, guest.Session.Status.ToString(),
             currency ?? (await repository.SettingsAsync(ct)).Terms.Currency, count, amounts);
     }
 
-    private async Task<GuestOrder> PriceAsync(TableSessionGuest guest, CartLineRequest[] requests, CancellationToken ct)
+    internal async Task<GuestOrder> PriceAsync(TableSession session, CartLineRequest[] requests, CancellationToken ct,
+        long? excludingOrder = null)
     {
         var settings = await repository.SettingsAsync(ct);
-        var terms = await repository.SessionTermsAsync(guest.TableSessionId, ct) ?? settings.Terms;
+        var terms = await repository.SessionTermsAsync(session.Id, ct) ?? settings.Terms;
         var products = await repository.ProductsAsync(requests.Select(x => x.ProductId).Distinct().ToArray(), ct);
         var options = await repository.OptionsAsync(products, ct);
         var byId = products.ToDictionary(x => x.Id);
-        var reserved = await ReservationsAsync(products, ct);
+        var reserved = await ReservationsAsync(products, ct, excludingOrder);
         foreach (var group in requests.GroupBy(x => x.ProductId))
         {
             if (!byId.TryGetValue(group.Key, out var product))
@@ -171,7 +185,7 @@ public sealed class GuestOrderingService(IDiningRepository dining, IOrderReposit
         var amounts = PricingRules.Calculate(terms, lines.Sum(x => x.LineTotal));
         return new GuestOrder
         {
-            GuestId = guest.Id, TableSessionId = guest.TableSessionId, TableNumber = guest.Session.Table.Number,
+            TableSessionId = session.Id, TableNumber = session.Table.Number,
             Currency = terms.Currency, UsdToKhrRate = terms.UsdToKhrRate, TaxPercent = terms.TaxPercent,
             ServiceChargePercent = terms.ServiceChargePercent, Subtotal = amounts.Subtotal, Tax = amounts.Tax,
             ServiceCharge = amounts.ServiceCharge, Total = amounts.Total, Status = OrderStatus.PENDING, Items = lines
@@ -219,15 +233,15 @@ public sealed class GuestOrderingService(IDiningRepository dining, IOrderReposit
             .Where(x => byId.ContainsKey(x.ModifierGroupId)).Select(x => byId[x.ModifierGroupId]).ToArray();
     }
 
-    private Task<Dictionary<long, long>> ReservationsAsync(Product[] products, CancellationToken ct) =>
-        repository.ReservedAsync(products.Where(x => x.StockTrackingMode == StockTrackingMode.DIRECT).Select(x => x.Id).ToArray(), ct);
+    private Task<Dictionary<long, long>> ReservationsAsync(Product[] products, CancellationToken ct, long? excludingOrder = null) =>
+        repository.ReservedAsync(products.Where(x => x.StockTrackingMode == StockTrackingMode.DIRECT).Select(x => x.Id).ToArray(), ct, excludingOrder);
 
     private static MenuItem ToMenuItem(Product product, Dictionary<long, long> reserved, bool hasVariants) =>
         new(product.Id, product.Name, product.NameKh, product.Description, product.DescriptionKh, product.ImageUrl,
             product.UnitPrice, product.IsFeatured, product.StockTrackingMode == StockTrackingMode.DIRECT &&
                 product.QuantityOnHand <= reserved.GetValueOrDefault(product.Id), hasVariants);
 
-    private static CartLineRequest[] Normalize(CartLineRequest[] items)
+    internal static CartLineRequest[] Normalize(CartLineRequest[] items)
     {
         if (items.Any(x => x is null || x.ModifierIds.Any(id => id < 1) ||
             x.ModifierIds.Distinct().Count() != x.ModifierIds.Length))
@@ -241,14 +255,14 @@ public sealed class GuestOrderingService(IDiningRepository dining, IOrderReposit
     }
 
     internal static OrderSummary ToSummary(GuestOrder order) => new(order.Id, $"#{order.Id:D6}", order.Status.ToString(),
-        order.TableNumber, order.Currency, Amounts(order), order.CreatedAt, order.RejectionReason, Lines(order, true));
+        order.TableNumber, order.Currency, Amounts(order), order.CreatedAt, order.RejectionReason, Lines(order, true), order.Source.ToString());
 
-    private static CartQuote ToQuote(GuestOrder order)
+    internal static CartQuote ToQuote(GuestOrder order)
     {
         var amounts = Amounts(order);
         var lines = Lines(order);
         var references = order.Items.Select(x => new { x.ProductId, x.VariantId, Modifiers = x.Modifiers.Select(m => m.ModifierId) });
-        return new CartQuote(Fingerprint(new { order.Currency, order.UsdToKhrRate, order.TaxPercent, order.ServiceChargePercent, Amounts = amounts, Items = lines, References = references }),
+        return new CartQuote(RequestFingerprint.Create(new { order.Currency, order.UsdToKhrRate, order.TaxPercent, order.ServiceChargePercent, Amounts = amounts, Items = lines, References = references }),
             order.Currency, amounts, lines);
     }
 
@@ -258,8 +272,6 @@ public sealed class GuestOrderingService(IDiningRepository dining, IOrderReposit
         .Select(x => new LineSnapshot(x.Name, x.NameKh, x.VariantName, x.VariantNameKh, x.UnitPrice, x.ChargedUnitPrice,
             x.Quantity, x.LineTotal, x.Instructions, x.Modifiers.Select(m => new ModifierSnapshot(m.Name, m.NameKh, m.AdditionalPrice)).ToArray(),
             includeStatus ? x.Id : 0, includeStatus ? x.Status.ToString() : null, includeStatus ? x.CancellationReason : null)).ToArray();
-
-    private static string Fingerprint<T>(T data) => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(data)));
 
     private async Task<TableSessionGuest> RequireGuestAsync(long id, CancellationToken ct) =>
         await dining.ActiveGuestAsync(id, Now, ct) ?? throw new UnauthorizedAccessException();

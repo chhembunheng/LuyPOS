@@ -1,6 +1,8 @@
 using LuyPOS.Api.Infrastructure.Http;
 using LuyPOS.Api.Infrastructure.Persistence;
 using LuyPOS.Api.Infrastructure.Realtime;
+using LuyPOS.Api.Modules.Billing.Application;
+using LuyPOS.Api.Modules.Billing.Infrastructure;
 using LuyPOS.Api.Modules.Catalog.Application;
 using LuyPOS.Api.Modules.Catalog.Infrastructure;
 using LuyPOS.Api.Modules.Dining.Application;
@@ -69,6 +71,12 @@ public partial class Program
         builder.Services.AddScoped<ITableOrders>(services => services.GetRequiredService<OrderRepository>());
         builder.Services.AddScoped<GuestOrderingService>();
         builder.Services.AddScoped<StaffOrderService>();
+        builder.Services.AddScoped<ManualOrderService>();
+        builder.Services.AddScoped<BillingRepository>();
+        builder.Services.AddScoped<IBillingRepository>(services => services.GetRequiredService<BillingRepository>());
+        builder.Services.AddScoped<ITableSettlement>(services => services.GetRequiredService<BillingRepository>());
+        builder.Services.AddScoped<IPaymentProvider, ManualPaymentProvider>();
+        builder.Services.AddScoped<BillingService>();
         builder.Services.AddScoped<IFulfillmentRepository, FulfillmentRepository>();
         builder.Services.AddScoped<FulfillmentService>();
         builder.Services.AddScoped<ServiceDeskRepository>();
@@ -119,6 +127,8 @@ public partial class Program
         {
             foreach (var permission in PermissionCatalog.All)
                 options.AddPolicy(permission, policy => policy.RequireClaim(PermissionCatalog.Claim, permission));
+            options.AddPolicy("order.manual", policy => policy.RequireAssertion(context =>
+                context.User.HasClaim(x => x.Type == PermissionCatalog.Claim && x.Value is "order.create" or "order.update")));
             options.AddPolicy("product.options", policy => policy.RequireAssertion(context =>
                 context.User.HasClaim(x => x.Type == PermissionCatalog.Claim &&
                     x.Value is "product.view" or "product.create" or "product.update")));

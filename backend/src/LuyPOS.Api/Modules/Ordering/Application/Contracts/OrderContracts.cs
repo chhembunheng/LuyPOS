@@ -21,9 +21,10 @@ public sealed record LineSnapshot(string Name, string? NameKh, string? VariantNa
     long Id = 0, string? Status = null, string? CancellationReason = null);
 public sealed record CartQuote(string Version, string Currency, OrderAmounts Amounts, LineSnapshot[] Items);
 public sealed record OrderSummary(long Id, string Number, string Status, string TableNumber, string Currency,
-    OrderAmounts Amounts, DateTime? CreatedAt, string? RejectionReason, LineSnapshot[] Items);
+    OrderAmounts Amounts, DateTime? CreatedAt, string? RejectionReason, LineSnapshot[] Items, string Source = "QR_CODE");
 public sealed record OrderSubmission(OrderSummary Order, bool Replayed);
-public sealed record SharedBill(string TableNumber, string Status, string Currency, int OrderCount, OrderAmounts Amounts);
+public sealed record SharedBill(string TableNumber, string Status, string Currency, int OrderCount, OrderAmounts Amounts,
+    decimal Discount = 0, decimal? Paid = null, decimal? Balance = null);
 public sealed record RejectOrderRequest([Required, StringLength(300)] string Reason);
 
 public class MenuQuery

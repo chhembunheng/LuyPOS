@@ -1,10 +1,12 @@
 "use client";
 
 import axios from "axios";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { can, type EmployeeSession } from "@/features/identity/access";
+import { ticketPage } from "@/features/billing/routes";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { useWorkspaceUpdates } from "@/lib/use-workspace-updates";
 import type { PreparationQueue, QueueItem, QueueName } from "./types";
@@ -142,8 +144,11 @@ export function KitchenDisplay({ kind, employee, initial }: {
                 onClick={() => void change(`${path}/items/${line.id}/ready`)}>Mark ready</Button>}
             </div>
           </li>)}</ul>
-          {items.some((line) => line.status !== "READY") && can(employee, `${kind}.ready`) && <Button disabled={busy} type="button"
-            className="w-full" variant="secondary" onClick={() => void change(`${path}/orders/${first.orderId}/ready`)}>Mark ticket ready</Button>}
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline"><Link href={ticketPage(first.orderId, first.stationId, kind)} target="_blank" rel="noopener">Print ticket</Link></Button>
+            {items.some((line) => line.status !== "READY") && can(employee, `${kind}.ready`) && <Button disabled={busy} type="button"
+              variant="secondary" onClick={() => void change(`${path}/orders/${first.orderId}/ready`)}>Mark ticket ready</Button>}
+          </div>
         </article>;
       })}
     </div>

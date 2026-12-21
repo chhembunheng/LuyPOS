@@ -63,14 +63,18 @@ public sealed class OrderRepository(LuyPosDbContext db) : IOrderRepository, ITab
         return new ProductOptions(variants, modifiers);
     }
 
-    public Task<Dictionary<long, long>> ReservedAsync(long[] ids, CancellationToken ct) => db.Set<OrderItem>().AsNoTracking()
+    public Task<Dictionary<long, long>> ReservedAsync(long[] ids, CancellationToken ct, long? excludingOrder = null) => db.Set<OrderItem>().AsNoTracking()
         .Where(x => x.DeletedAt == null && x.Status == OrderStatus.PENDING && x.StockMode == StockTrackingMode.DIRECT &&
+            (!excludingOrder.HasValue || x.OrderId != excludingOrder) &&
             ids.Contains(x.ProductId) && Orders.Any(o => o.Id == x.OrderId && o.Status == OrderStatus.PENDING))
         .GroupBy(x => x.ProductId).Select(x => new { Id = x.Key, Quantity = x.Sum(line => (long)line.Quantity) })
         .ToDictionaryAsync(x => x.Id, x => x.Quantity, ct);
 
     public Task<GuestOrder?> ByKeyAsync(long guestId, Guid key, CancellationToken ct) =>
         WithItems(Orders.AsNoTracking()).SingleOrDefaultAsync(x => x.GuestId == guestId && x.IdempotencyKey == key, ct);
+
+    public Task<GuestOrder?> StaffKeyAsync(long employeeId, Guid key, CancellationToken ct) =>
+        WithItems(Orders.AsNoTracking()).SingleOrDefaultAsync(x => x.EnteredByUserId == employeeId && x.IdempotencyKey == key, ct);
 
     public Task<int> RecentOrdersAsync(long guestId, DateTime cutoff, CancellationToken ct) =>
         Orders.CountAsync(x => x.GuestId == guestId && x.CreatedAt > cutoff, ct);

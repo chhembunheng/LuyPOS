@@ -9,7 +9,8 @@ public enum OrderSource { QR_CODE, STAFF_POS }
 public sealed class GuestOrder : AuditableEntity
 {
     public long TableSessionId { get; set; }
-    public long GuestId { get; set; }
+    public long? GuestId { get; set; }
+    public long? EnteredByUserId { get; set; }
     public string TableNumber { get; set; } = "";
     public Guid IdempotencyKey { get; set; }
     public string RequestFingerprint { get; set; } = "";

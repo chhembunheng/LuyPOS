@@ -1,3 +1,5 @@
+import { invoiceRoute, posRoute, waiterRoute } from "../billing/routes.ts";
+
 export type EmployeeSession = {
   id: number;
   username: string;
@@ -26,9 +28,11 @@ export const workspaces = [
   ...Object.values(catalogRoutes).map(({ page, label, permission }) => ({ href: page, label, permission: `${permission}.view` })),
   ...Object.values(diningRoutes).map(({ page, label, permission }) => ({ href: page, label, permission: `${permission}.view` })),
   { href: orderRoute.page, label: "Orders", permission: orderRoute.permission },
+  { href: posRoute, label: "Cashier POS", permission: "table.view" },
+  { href: invoiceRoute, label: "Invoices", permission: "payment.view" },
   { href: "/kitchen", label: "Kitchen", permission: "kitchen.view" },
   { href: "/bar", label: "Bar", permission: "bar.view" },
-  { href: "/waiter", label: "Waiter", permission: "service.view" },
+  { href: waiterRoute, label: "Waiter", permission: "service.view" },
   { href: "/settings", label: "Restaurant settings", permission: "setting.manage" },
 ];
 

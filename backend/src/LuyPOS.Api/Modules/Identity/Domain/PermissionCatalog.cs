@@ -20,13 +20,13 @@ public static class PermissionCatalog
         "order.view", "order.create", "order.confirm", "order.reject", "order.cancel", "order.update", "order.serve",
         "kitchen.view", "kitchen.prepare", "kitchen.ready", "bar.view", "bar.prepare", "bar.ready",
         "service.view", "service.acknowledge", "service.complete", "service.cancel",
-        "payment.view", "payment.create", "payment.refund", "discount.apply",
+        "payment.view", "payment.create", "payment.khqr", "payment.refund", "discount.apply",
         "inventory.view", "inventory.manage", "expense.view", "expense.manage", "report.view",
         "report.revenue", "report.profit", "setting.manage", "audit.view", ManageRoles
     };
     public static IReadOnlyDictionary<string, string[]> Presets { get; } = new Dictionary<string, string[]>
     {
-        ["Cashier"] = ["dashboard.view", "product.view", "table.view", "table.open", "table.close", "table.bill", "table.pin", "table.clean", "order.view", "order.create", "order.update", "payment.view", "payment.create"],
+        ["Cashier"] = ["dashboard.view", "product.view", "table.view", "table.open", "table.close", "table.bill", "table.pin", "table.clean", "order.view", "order.create", "order.update", "order.confirm", "payment.view", "payment.create", "payment.khqr"],
         ["Waiter"] = ["dashboard.view", "product.view", "table.view", "table.open", "table.transfer", "table.pin", "table.clean", "order.view", "order.create", "order.confirm", "order.serve", "service.view", "service.acknowledge", "service.complete"],
         ["Kitchen"] = ["kitchen.view", "kitchen.prepare", "kitchen.ready"],
         ["Bartender"] = ["bar.view", "bar.prepare", "bar.ready"],

@@ -26,8 +26,9 @@ export type Amounts = { subtotal: number; tax: number; serviceCharge: number; to
 export type Quote = { version: string; currency: string; amounts: Amounts; items: LineSnapshot[] };
 export type Order = {
   id: number; number: string; status: string; tableNumber: string; currency: string;
-  amounts: Amounts; createdAt: string; rejectionReason: string | null; items: LineSnapshot[];
+  amounts: Amounts; createdAt: string; rejectionReason: string | null; items: LineSnapshot[]; source?: string;
 };
 export type OrderPage = { items: Order[]; page: number; pageSize: number; total: number };
-export type SharedBill = { tableNumber: string; status: string; currency: string; orderCount: number; amounts: Amounts };
+export type SharedBill = { tableNumber: string; status: string; currency: string; orderCount: number; amounts: Amounts;
+  discount?: number; paid?: number | null; balance?: number | null };
 export type Query = Record<string, string | string[] | undefined>;

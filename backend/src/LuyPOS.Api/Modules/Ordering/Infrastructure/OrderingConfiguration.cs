@@ -16,6 +16,7 @@ internal static class OrderingConfiguration
         {
             t.HasCheckConstraint("check_order_status", "status IN ('PENDING','CONFIRMED','PREPARING','READY','SERVED','COMPLETED','REJECTED','CANCELLED')");
             t.HasCheckConstraint("check_order_currency", "currency IN ('USD','KHR')");
+            t.HasCheckConstraint("check_order_source_actor", "(source = 'QR_CODE' AND guest_id IS NOT NULL AND entered_by_user_id IS NULL) OR (source = 'STAFF_POS' AND guest_id IS NULL AND entered_by_user_id IS NOT NULL)");
             t.HasCheckConstraint("check_order_total", "subtotal >= 0 AND tax >= 0 AND service_charge >= 0 AND total = subtotal + tax + service_charge");
         });
         order.Property(x => x.TableNumber).HasMaxLength(32);
@@ -32,10 +33,12 @@ internal static class OrderingConfiguration
         Money(order.Property(x => x.AdjustedSubtotal)); Money(order.Property(x => x.AdjustedTax));
         Money(order.Property(x => x.AdjustedServiceCharge)); Money(order.Property(x => x.AdjustedTotal));
         order.HasIndex(x => new { x.GuestId, x.IdempotencyKey }).IsUnique();
+        order.HasIndex(x => new { x.EnteredByUserId, x.IdempotencyKey }).IsUnique();
         order.HasIndex(x => new { x.TableSessionId, x.Status });
         order.HasIndex(x => new { x.Status, x.Id });
         order.HasOne<TableSession>().WithMany().HasForeignKey(x => x.TableSessionId).OnDelete(DeleteBehavior.Restrict);
         order.HasOne<TableSessionGuest>().WithMany().HasForeignKey(x => x.GuestId).OnDelete(DeleteBehavior.Restrict);
+        order.HasOne<User>().WithMany().HasForeignKey(x => x.EnteredByUserId).OnDelete(DeleteBehavior.Restrict);
         order.HasOne<User>().WithMany().HasForeignKey(x => x.RejectedByUserId).OnDelete(DeleteBehavior.Restrict);
 
         var item = model.Entity<OrderItem>();

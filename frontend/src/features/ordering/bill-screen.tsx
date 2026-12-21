@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { money } from "@/features/billing/display";
 import { Totals } from "./guest-ui";
 import type { SharedBill } from "./types";
 import type { GuestLocale } from "./routes";
@@ -37,6 +38,11 @@ export function BillScreen({ initial, lang }: { initial: SharedBill; lang: Guest
     <p className="my-4 text-sm text-slate-600">{khmer ? "ការកុម្ម៉ង់សរុបរបស់តុ" : "Shared total for this table"} · {bill.orderCount}</p>
     <div className="rounded-lg border border-slate-200 bg-white p-5">
       <Totals amounts={bill.amounts} currency={bill.currency} lang={lang} />
+      {bill.balance != null && <dl className="mt-3 grid grid-cols-[1fr_auto] gap-2 border-t pt-3 text-sm">
+        {!!bill.discount && <><dt>{khmer ? "បញ្ចុះតម្លៃ" : "Discount"}</dt><dd>{money(bill.discount, bill.currency)}</dd></>}
+        <dt>{khmer ? "បានបង់" : "Paid"}</dt><dd>{money(bill.paid ?? 0, bill.currency)}</dd>
+        <dt className="font-semibold">{khmer ? "ប្រាក់នៅសល់" : "Balance due"}</dt><dd>{money(bill.balance, bill.currency)}</dd>
+      </dl>}
     </div>
     {error && <Alert className="mt-4" variant="destructive" role="alert">{error}</Alert>}
     {(requested || bill.status === "BILL_REQUESTED") ?

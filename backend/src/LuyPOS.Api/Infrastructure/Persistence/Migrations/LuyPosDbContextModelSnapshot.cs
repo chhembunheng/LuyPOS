@@ -22,6 +22,490 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("LuyPOS.Api.Modules.Billing.Domain.Invoice", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Brand")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("brand");
+
+                    b.Property<string>("Cashier")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("cashier");
+
+                    b.Property<DateTime?>("CheckedOutAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("checked_out_at");
+
+                    b.Property<long?>("CheckedOutByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("checked_out_by_user_id");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<decimal>("Discount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("discount");
+
+                    b.Property<string>("DiscountReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("discount_reason");
+
+                    b.Property<long>("IssuedByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("issued_by_user_id");
+
+                    b.Property<decimal>("ServiceCharge")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("service_charge");
+
+                    b.Property<decimal>("Subtotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("subtotal");
+
+                    b.Property<string>("TableNumber")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("table_number");
+
+                    b.Property<long>("TableSessionId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("table_session_id");
+
+                    b.Property<decimal>("Tax")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("tax");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("total");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<decimal>("UsdToKhrRate")
+                        .HasPrecision(11, 4)
+                        .HasColumnType("numeric(11,4)")
+                        .HasColumnName("usd_to_khr_rate");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CheckedOutByUserId");
+
+                    b.HasIndex("IssuedByUserId");
+
+                    b.HasIndex("TableSessionId")
+                        .IsUnique();
+
+                    b.ToTable("invoices", null, t =>
+                        {
+                            t.HasCheckConstraint("check_invoice_currency", "currency IN ('USD','KHR') AND usd_to_khr_rate > 0");
+
+                            t.HasCheckConstraint("check_invoice_total", "subtotal >= discount AND discount >= 0 AND tax >= 0 AND service_charge >= 0 AND total = subtotal - discount + tax + service_charge");
+                        });
+                });
+
+            modelBuilder.Entity("LuyPOS.Api.Modules.Billing.Domain.InvoiceItem", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<decimal>("Discount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("discount");
+
+                    b.Property<long>("InvoiceId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("invoice_id");
+
+                    b.PrimitiveCollection<string[]>("Modifiers")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("modifiers");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NameKh")
+                        .HasColumnType("text")
+                        .HasColumnName("name_kh");
+
+                    b.Property<long>("OrderId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("order_id");
+
+                    b.Property<long>("OrderItemId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("order_item_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<decimal>("ServiceCharge")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("service_charge");
+
+                    b.Property<decimal>("Subtotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("subtotal");
+
+                    b.Property<decimal>("Tax")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("tax");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("total");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("unit_price");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Variant")
+                        .HasColumnType("text")
+                        .HasColumnName("variant");
+
+                    b.Property<string>("VariantKh")
+                        .HasColumnType("text")
+                        .HasColumnName("variant_kh");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InvoiceId");
+
+                    b.HasIndex("OrderId");
+
+                    b.HasIndex("OrderItemId")
+                        .IsUnique();
+
+                    b.ToTable("invoice_items", null, t =>
+                        {
+                            t.HasCheckConstraint("check_invoice_item_total", "quantity > 0 AND unit_price >= 0 AND subtotal >= discount AND discount >= 0 AND tax >= 0 AND service_charge >= 0 AND total = subtotal - discount + tax + service_charge");
+                        });
+                });
+
+            modelBuilder.Entity("LuyPOS.Api.Modules.Billing.Domain.Payment", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("Cashier")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("cashier");
+
+                    b.Property<decimal>("Change")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("change");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long>("EmployeeId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("employee_id");
+
+                    b.Property<long>("InvoiceId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("invoice_id");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("method");
+
+                    b.Property<decimal>("Received")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("received");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("reference");
+
+                    b.Property<string>("RequestFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("request_fingerprint");
+
+                    b.Property<Guid>("RequestKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_key");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TenderCurrency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("tender_currency");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId");
+
+                    b.HasIndex("InvoiceId", "RequestKey")
+                        .IsUnique();
+
+                    b.HasIndex("Method", "Reference")
+                        .IsUnique()
+                        .HasFilter("status = 'SUCCESS' AND method IN ('KHQR','BANK_TRANSFER') AND reference IS NOT NULL");
+
+                    b.ToTable("payments", null, t =>
+                        {
+                            t.HasCheckConstraint("check_payment_amounts", "amount > 0 AND received >= 0 AND change >= 0 AND change <= received");
+
+                            t.HasCheckConstraint("check_payment_tender", "tender_currency IN ('USD','KHR') AND method IN ('CASH_USD','CASH_KHR','KHQR','BANK_TRANSFER','OTHER') AND status IN ('PENDING','SUCCESS','FAILED','CANCELLED')");
+                        });
+                });
+
+            modelBuilder.Entity("LuyPOS.Api.Modules.Billing.Domain.PaymentAllocation", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long>("InvoiceItemId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("invoice_item_id");
+
+                    b.Property<long>("PaymentId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("payment_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InvoiceItemId");
+
+                    b.HasIndex("PaymentId", "InvoiceItemId")
+                        .IsUnique();
+
+                    b.ToTable("payment_allocations", null, t =>
+                        {
+                            t.HasCheckConstraint("check_payment_allocation_amount", "amount > 0");
+                        });
+                });
+
+            modelBuilder.Entity("LuyPOS.Api.Modules.Billing.Domain.Refund", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("Cashier")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("cashier");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long>("EmployeeId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("employee_id");
+
+                    b.Property<long>("PaymentId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("payment_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("reference");
+
+                    b.Property<Guid>("RequestKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_key");
+
+                    b.Property<decimal>("TenderAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("tender_amount");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId");
+
+                    b.HasIndex("Reference");
+
+                    b.HasIndex("PaymentId", "RequestKey")
+                        .IsUnique();
+
+                    b.ToTable("refunds", null, t =>
+                        {
+                            t.HasCheckConstraint("check_refund_amounts", "amount > 0 AND tender_amount > 0");
+                        });
+                });
+
+            modelBuilder.Entity("LuyPOS.Api.Modules.Billing.Domain.RefundAllocation", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long>("InvoiceItemId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("invoice_item_id");
+
+                    b.Property<long>("RefundId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("refund_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InvoiceItemId");
+
+                    b.HasIndex("RefundId", "InvoiceItemId")
+                        .IsUnique();
+
+                    b.ToTable("refund_allocations", null, t =>
+                        {
+                            t.HasCheckConstraint("check_refund_allocation_amount", "amount > 0");
+                        });
+                });
+
             modelBuilder.Entity("LuyPOS.Api.Modules.Catalog.Domain.Modifier", b =>
                 {
                     b.Property<long>("Id")
@@ -2497,7 +2981,11 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
 
-                    b.Property<long>("GuestId")
+                    b.Property<long?>("EnteredByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("entered_by_user_id");
+
+                    b.Property<long?>("GuestId")
                         .HasColumnType("bigint")
                         .HasColumnName("guest_id");
 
@@ -2589,6 +3077,9 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("RejectedByUserId");
 
+                    b.HasIndex("EnteredByUserId", "IdempotencyKey")
+                        .IsUnique();
+
                     b.HasIndex("GuestId", "IdempotencyKey")
                         .IsUnique();
 
@@ -2599,6 +3090,8 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("orders", null, t =>
                         {
                             t.HasCheckConstraint("check_order_currency", "currency IN ('USD','KHR')");
+
+                            t.HasCheckConstraint("check_order_source_actor", "(source = 'QR_CODE' AND guest_id IS NOT NULL AND entered_by_user_id IS NULL) OR (source = 'STAFF_POS' AND guest_id IS NULL AND entered_by_user_id IS NOT NULL)");
 
                             t.HasCheckConstraint("check_order_status", "status IN ('PENDING','CONFIRMED','PREPARING','READY','SERVED','COMPLETED','REJECTED','CANCELLED')");
 
@@ -3090,6 +3583,107 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("service_requests", (string)null);
                 });
 
+            modelBuilder.Entity("LuyPOS.Api.Modules.Billing.Domain.Invoice", b =>
+                {
+                    b.HasOne("LuyPOS.Api.Modules.Identity.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CheckedOutByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("LuyPOS.Api.Modules.Identity.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("IssuedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LuyPOS.Api.Modules.Dining.Domain.TableSession", null)
+                        .WithMany()
+                        .HasForeignKey("TableSessionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LuyPOS.Api.Modules.Billing.Domain.InvoiceItem", b =>
+                {
+                    b.HasOne("LuyPOS.Api.Modules.Billing.Domain.Invoice", null)
+                        .WithMany("Items")
+                        .HasForeignKey("InvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LuyPOS.Api.Modules.Ordering.Domain.GuestOrder", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LuyPOS.Api.Modules.Ordering.Domain.OrderItem", null)
+                        .WithMany()
+                        .HasForeignKey("OrderItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LuyPOS.Api.Modules.Billing.Domain.Payment", b =>
+                {
+                    b.HasOne("LuyPOS.Api.Modules.Identity.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LuyPOS.Api.Modules.Billing.Domain.Invoice", null)
+                        .WithMany("Payments")
+                        .HasForeignKey("InvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LuyPOS.Api.Modules.Billing.Domain.PaymentAllocation", b =>
+                {
+                    b.HasOne("LuyPOS.Api.Modules.Billing.Domain.InvoiceItem", null)
+                        .WithMany()
+                        .HasForeignKey("InvoiceItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LuyPOS.Api.Modules.Billing.Domain.Payment", null)
+                        .WithMany("Allocations")
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LuyPOS.Api.Modules.Billing.Domain.Refund", b =>
+                {
+                    b.HasOne("LuyPOS.Api.Modules.Identity.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LuyPOS.Api.Modules.Billing.Domain.Payment", null)
+                        .WithMany("Refunds")
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LuyPOS.Api.Modules.Billing.Domain.RefundAllocation", b =>
+                {
+                    b.HasOne("LuyPOS.Api.Modules.Billing.Domain.InvoiceItem", null)
+                        .WithMany()
+                        .HasForeignKey("InvoiceItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LuyPOS.Api.Modules.Billing.Domain.Refund", null)
+                        .WithMany("Allocations")
+                        .HasForeignKey("RefundId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LuyPOS.Api.Modules.Catalog.Domain.Modifier", b =>
                 {
                     b.HasOne("LuyPOS.Api.Modules.Catalog.Domain.ModifierGroup", null)
@@ -3499,11 +4093,15 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LuyPOS.Api.Modules.Ordering.Domain.GuestOrder", b =>
                 {
+                    b.HasOne("LuyPOS.Api.Modules.Identity.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("EnteredByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("LuyPOS.Api.Modules.Dining.Domain.TableSessionGuest", null)
                         .WithMany()
                         .HasForeignKey("GuestId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("LuyPOS.Api.Modules.Identity.Domain.Entities.User", null)
                         .WithMany()
@@ -3599,6 +4197,25 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TableSessionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("LuyPOS.Api.Modules.Billing.Domain.Invoice", b =>
+                {
+                    b.Navigation("Items");
+
+                    b.Navigation("Payments");
+                });
+
+            modelBuilder.Entity("LuyPOS.Api.Modules.Billing.Domain.Payment", b =>
+                {
+                    b.Navigation("Allocations");
+
+                    b.Navigation("Refunds");
+                });
+
+            modelBuilder.Entity("LuyPOS.Api.Modules.Billing.Domain.Refund", b =>
+                {
+                    b.Navigation("Allocations");
                 });
 
             modelBuilder.Entity("LuyPOS.Api.Modules.Catalog.Domain.ModifierGroup", b =>

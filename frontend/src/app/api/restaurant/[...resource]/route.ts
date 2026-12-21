@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { catalogProxyAllows } from "@/features/catalog/routes";
+import { billingProxyAllows } from "@/features/billing/routes";
 import { diningProxyAllows } from "@/features/dining/routes";
 import { staffOrderingAllows } from "@/features/ordering/routes";
 import {
@@ -20,7 +21,8 @@ async function handle(request: Request, context: Context) {
     (path === "roles/catalog" && method === "GET") ||
     (/^roles\/CUSTOM_[0-9a-f]{32}$/.test(path) && method === "PUT") ||
     (/^employees\/[1-9][0-9]*(\/(access|status))?$/.test(path) && method === "PUT") ||
-    catalogProxyAllows(path, method) || diningProxyAllows(path, method) || staffOrderingAllows(path, method);
+    catalogProxyAllows(path, method) || diningProxyAllows(path, method) || staffOrderingAllows(path, method) ||
+    billingProxyAllows(path, method);
   if (!allowed) return new NextResponse(null, { status: 404 });
   if (method !== "GET" && !validMutationOrigin(request)) return forbiddenOrigin();
   const token = await getEmployeeToken();
