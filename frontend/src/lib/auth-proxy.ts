@@ -1,25 +1,53 @@
-const apiBaseUrl =
-  process.env.API_BASE_URL ??
-  process.env.NEXT_PUBLIC_API_BASE_URL ??
-  "http://localhost:5178";
+import "server-only";
+import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
+import { isSameOrigin } from "@/features/identity/origin";
 
-export async function proxyAuthRequest(request: Request, path: string) {
-  const body = await request.text();
+export const employeeCookie = "luypos.employee";
+const apiBaseUrl = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5178";
 
-  const apiResponse = await fetch(`${apiBaseUrl}${path}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body,
-  });
+export async function backendRequest(path: string, init: RequestInit = {}, token?: string, timeout = 10000) {
+  const headers = new Headers(init.headers);
+  headers.set("Accept", "application/json");
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const signal = AbortSignal.timeout(timeout);
+  return fetch(`${apiBaseUrl}${path}`, { ...init, headers, cache: "no-store", redirect: "error",
+    signal: init.signal ? AbortSignal.any([init.signal, signal]) : signal });
+}
 
-  const responseBody = await apiResponse.text();
+export function validMutationOrigin(request: Request) {
+  return isSameOrigin(request, process.env.APP_ORIGIN);
+}
 
-  return new Response(responseBody, {
-    status: apiResponse.status,
-    headers: {
-      "Content-Type": apiResponse.headers.get("Content-Type") ?? "application/json",
-    },
-  });
+export function cookieOptions(request: Request, maxAge: number) {
+  return {
+    httpOnly: true,
+    secure: (process.env.APP_ORIGIN ?? request.headers.get("origin"))?.startsWith("https://") ?? true,
+    sameSite: "lax" as const,
+    path: "/",
+    maxAge,
+  };
+}
+
+export function unavailable() {
+  return NextResponse.json({ title: "The restaurant API is unavailable." }, { status: 502 });
+}
+
+export function forbiddenOrigin() {
+  return NextResponse.json({ title: "Cross-site requests are forbidden." }, { status: 403 });
+}
+
+export function forwardResponse(response: Response) {
+  const headers = new Headers({ "Cache-Control": "no-store" });
+  const contentType = response.headers.get("Content-Type");
+  if (contentType) headers.set("Content-Type", contentType);
+  for (const name of ["Content-Disposition", "Retry-After"]) {
+    const value = response.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  return new NextResponse(response.body, { status: response.status, headers });
+}
+
+export async function getEmployeeToken() {
+  return (await cookies()).get(employeeCookie)?.value;
 }

@@ -1,0 +1,35 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { can, workspaces } from "../src/features/identity/access.ts";
+import { applyPresets } from "../src/features/identity/employee-types.ts";
+import { isSameOrigin } from "../src/features/identity/origin.ts";
+import { assignablePermissions } from "../src/features/identity/role-types.ts";
+
+test("custom-role navigation reflects live capability grants", () => {
+  const session = { id: 12, username: "lead", role: "CUSTOM_example", permissions: ["staff.view"] };
+  assert.deepEqual(workspaces.filter(({ permission }) => can(session, permission)).map(({ href }) => href),
+    ["/employees"]);
+  assert.equal(can({ ...session, role: "OWNER" }, "role.manage"), true);
+});
+
+test("combining presets retains individual grants and removes duplicates", () => {
+  assert.deepEqual(applyPresets(["staff.view"], ["Cashier", "Waiter"], {
+    Cashier: ["table.view", "payment.create"], Waiter: ["table.view", "order.serve"],
+  }), ["order.serve", "payment.create", "staff.view", "table.view"]);
+});
+
+test("browser writes require the canonical frontend origin", () => {
+  const request = (origin) => new Request("https://pos.example/api/auth/login", {
+    method: "POST",
+    headers: origin ? { origin, host: "internal:3000" } : {},
+  });
+  assert.equal(isSameOrigin(request("https://pos.example"), "https://pos.example"), true);
+  assert.equal(isSameOrigin(request("https://other.example"), "https://pos.example"), false);
+  assert.equal(isSameOrigin(request(null), "https://pos.example"), false);
+});
+
+test("selecting a module excludes owner-only actions", () => {
+  const leaf = (permission, canAssign) => ({ permission, canAssign, children: [] });
+  const group = { permission: null, canAssign: false, children: [leaf("staff.view", true), leaf("staff.create", false)] };
+  assert.deepEqual(assignablePermissions(group), ["staff.view"]);
+});

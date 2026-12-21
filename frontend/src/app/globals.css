@@ -16,12 +16,23 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: system-ui, "Noto Sans Khmer", "Khmer OS", "Leelawadee UI", sans-serif;
+  --font-mono: ui-monospace, monospace;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Poppins, Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+}
+@media print {
+  body:has(.dining-qr-print) :not(:has(.dining-qr-print), .dining-qr-print, .dining-qr-print *) {
+    display: none !important;
+  }
+
+  body:has(.dining-qr-print) .dining-qr-print {
+    position: absolute;
+    inset: 0 0 auto;
+    padding: 1rem;
+  }
 }

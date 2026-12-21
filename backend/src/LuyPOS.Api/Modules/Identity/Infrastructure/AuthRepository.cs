@@ -1,0 +1,88 @@
+using LuyPOS.Api.Infrastructure.Persistence;
+using LuyPOS.Api.Modules.Identity.Application;
+using LuyPOS.Api.Modules.Identity.Application.Contracts;
+using LuyPOS.Api.Modules.Identity.Domain;
+using LuyPOS.Api.Modules.Identity.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+
+namespace LuyPOS.Api.Modules.Identity.Infrastructure;
+
+public sealed class AuthRepository(LuyPosDbContext db) : IAuthRepository
+{
+    public Task<IEmployeeTransaction> LockAsync(bool shared, CancellationToken ct) =>
+        EmployeeWriteLock.BeginAsync(db, shared, ct);
+
+    public async Task<User?> FindLoginAsync(string identifier, CancellationToken ct)
+    {
+        var matches = await db.Users.AsNoTracking().Include(x => x.UserRoles).ThenInclude(x => x.Role)
+            .Where(x => x.Name.ToLower() == identifier || x.Email.ToLower() == identifier)
+            .Take(2).ToListAsync(ct);
+        return matches.Count == 1 ? matches[0] : null;
+    }
+
+    public async Task<EmployeeSession?> GetEmployeeAsync(long userId, string sessionId, CancellationToken ct)
+    {
+        var user = await db.Users.AsNoTracking().AsSingleQuery()
+            .Include(x => x.UserRoles).ThenInclude(x => x.Role).ThenInclude(x => x.RolePermissions).ThenInclude(x => x.Permission)
+            .Include(x => x.UserPermissions).ThenInclude(x => x.Permission)
+            .SingleOrDefaultAsync(x => x.Id == userId && x.Enabled &&
+                x.Sessions.Any(s => s.SessionId == sessionId && s.DeletedAt == null), ct);
+        if (user is null)
+            return null;
+
+        var role = EmployeeAccess.RoleOf(user);
+        if (role is null)
+            return null;
+
+        var permissions = role == PermissionCatalog.Owner
+            ? PermissionCatalog.All.Order().ToArray()
+            : EmployeeAccess.EffectivePermissions(user);
+        return new EmployeeSession(user.Id, user.Name, role, permissions);
+    }
+
+    public async Task AddSessionAsync(User user, string sessionId, string? ip, string? agent, CancellationToken ct)
+    {
+        db.UserSessions.Add(new UserSession { UserId = user.Id, SessionId = sessionId });
+        db.LoginHistories.Add(new LoginHistory
+        {
+            UserId = user.Id, IpAddress = ip, UserAgent = agent?[..Math.Min(agent.Length, 1000)],
+            LoginAt = DateTime.UtcNow
+        });
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task RevokeSessionAsync(long userId, string sessionId, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        await db.UserSessions.Where(x => x.UserId == userId && x.SessionId == sessionId && x.DeletedAt == null)
+            .ExecuteUpdateAsync(x => x.SetProperty(s => s.DeletedAt, now).SetProperty(s => s.UpdatedAt, now), ct);
+    }
+}
+
+internal static class EmployeeWriteLock
+{
+    public static async Task<IEmployeeTransaction> BeginAsync(LuyPosDbContext db, bool shared, CancellationToken ct)
+    {
+        var transaction = await db.Database.BeginTransactionAsync(ct);
+        try
+        {
+            if (shared)
+                await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock_shared(241017, 1)", ct);
+            else
+                await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(241017, 1)", ct);
+            return new EmployeeTransaction(transaction);
+        }
+        catch
+        {
+            await transaction.DisposeAsync();
+            throw;
+        }
+    }
+
+    private sealed class EmployeeTransaction(IDbContextTransaction transaction) : IEmployeeTransaction
+    {
+        public Task CommitAsync(CancellationToken cancellationToken) => transaction.CommitAsync(cancellationToken);
+        public ValueTask DisposeAsync() => transaction.DisposeAsync();
+    }
+}

@@ -1,0 +1,183 @@
+"use client";
+
+import axios from "axios";
+import { useRef, useState, type FormEvent } from "react";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { can, catalogRoutes } from "@/features/identity/access";
+import { getApiErrorMessage } from "@/lib/api-error";
+import { Field, localFields, money, NameCell, Names, optionalField, selectStyle, StatusFields, TextField } from "./catalog-fields";
+import { CatalogManager, type CatalogScreenData } from "./catalog-manager";
+import type { Category, Modifier, ModifierGroup, Station, StationAssignments, Variant } from "./types";
+
+export function CategoriesScreen(props: CatalogScreenData<Category>) {
+  const route = catalogRoutes.categories;
+  return <CatalogManager {...props} title="Categories" itemLabel="category" path={route.page} resource={route.resource}
+    permission={route.permission} headers={["Category", "Display order"]} cells={(item) =>
+      [<NameCell key="name" {...item} />, item.displayOrder]}
+    renderFields={(item) => <>
+      <Names item={item} />
+      <TextField label="Description" name="description" maxLength={500} defaultValue={item?.description ?? ""} />
+      <StatusFields item={item} />
+    </>}
+    toPayload={(data) => ({ ...localFields(data), description: optionalField(data, "description") })} />;
+}
+
+const kinds = ["KITCHEN", "BAR", "DESSERT", "CUSTOM"];
+
+export function StationsScreen(props: CatalogScreenData<Station>) {
+  const [assignment, setAssignment] = useState<{ station: Station; value: StationAssignments } | null>(null);
+  const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
+  const [loading, setLoading] = useState(false);
+  const route = catalogRoutes.stations;
+
+  async function open(station: Station) {
+    setLoading(true);
+    setNotice(null);
+    try {
+      const response = await axios.get<StationAssignments>(`/api/restaurant/stations/${station.id}/employees`);
+      setAssignment({ station, value: response.data });
+    } catch (error) {
+      setNotice({ text: getApiErrorMessage(error, "Unable to load station assignments."), error: true });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return <>
+    <CatalogManager {...props} title="Preparation stations" itemLabel="station" path={route.page} resource={route.resource}
+      permission={route.permission} headers={["Station", "Code", "Type", "Display order"]}
+      cells={(item) => [<NameCell key="name" {...item} />, item.code, item.kind, item.displayOrder]}
+      extraActions={can(props.session, "station.assign") ? (item) =>
+        <Button variant="ghost" size="sm" disabled={loading} onClick={() => void open(item)}>Assign employees</Button> : undefined}
+      renderFields={(item) => <>
+        <Names item={item} />
+        <TextField label="Code" name="code" required maxLength={32} pattern="[A-Za-z0-9][A-Za-z0-9_\x2D]{0,31}" defaultValue={item?.code} />
+        <Field label="Station type"><select className={selectStyle} name="kind" defaultValue={item?.kind ?? "CUSTOM"}>
+          {kinds.map((kind) => <option key={kind}>{kind}</option>)}
+        </select></Field>
+        <StatusFields item={item} />
+      </>}
+      toPayload={(data) => ({ ...localFields(data), code: data.get("code"), kind: data.get("kind") })} />
+    {notice && <Alert className="mt-4" variant={notice.error ? "destructive" : "success"} role={notice.error ? "alert" : "status"}>{notice.text}</Alert>}
+    {assignment && <AssignmentForm key={assignment.station.id} {...assignment}
+      close={() => setAssignment(null)}
+      saved={() => { setAssignment(null); setNotice({ text: "Station assignments saved.", error: false }); }} />}
+  </>;
+}
+
+function AssignmentForm({ station, value, close, saved }: { station: Station; value: StationAssignments; close: () => void; saved: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const employeeIds = new FormData(event.currentTarget).getAll("employeeId").map(Number);
+    setError("");
+    setBusy(true);
+    try {
+      await axios.put(`/api/restaurant/stations/${station.id}/employees`, { employeeIds });
+      saved();
+    } catch (failure) {
+      setError(getApiErrorMessage(failure, "Unable to save station assignments."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <form onSubmit={submit} className="mt-5 max-w-xl rounded-lg border border-slate-200 bg-white p-5">
+    <h2 className="text-lg font-semibold">Employees assigned to {station.name}</h2>
+    <fieldset className="my-4 grid max-h-64 gap-2 overflow-auto" disabled={busy}>
+      {value.employees.map((employee) => <label key={employee.id} className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="employeeId" value={employee.id} defaultChecked={value.employeeIds.includes(employee.id)} />
+        {employee.username}{employee.enabled ? "" : " (unavailable)"}
+      </label>)}
+      {value.employees.length === 0 && <p className="text-sm">There are no eligible employees.</p>}
+    </fieldset>
+    {error && <Alert className="mb-3" variant="destructive" role="alert">{error}</Alert>}
+    <div className="flex gap-2">
+      <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save assignments"}</Button>
+      <Button type="button" variant="outline" disabled={busy} onClick={close}>Cancel</Button>
+    </div>
+  </form>;
+}
+
+export function ModifiersScreen(props: CatalogScreenData<ModifierGroup>) {
+  const route = catalogRoutes.modifiers;
+  return <CatalogManager {...props} title="Modifiers" itemLabel="modifier group" path={route.page} resource={route.resource}
+    permission={route.permission} headers={["Group", "Selection", "Options", "Display order"]}
+    cells={(item) => [<NameCell key="name" {...item} />, `${item.isRequired ? "Required" : "Optional"} · ${item.minSelections}–${item.maxSelections}`,
+      item.options.length, item.displayOrder]}
+    renderFields={(item) => <ModifierFields item={item} />}
+    toPayload={(data) => ({
+      ...localFields(data),
+      minSelections: Number(data.get("minSelections")),
+      maxSelections: Number(data.get("maxSelections")),
+      options: data.getAll("optionKey").map((key) => {
+        const prefix = `option-${key}-`;
+        return {
+          id: Number(data.get(prefix + "id")) || null,
+          name: data.get(prefix + "name"),
+          nameKh: optionalField(data, prefix + "nameKh"),
+          additionalPrice: Number(data.get(prefix + "price")),
+          displayOrder: Number(data.get(prefix + "order")),
+          isActive: data.has(prefix + "active"),
+        };
+      }),
+    })} />;
+}
+
+function ModifierFields({ item }: { item?: ModifierGroup }) {
+  const [options, setOptions] = useState<{ key: string; value?: Modifier }[]>(
+    () => item ? item.options.map((value) => ({ key: `existing-${value.id}`, value })) : [{ key: "new-0" }]);
+  const next = useRef(1);
+  return <>
+    <Names item={item} />
+    <TextField label="Minimum selections" name="minSelections" type="number" required min={0} max={50} defaultValue={item?.minSelections ?? 0} />
+    <TextField label="Maximum selections" name="maxSelections" type="number" required min={1} max={50} defaultValue={item?.maxSelections ?? 1} />
+    <StatusFields item={item} />
+    <div className="grid gap-3 sm:col-span-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-semibold">Options</h3>
+        <Button type="button" variant="outline" size="sm" disabled={options.length >= 50} onClick={() => {
+          const key = `new-${next.current++}`;
+          setOptions((rows) => [...rows, { key }]);
+        }}>Add option</Button>
+      </div>
+      {options.map(({ key, value }, index) => {
+        const prefix = `option-${key}-`;
+        return <fieldset key={key} className="grid gap-3 rounded-md border border-slate-200 p-3 sm:grid-cols-2">
+          <legend className="px-1 text-sm font-medium">Option {index + 1}</legend>
+          <input type="hidden" name="optionKey" value={key} />
+          <input type="hidden" name={prefix + "id"} value={value?.id ?? ""} />
+          <TextField label="Name (English)" name={prefix + "name"} required maxLength={160} defaultValue={value?.name} />
+          <TextField label="Name (Khmer)" name={prefix + "nameKh"} lang="km" maxLength={160} defaultValue={value?.nameKh ?? ""} />
+          <TextField label="Additional price" name={prefix + "price"} type="number" min={0} step={0.01} required defaultValue={value?.additionalPrice ?? 0} />
+          <TextField label="Display order" name={prefix + "order"} type="number" min={0} max={1000000} required defaultValue={value?.displayOrder ?? index} />
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" name={prefix + "active"}
+            defaultChecked={value?.isActive ?? true} /> Available</label>
+          <div className="justify-self-end">
+            <Button type="button" size="sm" variant="ghost" onClick={() => setOptions((rows) => rows.filter((row) => row.key !== key))}>Remove option</Button>
+          </div>
+        </fieldset>;
+      })}
+    </div>
+  </>;
+}
+
+export function VariantsScreen({ productId, productName, ...props }: CatalogScreenData<Variant> & {
+  productId: number; productName: string;
+}) {
+  const route = catalogRoutes.variants;
+  return <CatalogManager {...props} title={`Variants · ${productName}`} itemLabel="variant" path={route.page}
+    resource={`${route.resource}/${productId}`} permission={route.permission} scope={{ key: "productId", value: productId }}
+    headers={["Variant", "SKU", "Selling price", "Display order"]}
+    cells={(item) => [<NameCell key="name" {...item} />, item.sku, money(item.unitPrice), item.displayOrder]}
+    renderFields={(item) => <>
+      <Names item={item} />
+      <TextField label="SKU" name="sku" required maxLength={64} pattern="[A-Za-z0-9][A-Za-z0-9_.\x2D]{0,63}" defaultValue={item?.sku} />
+      <TextField label="Selling price" name="unitPrice" type="number" min={0} step={0.01} required defaultValue={item?.unitPrice ?? 0} />
+      <StatusFields item={item} />
+    </>}
+    toPayload={(data) => ({ ...localFields(data), sku: data.get("sku"), unitPrice: Number(data.get("unitPrice")) })} />;
+}

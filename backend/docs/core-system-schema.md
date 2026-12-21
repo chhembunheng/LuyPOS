@@ -1,5 +1,7 @@
 # Core System Schema Design
 
+This document records the original core schema. The current role, permission catalog and migration design is in [Database design](../../docs/DATABASE_DESIGN.md).
+
 This design is based on the existing MariaDB `core_system` dump and is mapped for the LuyPOS ASP.NET Core backend using Entity Framework Core with PostgreSQL.
 
 ## Included Tables

@@ -1,0 +1,47 @@
+namespace LuyPOS.Api.Modules.Identity.Domain;
+
+public static class PermissionCatalog
+{
+    public const string Owner = "OWNER";
+    public const string Staff = "STAFF";
+    public const string Claim = "permission";
+    public const string ManageRoles = "role.manage";
+    public static IReadOnlySet<string> All { get; } = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "dashboard.view", "staff.view", "staff.create", "staff.update", "staff.deactivate",
+        "category.view", "category.create", "category.update", "category.delete",
+        "product.view", "product.create", "product.update", "product.delete", "product.cost.view",
+        "modifier.view", "modifier.create", "modifier.update", "modifier.delete",
+        "variant.view", "variant.create", "variant.update", "variant.delete",
+        "station.view", "station.create", "station.update", "station.delete", "station.assign",
+        "area.view", "area.create", "area.update", "area.delete",
+        "table.view", "table.manage", "table.open", "table.close", "table.transfer", "table.merge",
+        "table.qr.view", "table.qr.rotate", "table.pin", "table.bill", "table.clean",
+        "order.view", "order.create", "order.confirm", "order.reject", "order.cancel", "order.update", "order.serve",
+        "kitchen.view", "kitchen.prepare", "kitchen.ready", "bar.view", "bar.prepare", "bar.ready",
+        "service.view", "service.acknowledge", "service.complete", "service.cancel",
+        "payment.view", "payment.create", "payment.refund", "discount.apply",
+        "inventory.view", "inventory.manage", "expense.view", "expense.manage", "report.view",
+        "report.revenue", "report.profit", "setting.manage", "audit.view", ManageRoles
+    };
+    public static IReadOnlyDictionary<string, string[]> Presets { get; } = new Dictionary<string, string[]>
+    {
+        ["Cashier"] = ["dashboard.view", "product.view", "table.view", "table.open", "table.close", "table.bill", "table.pin", "table.clean", "order.view", "order.create", "order.update", "payment.view", "payment.create"],
+        ["Waiter"] = ["dashboard.view", "product.view", "table.view", "table.open", "table.transfer", "table.pin", "table.clean", "order.view", "order.create", "order.confirm", "order.serve", "service.view", "service.acknowledge", "service.complete"],
+        ["Kitchen"] = ["kitchen.view", "kitchen.prepare", "kitchen.ready"],
+        ["Bartender"] = ["bar.view", "bar.prepare", "bar.ready"],
+        ["Inventory Staff"] = ["dashboard.view", "product.view", "inventory.view", "inventory.manage"],
+        ["Manager"] = ["dashboard.view", "staff.view", "category.view", "product.view", "table.view", "table.open", "table.close", "table.transfer", "table.merge", "order.view", "order.confirm", "order.reject", "order.cancel", "order.serve", "payment.view", "discount.apply", "inventory.view", "report.view"]
+    };
+
+    public static string? RoleOf(IEnumerable<string?> roles)
+    {
+        var codes = roles.ToHashSet(StringComparer.Ordinal);
+        if (codes.Contains(Owner))
+            return Owner;
+        return codes.OfType<string>().Where(IsCustomRole).Order().FirstOrDefault() ??
+            (codes.Contains(Staff) ? Staff : null);
+    }
+
+    public static bool IsCustomRole(string? code) => code?.StartsWith("CUSTOM_", StringComparison.Ordinal) == true;
+}
