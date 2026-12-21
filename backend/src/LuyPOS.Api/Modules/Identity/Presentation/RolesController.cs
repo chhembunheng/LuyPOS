@@ -19,6 +19,13 @@ public sealed class RolesController(IRoleService service) : ControllerBase
     [HttpGet("catalog")]
     public Task<CapabilityNode[]> Catalog(CancellationToken ct) => service.CatalogAsync(ct);
 
+    [HttpPost("catalog/enable")]
+    public async Task<IActionResult> Enable(EnableCapabilitiesRequest request, CancellationToken ct)
+    {
+        await service.EnableAsync(request, User.EmployeeId(), User.FindFirstValue("sid")!, ct);
+        return NoContent();
+    }
+
     [HttpPost]
     public async Task<ActionResult<RoleSummary>> Create(RoleRequest request, CancellationToken ct)
     {

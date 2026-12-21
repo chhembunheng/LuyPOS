@@ -1,13 +1,25 @@
 "use client";
 
+import type { ColumnDef } from "@tanstack/react-table";
 import axios from "axios";
-import Link from "next/link";
+import { MoreHorizontal } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useCallback, useMemo, useState, type FormEvent } from "react";
+import { DataTableColumnHeader } from "@/components/data-table/column-header";
+import { DataTable, type DataFetchParams } from "@/components/data-table/data-table";
 import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { fetchPagedResource, toDataFetchResult } from "@/lib/data-table-adapter";
 import { can, type EmployeeSession } from "./access";
 import { applyPresets, type Employee, type EmployeePage, type PermissionOptions } from "./employee-types";
 
@@ -20,95 +32,185 @@ export function EmployeeManager({ session, employees, search, options }: {
   const [editor, setEditor] = useState<Editor | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
+  const [mutationVersion, setMutationVersion] = useState(0);
   const owner = session.role === "OWNER";
 
-  async function run(action: () => Promise<unknown>, success: string) {
+  const run = useCallback(async (action: () => Promise<unknown>, success: string) => {
     setBusy(true);
     setNotice(null);
     try {
       await action();
       setNotice({ text: success, error: false });
       setEditor(null);
+      setMutationVersion((v) => v + 1);
       router.refresh();
     } catch (error) {
       setNotice({ text: getApiErrorMessage(error, "Unable to save employee changes."), error: true });
     } finally {
       setBusy(false);
     }
-  }
+  }, [router]);
 
-  const previousPage = employees.page > 1;
-  const nextPage = employees.page * employees.pageSize < employees.total;
-  const pageHref = (page: number) => `/employees?${new URLSearchParams({ search, page: String(page) })}`;
+  const initialData = useMemo(
+    () => toDataFetchResult(employees, employees.pageSize || 25),
+    [employees],
+  );
+
+  const fetchDataFn = useCallback(
+    (params: DataFetchParams) =>
+      fetchPagedResource<Employee>("/api/restaurant/employees", params, {
+        fallbackPageSize: employees.pageSize || 25,
+      }),
+    [employees.pageSize],
+  );
+
+  const getColumns = useCallback((): ColumnDef<Employee, unknown>[] => [
+    {
+      accessorKey: "username",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Employee" />,
+      cell: ({ row }) => <span className="font-medium">{row.original.username}</span>,
+      size: 180,
+    },
+    {
+      accessorKey: "email",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Email" />,
+      size: 240,
+    },
+    {
+      id: "roleName",
+      accessorFn: (row) => row.roleName ?? row.role ?? "Legacy",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Role" />,
+      cell: ({ row }) => row.original.roleName ?? row.original.role ?? "Legacy",
+      size: 160,
+    },
+    {
+      id: "status",
+      accessorFn: (row) => (!row.role ? "Pending enrollment" : row.enabled ? "Active" : "Inactive"),
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
+      cell: ({ row }) => {
+        const employee = row.original;
+        const label = !employee.role ? "Pending enrollment" : employee.enabled ? "Active" : "Inactive";
+        const variant = !employee.role ? "warning" : employee.enabled ? "success" : "secondary";
+        return <Badge variant={variant}>{label}</Badge>;
+      },
+    },
+    {
+      id: "actions",
+      header: () => <div className="text-right">Actions</div>,
+      cell: ({ row }) => {
+        const employee = row.original;
+        const staffTarget = employee.role && employee.role !== "OWNER";
+        const mayEdit = owner || (staffTarget && can(session, "staff.update"));
+        const mayToggle = owner ? employee.role !== null : staffTarget && employee.enabled && can(session, "staff.deactivate");
+        if (!mayEdit && !owner && !mayToggle) return null;
+
+        return (
+          <div className="flex justify-end">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Actions for ${employee.username}`}>
+                  <MoreHorizontal className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-44">
+                {mayEdit && (
+                  <DropdownMenuItem
+                    disabled={busy}
+                    onClick={() => { setNotice(null); setEditor({ mode: "profile", employee }); }}
+                  >
+                    Edit profile
+                  </DropdownMenuItem>
+                )}
+                {owner && (
+                  <DropdownMenuItem
+                    disabled={busy}
+                    onClick={() => { setNotice(null); setEditor({ mode: "access", employee }); }}
+                  >
+                    {employee.role ? "Manage access" : "Enroll employee"}
+                  </DropdownMenuItem>
+                )}
+                {mayToggle && (
+                  <>
+                    {(mayEdit || owner) && <DropdownMenuSeparator />}
+                    <DropdownMenuItem
+                      variant={employee.enabled ? "destructive" : "default"}
+                      disabled={busy || employee.id === session.id}
+                      onClick={() => {
+                        if (employee.enabled && !window.confirm(`Deactivate ${employee.username}?`)) return;
+                        void run(
+                          () => axios.put(`/api/restaurant/employees/${employee.id}/status`, { enabled: !employee.enabled }),
+                          employee.enabled ? "Employee deactivated." : "Employee enabled.",
+                        );
+                      }}
+                    >
+                      {employee.enabled ? "Deactivate" : "Enable"}
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        );
+      },
+      enableSorting: false,
+      enableHiding: false,
+    },
+  ], [busy, owner, run, session]);
+
+  const exportConfig = useMemo(() => ({
+    entityName: "employees",
+    columnMapping: {
+      username: "Employee",
+      email: "Email",
+      roleName: "Role",
+      status: "Status",
+    },
+    columnWidths: [{ wch: 22 }, { wch: 28 }, { wch: 18 }, { wch: 18 }],
+    headers: ["username", "email", "roleName", "status"],
+    transformFunction: (row: Employee) => ({
+      username: row.username,
+      email: row.email,
+      roleName: row.roleName ?? row.role ?? "Legacy",
+      status: !row.role ? "Pending enrollment" : row.enabled ? "Active" : "Inactive",
+    }),
+    enableCsv: true,
+    enableExcel: true,
+  }), []);
 
   return (
-    <section className="max-w-6xl">
+    <section className="max-w-7xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-3xl font-semibold">Employees</h1>
         {owner && <Button disabled={busy} onClick={() => { setNotice(null); setEditor({ mode: "create" }); }}>Add employee</Button>}
       </div>
-      <form action="/employees" className="my-5 flex flex-wrap items-center gap-2">
-        <Input name="search" type="search" aria-label="Search employees" placeholder="Search by username or email"
-          className="max-w-sm bg-white" maxLength={100} defaultValue={search} />
-        <Button variant="outline" type="submit">Search</Button>
-        {search && <Link href="/employees" className="px-2 text-sm underline">Clear</Link>}
-      </form>
       {editor && (
         <EmployeeEditor key={editor.mode === "create" ? "create" : `${editor.mode}-${editor.employee.id}`}
           editor={editor} options={options} busy={busy} onCancel={() => setEditor(null)} onSave={run} />
       )}
       {notice && (
-        <Alert className="my-4" role={notice.error ? "alert" : "status"} variant={notice.error ? "destructive" : "success"}>{notice.text}</Alert>
+        <Alert role={notice.error ? "alert" : "status"} variant={notice.error ? "destructive" : "success"}>{notice.text}</Alert>
       )}
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-        <table className="w-full min-w-[44rem] text-left text-sm">
-          <thead className="bg-slate-50">
-            <tr>{["Employee", "Email", "Role", "Status", "Actions"].map((heading) => <th key={heading} className="px-4 py-3" scope="col">{heading}</th>)}</tr>
-          </thead>
-          <tbody>
-            {employees.items.map((employee) => {
-              const staffTarget = employee.role && employee.role !== "OWNER";
-              const mayToggle = owner ? employee.role !== null : staffTarget && employee.enabled && can(session, "staff.deactivate");
-              return (
-                <tr key={employee.id} className="border-t border-slate-200">
-                  <th scope="row" className="px-4 py-3 font-medium">{employee.username}</th>
-                  <td className="px-4">{employee.email}</td>
-                  <td className="px-4">{employee.roleName ?? employee.role ?? "Legacy"}</td>
-                  <td className="px-4">{!employee.role ? "Pending enrollment" : employee.enabled ? "Active" : "Inactive"}</td>
-                  <td className="px-4 py-2">
-                    <div className="flex flex-wrap gap-1">
-                      {(owner || (staffTarget && can(session, "staff.update"))) && (
-                        <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setNotice(null); setEditor({ mode: "profile", employee }); }}>Edit</Button>
-                      )}
-                      {owner && (
-                        <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setNotice(null); setEditor({ mode: "access", employee }); }}>
-                          {employee.role ? "Access" : "Enroll"}
-                        </Button>
-                      )}
-                      {mayToggle && (
-                        <Button size="sm" variant="outline" disabled={busy || employee.id === session.id}
-                          onClick={() => {
-                            if (employee.enabled && !window.confirm(`Deactivate ${employee.username}?`)) return;
-                            void run(() => axios.put(`/api/restaurant/employees/${employee.id}/status`, { enabled: !employee.enabled }),
-                              employee.enabled ? "Employee deactivated." : "Employee enabled.");
-                          }}>{employee.enabled ? "Deactivate" : "Enable"}</Button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-            {employees.items.length === 0 && <tr><td colSpan={5} className="px-4 py-6">No matching employees.</td></tr>}
-          </tbody>
-        </table>
-      </div>
-      {(previousPage || nextPage) && (
-        <nav className="mt-4 flex items-center gap-4 text-sm" aria-label="Employee pages">
-          {previousPage && <Link className="underline" href={pageHref(employees.page - 1)}>Previous</Link>}
-          <span>Page {employees.page}</span>
-          {nextPage && <Link className="underline" href={pageHref(employees.page + 1)}>Next</Link>}
-        </nav>
-      )}
+      <DataTable<Employee, unknown>
+        getColumns={getColumns}
+        fetchDataFn={fetchDataFn}
+        exportConfig={exportConfig}
+        idField="id"
+        initialData={initialData}
+        initialPage={employees.page}
+        initialPageSize={employees.pageSize || 25}
+        initialSearch={search}
+        refreshKey={mutationVersion}
+        pageSizeOptions={[10, 25, 50, 100]}
+        config={{
+          columnResizingTableId: "luypos-employees",
+          enableRowSelection: false,
+          enableDateFilter: false,
+          enableKeyboardNavigation: true,
+          manualSorting: false,
+          defaultPageSize: employees.pageSize || 25,
+          searchPlaceholder: "Search by username or email...",
+        }}
+      />
     </section>
   );
 }

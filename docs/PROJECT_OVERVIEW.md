@@ -23,4 +23,8 @@ Phase 4 adds the guest menu, independent carts, server-confirmed quotes, retry-s
 
 Phase 5 adds fulfillment, station displays, waiter service, live updates and DIRECT stock deductions on confirmation.
 
+Phase 6 adds the cashier POS, employee-entered orders, invoice snapshots, allocated payments, refunds and thermal receipts. Checkout settles the session and moves the table to cleaning.
+
+Phase 7 adds the shared DIRECT stock ledger, live low-stock indicators, supplier management and purchase receiving.
+
 See [implementation roadmap](IMPLEMENTATION_ROADMAP.md) for later delivery and [database design](DATABASE_DESIGN.md) for entity reuse.

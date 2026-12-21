@@ -1,7 +1,9 @@
 "use client";
 
+import type { ColumnDef } from "@tanstack/react-table";
 import axios from "axios";
-import { useRef, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
+import { DataTableColumnHeader } from "@/components/data-table/column-header";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { can, catalogRoutes } from "@/features/identity/access";
@@ -12,8 +14,35 @@ import type { Category, Modifier, ModifierGroup, Station, StationAssignments, Va
 
 export function CategoriesScreen(props: CatalogScreenData<Category>) {
   const route = catalogRoutes.categories;
+  const columns = useMemo<ColumnDef<Category, unknown>[]>(() => [
+    {
+      accessorKey: "name",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Category" />,
+      cell: ({ row }) => <NameCell {...row.original} />,
+      size: 260,
+    },
+    {
+      accessorKey: "displayOrder",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Display order" />,
+      size: 140,
+    },
+  ], []);
+
+  const exportConfig = useMemo(() => ({
+    entityName: "categories",
+    columnMapping: { name: "Category", nameKh: "Khmer Name", displayOrder: "Display Order", isActive: "Availability" },
+    columnWidths: [{ wch: 24 }, { wch: 24 }, { wch: 14 }, { wch: 14 }],
+    headers: ["name", "nameKh", "displayOrder", "isActive"],
+    transformFunction: (row: Category) => ({
+      name: row.name,
+      nameKh: row.nameKh ?? "",
+      displayOrder: row.displayOrder,
+      isActive: row.isActive ? "Available" : "Unavailable",
+    }),
+  }), []);
+
   return <CatalogManager {...props} title="Categories" itemLabel="category" path={route.page} resource={route.resource}
-    permission={route.permission} headers={["Category", "Display order"]} cells={(item) =>
+    permission={route.permission} columns={columns} exportConfig={exportConfig} headers={["Category", "Display order"]} cells={(item) =>
       [<NameCell key="name" {...item} />, item.displayOrder]}
     renderFields={(item) => <>
       <Names item={item} />
@@ -31,6 +60,46 @@ export function StationsScreen(props: CatalogScreenData<Station>) {
   const [loading, setLoading] = useState(false);
   const route = catalogRoutes.stations;
 
+  const columns = useMemo<ColumnDef<Station, unknown>[]>(() => [
+    {
+      accessorKey: "name",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Station" />,
+      cell: ({ row }) => <NameCell {...row.original} />,
+      size: 240,
+    },
+    {
+      accessorKey: "code",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Code" />,
+      cell: ({ row }) => <span className="font-mono text-xs">{row.original.code}</span>,
+      size: 140,
+    },
+    {
+      accessorKey: "kind",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Type" />,
+      size: 120,
+    },
+    {
+      accessorKey: "displayOrder",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Display order" />,
+      size: 140,
+    },
+  ], []);
+
+  const exportConfig = useMemo(() => ({
+    entityName: "stations",
+    columnMapping: { name: "Station", nameKh: "Khmer Name", code: "Code", kind: "Type", displayOrder: "Display Order", isActive: "Availability" },
+    columnWidths: [{ wch: 24 }, { wch: 24 }, { wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 14 }],
+    headers: ["name", "nameKh", "code", "kind", "displayOrder", "isActive"],
+    transformFunction: (row: Station) => ({
+      name: row.name,
+      nameKh: row.nameKh ?? "",
+      code: row.code,
+      kind: row.kind,
+      displayOrder: row.displayOrder,
+      isActive: row.isActive ? "Available" : "Unavailable",
+    }),
+  }), []);
+
   async function open(station: Station) {
     setLoading(true);
     setNotice(null);
@@ -46,7 +115,7 @@ export function StationsScreen(props: CatalogScreenData<Station>) {
 
   return <>
     <CatalogManager {...props} title="Preparation stations" itemLabel="station" path={route.page} resource={route.resource}
-      permission={route.permission} headers={["Station", "Code", "Type", "Display order"]}
+      permission={route.permission} columns={columns} exportConfig={exportConfig} headers={["Station", "Code", "Type", "Display order"]}
       cells={(item) => [<NameCell key="name" {...item} />, item.code, item.kind, item.displayOrder]}
       extraActions={can(props.session, "station.assign") ? (item) =>
         <Button variant="ghost" size="sm" disabled={loading} onClick={() => void open(item)}>Assign employees</Button> : undefined}
@@ -104,8 +173,49 @@ function AssignmentForm({ station, value, close, saved }: { station: Station; va
 
 export function ModifiersScreen(props: CatalogScreenData<ModifierGroup>) {
   const route = catalogRoutes.modifiers;
+  const columns = useMemo<ColumnDef<ModifierGroup, unknown>[]>(() => [
+    {
+      accessorKey: "name",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Group" />,
+      cell: ({ row }) => <NameCell {...row.original} />,
+      size: 240,
+    },
+    {
+      id: "selection",
+      accessorFn: (row) => `${row.isRequired ? "Required" : "Optional"} · ${row.minSelections}–${row.maxSelections}`,
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Selection" />,
+      size: 160,
+    },
+    {
+      id: "optionsCount",
+      accessorFn: (row) => row.options.length,
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Options" />,
+      size: 110,
+    },
+    {
+      accessorKey: "displayOrder",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Display order" />,
+      size: 140,
+    },
+  ], []);
+
+  const exportConfig = useMemo(() => ({
+    entityName: "modifier-groups",
+    columnMapping: { name: "Group", nameKh: "Khmer Name", selection: "Selection", optionsCount: "Options", displayOrder: "Display Order", isActive: "Availability" },
+    columnWidths: [{ wch: 24 }, { wch: 24 }, { wch: 20 }, { wch: 10 }, { wch: 14 }, { wch: 14 }],
+    headers: ["name", "nameKh", "selection", "optionsCount", "displayOrder", "isActive"],
+    transformFunction: (row: ModifierGroup) => ({
+      name: row.name,
+      nameKh: row.nameKh ?? "",
+      selection: `${row.isRequired ? "Required" : "Optional"} (${row.minSelections}-${row.maxSelections})`,
+      optionsCount: row.options.length,
+      displayOrder: row.displayOrder,
+      isActive: row.isActive ? "Available" : "Unavailable",
+    }),
+  }), []);
+
   return <CatalogManager {...props} title="Modifiers" itemLabel="modifier group" path={route.page} resource={route.resource}
-    permission={route.permission} headers={["Group", "Selection", "Options", "Display order"]}
+    permission={route.permission} columns={columns} exportConfig={exportConfig} headers={["Group", "Selection", "Options", "Display order"]}
     cells={(item) => [<NameCell key="name" {...item} />, `${item.isRequired ? "Required" : "Optional"} · ${item.minSelections}–${item.maxSelections}`,
       item.options.length, item.displayOrder]}
     renderFields={(item) => <ModifierFields item={item} />}
@@ -169,9 +279,50 @@ export function VariantsScreen({ productId, productName, ...props }: CatalogScre
   productId: number; productName: string;
 }) {
   const route = catalogRoutes.variants;
+  const columns = useMemo<ColumnDef<Variant, unknown>[]>(() => [
+    {
+      accessorKey: "name",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Variant" />,
+      cell: ({ row }) => <NameCell {...row.original} />,
+      size: 220,
+    },
+    {
+      accessorKey: "sku",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="SKU" />,
+      cell: ({ row }) => <span className="font-mono text-xs">{row.original.sku}</span>,
+      size: 130,
+    },
+    {
+      accessorKey: "unitPrice",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Selling price" />,
+      cell: ({ row }) => money(row.original.unitPrice),
+      size: 130,
+    },
+    {
+      accessorKey: "displayOrder",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Display order" />,
+      size: 140,
+    },
+  ], []);
+
+  const exportConfig = useMemo(() => ({
+    entityName: "variants",
+    columnMapping: { name: "Variant", nameKh: "Khmer Name", sku: "SKU", unitPrice: "Selling Price", displayOrder: "Display Order", isActive: "Availability" },
+    columnWidths: [{ wch: 24 }, { wch: 24 }, { wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 14 }],
+    headers: ["name", "nameKh", "sku", "unitPrice", "displayOrder", "isActive"],
+    transformFunction: (row: Variant) => ({
+      name: row.name,
+      nameKh: row.nameKh ?? "",
+      sku: row.sku,
+      unitPrice: row.unitPrice,
+      displayOrder: row.displayOrder,
+      isActive: row.isActive ? "Available" : "Unavailable",
+    }),
+  }), []);
+
   return <CatalogManager {...props} title={`Variants · ${productName}`} itemLabel="variant" path={route.page}
     resource={`${route.resource}/${productId}`} permission={route.permission} scope={{ key: "productId", value: productId }}
-    headers={["Variant", "SKU", "Selling price", "Display order"]}
+    columns={columns} exportConfig={exportConfig} headers={["Variant", "SKU", "Selling price", "Display order"]}
     cells={(item) => [<NameCell key="name" {...item} />, item.sku, money(item.unitPrice), item.displayOrder]}
     renderFields={(item) => <>
       <Names item={item} />

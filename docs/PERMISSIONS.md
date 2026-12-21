@@ -35,7 +35,13 @@ The four catalog levels use existing `menus` rows distinguished by `kind`. `menu
 | Service / Orders | order.view for the queue, details and history. order.confirm, order.reject, order.cancel and order.serve gate individual actions. |
 | Service / Kitchen and Bar | kitchen.view, kitchen.prepare, kitchen.ready, bar.view, bar.prepare, bar.ready. |
 | Service / Waiter | service.view, service.acknowledge, service.complete and service.cancel. Ready items and serving also use order.serve. |
-| Later workspaces | Permissions are grouped for payments, finance, inventory, reports and audit. |
+| Finance / Payments | payment.view for invoice history, detail and receipts. payment.create issues invoices and records payments. payment.khqr confirms manual KHQR with payment.create. payment.refund allows refund quotes and records. |
+| Finance / Discounts | discount.apply allows invoice discounts when the employee can issue the invoice. |
+| Cashier POS | table.view plus order.create, order.update or payment.view opens the workspace. Existing table actions open, request the bill and check out a paid table. order.create and order.update gate manual orders and pending manual revisions respectively. |
+| Stock / Inventory | inventory.view for balances, low-stock alerts and movement history. inventory.manage for adjustments and positive DIRECT opening quantities. product.cost.view for inventory valuation. |
+| Stock / Suppliers | supplier.view, supplier.create, supplier.update and supplier.archive. |
+| Stock / Purchases | purchase.view, purchase.create, purchase.update, purchase.receive and purchase.cancel. Purchase access includes vendor unit costs. |
+| Later workspaces | Permissions are grouped for finance, reports and audit. |
 
 Role owners grant each catalog action through **Roles and permissions**. Variant access includes the minimal product identity needed to select a parent. Product access includes the active assignment names needed in the product editor. Definition endpoints and cost fields require their corresponding permission.
 
@@ -44,6 +50,10 @@ Guests use a separate table-session credential and have no employee grants. Tabl
 Guests can browse, quote, submit and request the bill through their table admission. Orders are scoped to the submitting guest and follow the current session after a transfer or merge. Shared totals include all chargeable orders on that session. The staff order workspace uses the existing dynamic permission catalog.
 
 Preparation staff need both the relevant page or action grant and a station assignment. The Kitchen view can cover Kitchen, Dessert and custom stations. The Bar view covers Bar stations. Owners can access all eligible stations. Station assignment and permission changes are checked on API requests and before live notifications are delivered.
+
+The new KHQR action starts disabled in production. Save an enabled KHQR method in **Restaurant settings** to make the action assignable. In other environments the action is assignable from startup. The restaurant's enabled methods control accepted tenders in every environment.
+
+New Suppliers and Purchases pages and actions start disabled in production. An owner can enable the desired capabilities in **Roles and permissions** and then assign the enabled actions to staff roles. They are available for assignment on first startup in other environments.
 
 Owner-only actions also include role assignment, password reset, allowing a deactivated user to sign in again, legacy enrollment, and modifying owner accounts. A last-owner check protects deactivation and demotion.
 

@@ -66,6 +66,20 @@
   object-fit: contain;
 }
 
+.thermal-paper .thermal-wordmark {
+  display: block;
+  width: 44mm;
+  height: auto;
+  max-width: 100%;
+  max-height: none;
+  margin: 1mm auto;
+  break-inside: avoid;
+}
+
+.thermal-paper footer p + .thermal-wordmark {
+  margin-top: 3mm;
+}
+
 @media print {
   @page { margin: 0; }
   html, body { margin: 0 !important; background: white !important; }

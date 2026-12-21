@@ -21,6 +21,17 @@ public sealed class RoleRepository(LuyPosDbContext db) : IRoleRepository
     public Task<List<Permission>> PermissionsAsync(string[] codes, CancellationToken ct) =>
         db.Permissions.Where(x => x.DeletedAt == null && codes.Contains(x.Slug)).ToListAsync(ct);
 
+    public async Task EnableAsync(string[] codes, long actor, CancellationToken ct)
+    {
+        var rows = await db.Permissions.Where(x => x.DeletedAt != null && codes.Contains(x.Slug)).ToArrayAsync(ct);
+        foreach (var permission in rows)
+        {
+            permission.DeletedAt = null;
+            db.AuditLogs.Add(AccessChangeAudit.Create(actor, "permission.enable", "permission_id", permission.Id));
+        }
+        await db.SaveChangesAsync(ct);
+    }
+
     public void Add(Role role) => db.Roles.Add(role);
 
     public void Audit(long actor, string action, Role role) =>
@@ -44,7 +55,7 @@ public sealed class RoleRepository(LuyPosDbContext db) : IRoleRepository
     {
         var menus = await db.Menus.AsNoTracking().Where(x => x.Kind != null && x.DeletedAt == null)
             .Include(x => x.Translations.Where(t => t.Language.Code == "en" && t.DeletedAt == null))
-            .Include(x => x.MenuPermissions.Where(p => p.DeletedAt == null && p.Permission.DeletedAt == null))
+            .Include(x => x.MenuPermissions.Where(p => p.DeletedAt == null))
                 .ThenInclude(p => p.Permission)
             .OrderBy(x => x.Id).ToArrayAsync(ct);
         var children = menus.ToLookup(x => x.ParentId);
@@ -52,9 +63,12 @@ public sealed class RoleRepository(LuyPosDbContext db) : IRoleRepository
 
         CapabilityNode CreateNode(Menu item)
         {
-            var permission = item.MenuPermissions.SingleOrDefault()?.Permission.Slug;
+            var permission = item.MenuPermissions.SingleOrDefault()?.Permission;
+            var enabled = permission?.DeletedAt == null;
             return new CapabilityNode(item.Translations.SingleOrDefault()?.Name ?? item.Slug, item.Kind!,
-                permission, CapabilityTree.IsAssignable(permission), children[item.Id].Select(CreateNode).ToArray());
+                permission?.Slug, enabled && CapabilityTree.IsAssignable(permission?.Slug),
+                children[item.Id].Select(CreateNode).ToArray(), enabled,
+                !enabled && permission is not null && CapabilityTree.IsPurchasingCapability(permission.Slug));
         }
     }
 

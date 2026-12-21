@@ -83,21 +83,28 @@ The dining write lock serializes ordering with table-level moves, guest revocati
 
 For an operational rollback after fulfillment begins, restore the pre-upgrade database backup with the earlier application version. The earlier schema cannot represent fulfillment statuses or audit newly deducted stock.
 
+## Billing and checkout schema
+
+`BillingFoundation` adds invoices, invoice items, payments, payment allocations, refunds, and refund allocations. The unique session key enforces one invoice per table session. Immutable invoice lines reference served order items and preserve bilingual descriptions, charged prices, quantities, discounts, taxes, and fees. Receipt branding and the checkout exchange rate are stored on the invoice.
+
+Payment allocations identify the exact lines paid. Refund allocations reverse the corresponding tender's allocations. Financial amounts use decimal columns and restrictive foreign keys preserve the settlement trail. Invoice-scoped payment keys, payment-scoped refund keys, and unique incoming electronic references are indexed. The dining transaction lock serializes invoice issuing, payment, refunds and checkout with order and table changes.
+
+Manual orders record the employee ID and leave the guest ID empty. QR orders retain their original guest ID and private history. For a rollback after Phase 6 transactions exist, restore a compatible pre-upgrade backup with the earlier application version.
+
+## Inventory and purchasing schema
+
+`InventoryFoundation` extends the existing `order_stock_movements` ledger in place. Existing sales and returns retain their IDs and quantities. The migration records an opening balance for tracked products and compares the latest legacy movement with the current product balance. Any legacy gap is recorded as a migration adjustment. The catalog balance is preserved.
+
+Ledger entries identify their product, snapshot its SKU and name, store the signed change and resulting balance, and reference their order, purchase line or staff adjustment where applicable. A unique purchase-line index prevents duplicate receiving entries. Employee-scoped request keys enforce adjustment and purchase creation retries. Stock writers and order confirmation share the same PostgreSQL transaction lock.
+
+`suppliers`, `purchases` and `purchase_items` retain supplier and product snapshots, draft revisions, receiving and cancellation timestamps, employee IDs, and decimal costs. An archive retains the supplier and its prior deliveries. Restore a supported pre-inventory backup for a rollback after inventory operations begin.
+
 ## Planned restaurant schema
 
 ```mermaid
 erDiagram
-    TABLE_SESSION ||--o| INVOICE : settles
-    INVOICE ||--|{ INVOICE_ITEM : details
-    INVOICE ||--o{ PAYMENT : receives
-    PAYMENT ||--o{ PAYMENT_ALLOCATION : allocates
-    PAYMENT ||--o{ REFUND : reverses
-    PRODUCT ||--o{ STOCK_MOVEMENT : tracks
-    SUPPLIER ||--o{ PURCHASE : supplies
-    PURCHASE ||--|{ PURCHASE_ITEM : contains
     EXPENSE_CATEGORY ||--o{ EXPENSE : classifies
     CASHIER_SHIFT ||--o{ CASH_MOVEMENT : reconciles
 ```
 
-- Phase 6 adds invoice snapshots, payment allocations and refunds. Use unique invoice-per-session and transaction/idempotency constraints, decimal money and restricted financial deletes.
-- Phase 7 adds purchases and stock movement records with atomic writes to the existing stock balance. Phase 8 adds expenses and shifts, with cash movement history and indexed business-day reporting.
+- Phase 8 adds expenses and shifts, with cash movement history and indexed business-day reporting.

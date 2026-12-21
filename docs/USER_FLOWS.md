@@ -59,4 +59,20 @@ sequenceDiagram
     API-->>Staff: Live waiter queue update
 ```
 
-Planned cashier flow includes selecting a table, allocating all or part of its invoice, registering one or more tenders, printing and reprinting, then closing the table once eligible. Waiters use the table grid and service queue for requests and ready items.
+## Phase 6 cashier and checkout
+
+1. In **Cashier POS**, select an open table or open an available table. Use **Manual order** to select products, variants, modifiers and quantities. Review the quote and place the order. Pending manual orders can be loaded by order number and replaced.
+2. Confirm the order and complete preparation and service. Kitchen and Bar can print active station tickets from their queues.
+3. In **Cashier POS**, issue the invoice. An employee with the discount action can enter a fixed discount and reason.
+4. Open the invoice. Choose a table balance, specific items, an individual order or an equal share. Repeat with another tender to split or finish the invoice.
+5. For manual KHQR, confirm that funds and the exact amount appear in the merchant account. Enter the amount and merchant transaction reference before recording the payment.
+6. Check out the settled table. Select **Print receipt** or **Print payment**, choose 58 mm or 80 mm, and select matching paper in the printer dialog. Use **Invoices** to find and reprint settled receipts.
+7. An authorized employee opens a payment in invoice history and reviews the refund amount in its original tender currency. Return the funds and record the refund with its reason and the merchant reference for electronic tenders.
+
+## Phase 7 inventory and purchasing
+
+1. Set a product's stock mode to **Direct** in **Products**, with its reorder threshold and any authorized opening quantity.
+2. In **Inventory**, check stock on hand, reservations and available quantity. Select **Low stock only** to see products to reorder.
+3. Use **Adjust stock** to record stock in, stock out, a count difference, damage or expiry. Enter the quantity and reason. Use **History** to inspect the movement, employee and source.
+4. Create a supplier and a purchase draft. Choose the supplier, supplier reference, date, DIRECT products, quantities and costs. Save the draft and review its total.
+5. Select **Receive purchase** when the delivery arrives. **Stock movements** shows the received quantities against the purchase. Confirm a guest order for the same product to see how its sale uses the same ledger.

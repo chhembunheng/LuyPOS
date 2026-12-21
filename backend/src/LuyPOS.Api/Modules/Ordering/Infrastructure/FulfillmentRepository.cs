@@ -11,12 +11,6 @@ namespace LuyPOS.Api.Modules.Ordering.Infrastructure;
 
 public sealed class FulfillmentRepository(LuyPosDbContext db) : IFulfillmentRepository
 {
-    public async Task LockStockAsync(CancellationToken ct) =>
-        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(241017, 2)", ct);
-
-    public Task<Dictionary<long, Product>> ProductsAsync(long[] ids, CancellationToken ct) =>
-        db.Products.Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
-
     public async Task RouteAsync(GuestOrder order, CancellationToken ct)
     {
         var ids = order.Items.Select(x => x.StationId).OfType<long>().Distinct().ToArray();
@@ -36,8 +30,6 @@ public sealed class FulfillmentRepository(LuyPosDbContext db) : IFulfillmentRepo
         foreach (var line in lines)
             line.StationId ??= kitchen;
     }
-
-    public void RecordMovement(OrderStockMovement movement) => db.Add(movement);
 
     public Task<QueueStation[]> StationsAsync(long? employeeId, bool bar, CancellationToken ct) => db.Set<PreparationStation>().AsNoTracking()
         .Where(x => x.DeletedAt == null && x.IsActive && (x.Kind == StationKind.BAR) == bar &&

@@ -77,18 +77,6 @@ internal static class OrderingConfiguration
         transition.HasOne<OrderItem>().WithMany().HasForeignKey(x => x.OrderItemId).OnDelete(DeleteBehavior.Restrict);
         transition.HasOne<User>().WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
 
-        var movement = model.Entity<OrderStockMovement>();
-        movement.ToTable("order_stock_movements", t =>
-        {
-            t.HasCheckConstraint("check_order_stock_movement", "balance_after >= 0 AND ((kind = 'SALE' AND quantity_change < 0 AND order_item_id IS NULL) OR (kind = 'RETURN' AND quantity_change > 0 AND order_item_id IS NOT NULL))");
-        });
-        movement.Property(x => x.Kind).HasConversion<string>().HasMaxLength(12);
-        movement.HasOne<GuestOrder>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
-        movement.HasOne<OrderItem>().WithMany().HasForeignKey(x => x.OrderItemId).OnDelete(DeleteBehavior.Restrict);
-        movement.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
-        movement.HasOne<User>().WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
-        movement.HasIndex(x => new { x.OrderId, x.ProductId }).IsUnique().HasFilter("kind = 'SALE'");
-        movement.HasIndex(x => x.OrderItemId).IsUnique().HasFilter("kind = 'RETURN'");
     }
 
     private static void Money<T>(PropertyBuilder<T> property) => property.HasPrecision(18, 2);

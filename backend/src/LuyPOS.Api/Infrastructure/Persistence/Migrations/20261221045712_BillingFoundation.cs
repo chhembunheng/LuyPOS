@@ -375,6 +375,15 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql("""
+                DO $$
+                BEGIN
+                    IF EXISTS (SELECT 1 FROM invoices) OR EXISTS (SELECT 1 FROM orders WHERE source = 'STAFF_POS') THEN
+                        RAISE EXCEPTION 'Billing records or manual orders exist. Restore a pre-billing backup for rollback.';
+                    END IF;
+                END $$;
+                """);
+
             migrationBuilder.DropForeignKey(
                 name: "FK_orders_users_entered_by_user_id",
                 table: "orders");

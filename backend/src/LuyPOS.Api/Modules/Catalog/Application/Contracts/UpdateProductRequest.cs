@@ -6,7 +6,7 @@ public sealed record UpdateProductRequest(
     string? Description,
     decimal UnitPrice,
     decimal? CostPrice,
-    int QuantityOnHand,
+    int? QuantityOnHand,
     int ReorderLevel,
     bool IsActive,
     ProductCatalogRequest? Catalog = null);

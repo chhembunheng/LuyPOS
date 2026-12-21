@@ -3,6 +3,8 @@ using LuyPOS.Api.Infrastructure.Persistence;
 using LuyPOS.Api.Infrastructure.Realtime;
 using LuyPOS.Api.Modules.Billing.Application;
 using LuyPOS.Api.Modules.Billing.Infrastructure;
+using LuyPOS.Api.Modules.Inventory.Application;
+using LuyPOS.Api.Modules.Inventory.Infrastructure;
 using LuyPOS.Api.Modules.Catalog.Application;
 using LuyPOS.Api.Modules.Catalog.Infrastructure;
 using LuyPOS.Api.Modules.Dining.Application;
@@ -77,6 +79,12 @@ public partial class Program
         builder.Services.AddScoped<ITableSettlement>(services => services.GetRequiredService<BillingRepository>());
         builder.Services.AddScoped<IPaymentProvider, ManualPaymentProvider>();
         builder.Services.AddScoped<BillingService>();
+        builder.Services.AddScoped<InventoryRepository>();
+        builder.Services.AddScoped<IStockLedger>(services => services.GetRequiredService<InventoryRepository>());
+        builder.Services.AddScoped<IInventoryRepository>(services => services.GetRequiredService<InventoryRepository>());
+        builder.Services.AddScoped<InventoryService>();
+        builder.Services.AddScoped<SupplierService>();
+        builder.Services.AddScoped<PurchaseService>();
         builder.Services.AddScoped<IFulfillmentRepository, FulfillmentRepository>();
         builder.Services.AddScoped<FulfillmentService>();
         builder.Services.AddScoped<ServiceDeskRepository>();
@@ -190,7 +198,7 @@ public partial class Program
             if (app.Configuration.GetValue("Database:MigrateOnStartup", app.Environment.IsDevelopment()))
                 await db.Database.MigrateAsync(ct);
 
-            await StartupDataSeeder.SeedAsync(db, app.Configuration, ct);
+            await StartupDataSeeder.SeedAsync(db, app.Configuration, app.Environment.IsProduction(), ct);
         }
     }
 }

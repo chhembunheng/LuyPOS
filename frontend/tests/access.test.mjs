@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { can, workspaces } from "../src/features/identity/access.ts";
+import { activeWorkspace, can, getWorkspaceLinks, workspaces } from "../src/features/identity/access.ts";
 import { applyPresets } from "../src/features/identity/employee-types.ts";
 import { isSameOrigin } from "../src/features/identity/origin.ts";
 import { assignablePermissions } from "../src/features/identity/role-types.ts";
@@ -10,6 +10,17 @@ test("custom-role navigation reflects live capability grants", () => {
   assert.deepEqual(workspaces.filter(({ permission }) => can(session, permission)).map(({ href }) => href),
     ["/employees"]);
   assert.equal(can({ ...session, role: "OWNER" }, "role.manage"), true);
+});
+
+test("the workspace shell receives only permitted navigation and search destinations", () => {
+  const session = { id: 12, username: "cashier", role: "CUSTOM_example", permissions: ["table.view", "payment.view"] };
+  const links = getWorkspaceLinks(session);
+  assert.deepEqual(links.map(({ href, group }) => [href, group]), [
+    ["/tables", "Service"], ["/pos", "Service"], ["/invoices", "Service"],
+  ]);
+  assert.equal(activeWorkspace(links, "/invoices/14")?.label, "Invoices");
+  assert.equal(activeWorkspace(links, "/invoices-extra"), undefined);
+  assert.equal(activeWorkspace(links, "/employees"), undefined);
 });
 
 test("combining presets retains individual grants and removes duplicates", () => {

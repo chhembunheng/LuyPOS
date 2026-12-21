@@ -2,6 +2,7 @@ using LuyPOS.Api.Modules.Billing.Domain;
 using LuyPOS.Api.Modules.Dining.Application;
 using LuyPOS.Api.Modules.Dining.Domain;
 using LuyPOS.Api.Modules.Identity.Application.Contracts;
+using LuyPOS.Api.Modules.Identity.Domain;
 using LuyPOS.Api.Modules.Ordering.Domain;
 using LuyPOS.Api.Shared.Application;
 using LuyPOS.Api.Shared.Domain;
@@ -87,7 +88,7 @@ public sealed class BillingService(IBillingRepository repository, IDiningReposit
         RequireKey(request.RequestKey);
         if (!Enum.TryParse<TenderMethod>(request.Method, out var method) || method.ToString() != request.Method)
             throw new RequestValidationException(["Choose a supported payment method."]);
-        if (method == TenderMethod.KHQR && !employee.Permissions.Contains("payment.khqr"))
+        if (method == TenderMethod.KHQR && !employee.Permissions.Contains(PermissionCatalog.ManualKhqr))
             throw new ForbiddenException();
         if (method is TenderMethod.KHQR or TenderMethod.BANK_TRANSFER && request.Amount is null)
             throw new RequestValidationException(["Enter the exact amount verified in the merchant account."]);

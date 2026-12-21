@@ -2,6 +2,8 @@ using LuyPOS.Api.Modules.Catalog.Domain;
 using LuyPOS.Api.Modules.Dining.Application;
 using LuyPOS.Api.Modules.Identity.Application.Contracts;
 using LuyPOS.Api.Modules.Identity.Domain;
+using LuyPOS.Api.Modules.Inventory.Application;
+using LuyPOS.Api.Modules.Inventory.Domain;
 using LuyPOS.Api.Modules.Ordering.Application.Contracts;
 using LuyPOS.Api.Modules.Ordering.Domain;
 using LuyPOS.Api.Shared.Application;
@@ -10,7 +12,7 @@ using LuyPOS.Api.Shared.Domain;
 namespace LuyPOS.Api.Modules.Ordering.Application;
 
 public sealed class FulfillmentService(IDiningRepository dining, IOrderRepository orders, IFulfillmentRepository operations,
-    IWorkspaceUpdates updates, TimeProvider clock)
+    IStockLedger stock, IWorkspaceUpdates updates, TimeProvider clock)
 {
     public Task<OrderSummary> ConfirmAsync(long id, long actor, CancellationToken ct) => ChangeAsync(id, async order =>
     {
@@ -18,20 +20,19 @@ public sealed class FulfillmentService(IDiningRepository dining, IOrderRepositor
             return false;
         if (order.Status != OrderStatus.PENDING)
             throw new ConflictException("Only pending orders can be confirmed.");
-        await operations.LockStockAsync(ct);
+        await stock.LockAsync(ct);
         await operations.RouteAsync(order, ct);
         var lines = order.Items.Where(x => x.StockMode == StockTrackingMode.DIRECT && x.Status == OrderStatus.PENDING)
             .GroupBy(x => x.ProductId).ToArray();
-        var products = await operations.ProductsAsync(lines.Select(x => x.Key).ToArray(), ct);
+        var products = await stock.ProductsAsync(lines.Select(x => x.Key).ToArray(), ct);
         foreach (var group in lines)
         {
             var quantity = group.Sum(x => x.Quantity);
-            var product = products[group.Key];
-            if (product.QuantityOnHand < quantity)
-                throw new ConflictException($"There is not enough stock for {product.Name}.");
-            product.QuantityOnHand -= quantity;
-            operations.RecordMovement(new OrderStockMovement { OrderId = id, ProductId = product.Id, EmployeeId = actor,
-                Kind = OrderStockMovementKind.SALE, QuantityChange = -quantity, BalanceAfter = product.QuantityOnHand });
+            if (!products.TryGetValue(group.Key, out var product))
+                throw new ConflictException("A product on this order no longer has a stock record.");
+            var movement = StockMovement.Apply(product, StockMovementKind.SALE, -quantity, actor);
+            movement.OrderId = id;
+            stock.Add(movement);
         }
         order.Confirm(actor, Now);
         return true;
@@ -52,17 +53,16 @@ public sealed class FulfillmentService(IDiningRepository dining, IOrderRepositor
                 order.CancelItem(line, actor, reason.Trim());
             if (restore.Length > 0)
             {
-                await operations.LockStockAsync(ct);
-                var products = await operations.ProductsAsync(restore.Select(x => x.ProductId).Distinct().ToArray(), ct);
+                await stock.LockAsync(ct);
+                var products = await stock.ProductsAsync(restore.Select(x => x.ProductId).Distinct().ToArray(), ct);
                 foreach (var line in restore)
                 {
-                    var product = products[line.ProductId];
-                    if (product.QuantityOnHand > int.MaxValue - line.Quantity)
-                        throw new ConflictException("The stock balance cannot accept this return.");
-                    product.QuantityOnHand += line.Quantity;
-                    operations.RecordMovement(new OrderStockMovement { OrderId = id, OrderItemId = line.Id,
-                        ProductId = product.Id, EmployeeId = actor, Kind = OrderStockMovementKind.RETURN,
-                        QuantityChange = line.Quantity, BalanceAfter = product.QuantityOnHand });
+                    if (!products.TryGetValue(line.ProductId, out var product))
+                        throw new ConflictException("The product for this return no longer has a stock record.");
+                    var movement = StockMovement.Apply(product, StockMovementKind.RETURN, line.Quantity, actor);
+                    movement.OrderId = id;
+                    movement.OrderItemId = line.Id;
+                    stock.Add(movement);
                 }
             }
             order.RefreshProgress(actor);
@@ -134,7 +134,8 @@ public sealed class FulfillmentService(IDiningRepository dining, IOrderRepositor
     }
 
     internal static WorkspaceChange UpdateFor(GuestOrder order) => new(order.TableSessionId,
-        order.Items.Select(x => x.StationId).OfType<long>().Distinct().ToArray(), Orders: true, Tables: true);
+        order.Items.Select(x => x.StationId).OfType<long>().Distinct().ToArray(), Orders: true, Tables: true,
+        Inventory: order.Items.Any(x => x.StockMode == StockTrackingMode.DIRECT));
 
     private Task<QueueStation[]> StationsAsync(EmployeeSession employee, bool bar, CancellationToken ct) =>
         operations.StationsAsync(employee.Role == PermissionCatalog.Owner ? null : employee.Id, bar, ct);

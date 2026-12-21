@@ -1,4 +1,5 @@
 using LuyPOS.Api.Modules.Billing.Infrastructure;
+using LuyPOS.Api.Modules.Inventory.Infrastructure;
 using LuyPOS.Api.Modules.Catalog.Domain;
 using LuyPOS.Api.Modules.Catalog.Infrastructure;
 using LuyPOS.Api.Modules.Dining.Infrastructure;
@@ -48,6 +49,7 @@ public sealed class LuyPosDbContext(DbContextOptions<LuyPosDbContext> options) :
         DiningConfiguration.Configure(modelBuilder);
         OrderingConfiguration.Configure(modelBuilder);
         BillingConfiguration.Configure(modelBuilder);
+        InventoryConfiguration.Configure(modelBuilder);
         ServiceDeskConfiguration.Configure(modelBuilder);
         modelBuilder.ApplyConfiguration(new RestaurantSettingsConfiguration());
         ConfigureUsers(modelBuilder);

@@ -1,11 +1,13 @@
 using LuyPOS.Api.Modules.Catalog.Application.Contracts;
 using LuyPOS.Api.Modules.Catalog.Domain;
+using LuyPOS.Api.Modules.Inventory.Application;
+using LuyPOS.Api.Modules.Inventory.Domain;
 using LuyPOS.Api.Shared.Application;
 using LuyPOS.Api.Shared.Domain;
 
 namespace LuyPOS.Api.Modules.Catalog.Application;
 
-public sealed class ProductService(IProductRepository products, ICatalogRepository catalog) : IProductService
+public sealed class ProductService(IProductRepository products, ICatalogRepository catalog, IStockLedger stock) : IProductService
 {
     public async Task<IReadOnlyList<ProductResponse>> GetAllAsync(CancellationToken cancellationToken = default) =>
         (await products.GetAllActiveAsync(cancellationToken)).Select(ToResponse).ToArray();
@@ -18,23 +20,34 @@ public sealed class ProductService(IProductRepository products, ICatalogReposito
     public async Task<ProductResponse> GetByIdAsync(long id, CancellationToken cancellationToken = default) =>
         ToResponse(await RequireProductAsync(id, cancellationToken));
 
-    public Task<ProductResponse> CreateAsync(CreateProductRequest request, CancellationToken cancellationToken = default) =>
+    public Task<ProductResponse> CreateAsync(CreateProductRequest request, long employeeId, bool canManageStock, CancellationToken cancellationToken = default) =>
         catalog.WriteAsync(async () =>
         {
             var product = new Product();
             await SetProductAsync(product, request.Sku, request.Name, request.Description, request.UnitPrice, request.CostPrice,
                 request.QuantityOnHand, request.ReorderLevel, request.IsActive, request.Catalog, cancellationToken);
             await products.AddAsync(product, cancellationToken);
+            if (product.StockTrackingMode == StockTrackingMode.DIRECT)
+                AddOpening(product, employeeId, canManageStock);
             await products.SaveChangesAsync(cancellationToken);
             return ToResponse(product);
         }, cancellationToken);
 
-    public Task<ProductResponse> UpdateAsync(long id, UpdateProductRequest request, CancellationToken cancellationToken = default) =>
+    public Task<ProductResponse> UpdateAsync(long id, UpdateProductRequest request, long employeeId, bool canManageStock,
+        CancellationToken cancellationToken = default) =>
         catalog.WriteAsync(async () =>
         {
             var product = await RequireProductAsync(id, cancellationToken);
+            var tracked = product.StockTrackingMode == StockTrackingMode.DIRECT;
+            var quantity = request.QuantityOnHand ?? product.QuantityOnHand;
+            if (tracked && quantity != product.QuantityOnHand)
+                throw new ConflictException("Change DIRECT quantities through Inventory adjustments.");
             await SetProductAsync(product, request.Sku, request.Name, request.Description, request.UnitPrice, request.CostPrice,
-                request.QuantityOnHand, request.ReorderLevel, request.IsActive, request.Catalog, cancellationToken);
+                quantity, request.ReorderLevel, request.IsActive, request.Catalog, cancellationToken);
+            if (tracked && product.StockTrackingMode != StockTrackingMode.DIRECT)
+                await EnsureStockCanEndAsync(product, cancellationToken);
+            else if (!tracked && product.StockTrackingMode == StockTrackingMode.DIRECT)
+                AddOpening(product, employeeId, canManageStock);
             await products.SaveChangesAsync(cancellationToken);
             return ToResponse(product);
         }, cancellationToken);
@@ -43,10 +56,28 @@ public sealed class ProductService(IProductRepository products, ICatalogReposito
         catalog.WriteAsync(async () =>
         {
             var product = await RequireProductAsync(id, cancellationToken);
+            if (product.StockTrackingMode == StockTrackingMode.DIRECT)
+                await EnsureStockCanEndAsync(product, cancellationToken);
             product.DeletedAt = DateTime.UtcNow;
             await products.SaveChangesAsync(cancellationToken);
             return true;
         }, cancellationToken);
+
+    private void AddOpening(Product product, long employeeId, bool canManageStock)
+    {
+        if (product.QuantityOnHand > 0 && !canManageStock)
+            throw new ForbiddenException();
+        var opening = StockMovement.Opening(product, employeeId);
+        opening.Reason = "DIRECT stock tracking started";
+        stock.Add(opening);
+    }
+
+    private async Task EnsureStockCanEndAsync(Product product, CancellationToken ct)
+    {
+        if (product.QuantityOnHand != 0 || await stock.HasReservedOrReturnableOrdersAsync(product.Id, ct) ||
+            await stock.HasDraftPurchasesAsync(product.Id, ct))
+            throw new ConflictException("Clear remaining stock, pending or returnable orders, and draft purchases first.");
+    }
 
     private async Task SetProductAsync(Product product, string sku, string name, string? description, decimal price,
         decimal? cost, int quantity, int reorderLevel, bool active, ProductCatalogRequest? configuration, CancellationToken ct)

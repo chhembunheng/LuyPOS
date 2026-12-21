@@ -15,6 +15,8 @@ backend/src/LuyPOS.Api/
     Catalog/               Products, categories, variants, modifiers and stations
     Dining/                Areas, tables, QR codes, table sessions and guests
     Ordering/              Guest menu, server pricing, fulfillment and shared totals
+    Billing/               Invoice snapshots, tender allocations, refunds and checkout
+    Inventory/             DIRECT movements, stock adjustments, suppliers and purchasing
     ServiceDesk/           Guest requests and waiter queue
     RestaurantSettings/    Singleton configuration
       Domain/
@@ -88,5 +90,9 @@ To verify Phase 3 manually, create a dining area and table, open the table, and 
 To verify Phase 4 manually, join the same table from two guest browsers. Add a product with a variant and modifier, review the server quote and submit. Verify **My orders** on both browsers and the shared amount under **Table bill**. Use an employee role with **Orders** permission to see the incoming ticket.
 
 To verify Phase 5 manually, confirm a guest order containing a DIRECT product and check the item quantity against the stock balance in **Products**. In separate sessions, move tickets through **Kitchen** or **Bar**, mark the items served in **Waiter**, and follow their live progress in **My orders**. Send a request from the guest's **Service** page and complete it in **Waiter**.
+
+To verify Phase 6 manually, open a table in **Cashier POS**, place and fulfill a manual order, issue the invoice, and record a partial payment followed by the remainder. Check out, confirm the table moves to cleaning, and reprint through **Invoices**. For manual KHQR, first enable KHQR in **Restaurant settings** and grant the cashier the KHQR action through **Roles and permissions**. Choose the matching 58 mm or 80 mm paper in the printer dialog.
+
+To verify Phase 7 manually, set a product to **Direct** and create a supplier and purchase. Save the purchase as a draft, then receive it. Confirm a guest order for the same product and review both movements in **Inventory**. Check the low-stock filter and record a damage or expiry adjustment. In production, an owner enables the required Suppliers and Purchases capabilities in **Roles and permissions** before assigning them.
 
 See the [roadmap](docs/IMPLEMENTATION_ROADMAP.md), [permission model](docs/PERMISSIONS.md), [API endpoints](docs/API_ENDPOINTS.md), and [database design](docs/DATABASE_DESIGN.md).

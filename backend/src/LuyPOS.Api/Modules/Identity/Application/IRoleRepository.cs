@@ -11,6 +11,7 @@ public interface IRoleRepository
     Task<Role?> FindAsync(string code, CancellationToken ct);
     Task<bool> NameIsTakenAsync(string name, string? exceptCode, CancellationToken ct);
     Task<List<Permission>> PermissionsAsync(string[] codes, CancellationToken ct);
+    Task EnableAsync(string[] codes, long actor, CancellationToken ct);
     void Add(Role role);
     void Audit(long actor, string action, Role role);
     Task SaveAsync(CancellationToken ct);

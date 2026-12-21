@@ -1,29 +1,128 @@
 "use client";
 
+import type { ColumnDef } from "@tanstack/react-table";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { DataTableColumnHeader } from "@/components/data-table/column-header";
 import { Button } from "@/components/ui/button";
 import { can, catalogRoutes } from "@/features/identity/access";
+import { inventoryRoutes } from "@/features/inventory/routes";
 import { CatalogManager, type CatalogScreenData } from "./catalog-manager";
 import { Field, localFields, money, NameCell, Names, optionalField, selectStyle, StatusFields, TextField } from "./catalog-fields";
 import type { CatalogReference, Product, ProductOptions } from "./types";
 
 const kinds = ["FOOD", "DRINK", "DESSERT", "OTHER"];
 
-export function ProductsScreen({ options, ...props }: CatalogScreenData<Product> & { options: ProductOptions }) {
-  const costAccess = can(props.session, "product.cost.view");
+function buildProductColumns(costAccess: boolean, categories: CatalogReference[]): ColumnDef<Product, unknown>[] {
+  return [
+    {
+      accessorKey: "name",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Product" />,
+      cell: ({ row }) => <NameCell name={row.original.name} nameKh={row.original.catalog.nameKh} />,
+      size: 240,
+    },
+    {
+      accessorKey: "sku",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="SKU" />,
+      cell: ({ row }) => <span className="font-mono text-xs">{row.original.sku}</span>,
+      size: 130,
+    },
+    {
+      id: "category",
+      accessorFn: (row) => referenceName(row.catalog.categoryId, categories) ?? "—",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Category" />,
+      cell: ({ row }) => referenceName(row.original.catalog.categoryId, categories) ?? "—",
+      size: 150,
+    },
+    {
+      accessorKey: "unitPrice",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Selling price" />,
+      cell: ({ row }) => money(row.original.unitPrice),
+      size: 130,
+    },
+    ...(costAccess
+      ? [{
+          accessorKey: "costPrice",
+          header: ({ column }) => <DataTableColumnHeader column={column} title="Cost" />,
+          cell: ({ row }) => (row.original.costPrice === undefined ? "—" : money(row.original.costPrice)),
+          size: 120,
+        } satisfies ColumnDef<Product, unknown>]
+      : []),
+    {
+      id: "stockMode",
+      accessorFn: (row) => row.catalog.stockTrackingMode,
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Stock mode" />,
+      cell: ({ row }) => row.original.catalog.stockTrackingMode,
+      size: 130,
+    },
+  ];
+}
+
+function buildProductExportConfig(costAccess: boolean, categories: CatalogReference[]) {
+  return {
+    entityName: "products",
+    columnMapping: {
+      name: "Product",
+      nameKh: "Khmer Name",
+      sku: "SKU",
+      category: "Category",
+      unitPrice: "Selling Price",
+      ...(costAccess ? { costPrice: "Cost Price" } : {}),
+      stockMode: "Stock Mode",
+      isActive: "Availability",
+    },
+    columnWidths: [
+      { wch: 28 },
+      { wch: 24 },
+      { wch: 16 },
+      { wch: 18 },
+      { wch: 14 },
+      ...(costAccess ? [{ wch: 14 }] : []),
+      { wch: 14 },
+      { wch: 14 },
+    ],
+    headers: ["name", "nameKh", "sku", "category", "unitPrice", ...(costAccess ? ["costPrice"] : []), "stockMode", "isActive"],
+    transformFunction: (row: Product) => ({
+      name: row.name,
+      nameKh: row.catalog.nameKh ?? "",
+      sku: row.sku,
+      category: referenceName(row.catalog.categoryId, categories) ?? "",
+      unitPrice: row.unitPrice,
+      ...(costAccess ? { costPrice: row.costPrice ?? "" } : {}),
+      stockMode: row.catalog.stockTrackingMode,
+      isActive: row.isActive ? "Available" : "Unavailable",
+    }),
+  };
+}
+
+export function ProductsScreen({ options, session, result, query }: CatalogScreenData<Product> & { options: ProductOptions }) {
+  const costAccess = can(session, "product.cost.view");
   const page = catalogRoutes.products;
-  const params = new URLSearchParams(props.query);
-  return <CatalogManager {...props} title="Products" itemLabel="product" path={page.page} resource={page.resource} permission={page.permission}
+  const params = new URLSearchParams(query);
+  const categories = options.categories;
+
+  const columns = useMemo(
+    () => buildProductColumns(costAccess, categories),
+    [costAccess, categories],
+  );
+
+  const exportConfig = useMemo(
+    () => buildProductExportConfig(costAccess, categories),
+    [costAccess, categories],
+  );
+
+  return <CatalogManager session={session} result={result} query={query} title="Products" itemLabel="product" path={page.page} resource={page.resource} listResource={`${page.resource}/page`} permission={page.permission}
+    columns={columns}
+    exportConfig={exportConfig}
     headers={["Product", "SKU", "Category", "Selling price", ...(costAccess ? ["Cost"] : []), "Stock mode"]}
     cells={(item) => [
       <NameCell key="name" name={item.name} nameKh={item.catalog.nameKh} />, item.sku,
       referenceName(item.catalog.categoryId, options.categories) ?? "—", money(item.unitPrice),
       ...(costAccess ? [item.costPrice === undefined ? "—" : money(item.costPrice)] : []), item.catalog.stockTrackingMode,
     ]}
-    extraActions={can(props.session, "variant.view") ? (item) =>
+    extraActions={can(session, "variant.view") ? (item) =>
       <Button variant="ghost" size="sm" asChild><Link href={`${catalogRoutes.variants.page}?productId=${item.id}`}>Variants</Link></Button> : undefined}
-    renderFields={(item) => <ProductFields item={item} options={options} costAccess={costAccess} />}
+    renderFields={(item) => <ProductFields item={item} options={options} costAccess={costAccess} canViewStock={can(session, "inventory.view")} />}
     filters={<>
       <ReferenceSelect label="Category" field="categoryId" items={options.categories} value={params.get("categoryId")} empty="All categories" />
       <ReferenceSelect label="Station" field="stationId" items={options.stations} value={params.get("stationId")} empty="All stations" />
@@ -33,7 +132,8 @@ export function ProductsScreen({ options, ...props }: CatalogScreenData<Product>
       return {
         name: fields.name, sku: data.get("sku"), description: optionalField(data, "description"),
         unitPrice: Number(data.get("unitPrice")), ...(costAccess ? { costPrice: Number(data.get("costPrice")) } : {}),
-        quantityOnHand: Number(data.get("quantityOnHand")), reorderLevel: Number(data.get("reorderLevel")), isActive: fields.isActive,
+        quantityOnHand: data.has("quantityOnHand") ? Number(data.get("quantityOnHand")) : null,
+        reorderLevel: Number(data.get("reorderLevel")), isActive: fields.isActive,
         catalog: {
           categoryId: Number(data.get("categoryId")) || null,
           stationId: Number(data.get("stationId")) || null,
@@ -63,7 +163,9 @@ function ReferenceSelect({ label, field, items, value, empty }: {
   </Field>;
 }
 
-function ProductFields({ item, options, costAccess }: { item?: Product; options: ProductOptions; costAccess: boolean }) {
+function ProductFields({ item, options, costAccess, canViewStock }: {
+  item?: Product; options: ProductOptions; costAccess: boolean; canViewStock: boolean;
+}) {
   const config = item?.catalog;
   return <>
     <Names item={item ? { name: item.name, nameKh: item.catalog.nameKh } : undefined} />
@@ -82,7 +184,9 @@ function ProductFields({ item, options, costAccess }: { item?: Product; options:
     <Field label="Stock tracking"><select name="stockTrackingMode" className={selectStyle} defaultValue={config?.stockTrackingMode ?? "NONE"}>
       <option value="NONE">None</option><option value="DIRECT">Direct</option>
     </select></Field>
-    <TextField label="Quantity on hand" name="quantityOnHand" type="number" min={0} max={2147483647} required defaultValue={item?.quantityOnHand ?? 0} />
+    {config?.stockTrackingMode === "DIRECT" ? <Field label="Quantity on hand">
+      <p className="text-sm">{item!.quantityOnHand} · {canViewStock ? <Link className="underline" href={inventoryRoutes.stock}>Manage in Inventory</Link> : "Managed through stock adjustments"}</p>
+    </Field> : <TextField label="Quantity on hand" name="quantityOnHand" type="number" min={0} max={2147483647} required defaultValue={item?.quantityOnHand ?? 0} />}
     <TextField label="Reorder level" name="reorderLevel" type="number" min={0} max={2147483647} required defaultValue={item?.reorderLevel ?? 0} />
     <StatusFields item={item ? { isActive: item.isActive, displayOrder: item.catalog.displayOrder } : undefined} />
     <label className="flex items-center gap-2 text-sm"><input name="isFeatured" type="checkbox" defaultChecked={config?.isFeatured} /> Featured</label>

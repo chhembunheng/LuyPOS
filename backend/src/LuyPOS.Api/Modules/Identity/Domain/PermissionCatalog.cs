@@ -2,6 +2,7 @@ namespace LuyPOS.Api.Modules.Identity.Domain;
 
 public static class PermissionCatalog
 {
+    public const string ManualKhqr = "payment.khqr";
     public const string Owner = "OWNER";
     public const string Staff = "STAFF";
     public const string Claim = "permission";
@@ -20,17 +21,21 @@ public static class PermissionCatalog
         "order.view", "order.create", "order.confirm", "order.reject", "order.cancel", "order.update", "order.serve",
         "kitchen.view", "kitchen.prepare", "kitchen.ready", "bar.view", "bar.prepare", "bar.ready",
         "service.view", "service.acknowledge", "service.complete", "service.cancel",
-        "payment.view", "payment.create", "payment.khqr", "payment.refund", "discount.apply",
-        "inventory.view", "inventory.manage", "expense.view", "expense.manage", "report.view",
+        "payment.view", "payment.create", ManualKhqr, "payment.refund", "discount.apply",
+        "inventory.view", "inventory.manage",
+        "supplier.view", "supplier.create", "supplier.update", "supplier.archive",
+        "purchase.view", "purchase.create", "purchase.update", "purchase.receive", "purchase.cancel",
+        "expense.view", "expense.manage", "report.view",
         "report.revenue", "report.profit", "setting.manage", "audit.view", ManageRoles
     };
     public static IReadOnlyDictionary<string, string[]> Presets { get; } = new Dictionary<string, string[]>
     {
-        ["Cashier"] = ["dashboard.view", "product.view", "table.view", "table.open", "table.close", "table.bill", "table.pin", "table.clean", "order.view", "order.create", "order.update", "order.confirm", "payment.view", "payment.create", "payment.khqr"],
+        ["Cashier"] = ["dashboard.view", "product.view", "table.view", "table.open", "table.close", "table.bill", "table.pin", "table.clean", "order.view", "order.create", "order.update", "order.confirm", "payment.view", "payment.create", ManualKhqr],
         ["Waiter"] = ["dashboard.view", "product.view", "table.view", "table.open", "table.transfer", "table.pin", "table.clean", "order.view", "order.create", "order.confirm", "order.serve", "service.view", "service.acknowledge", "service.complete"],
         ["Kitchen"] = ["kitchen.view", "kitchen.prepare", "kitchen.ready"],
         ["Bartender"] = ["bar.view", "bar.prepare", "bar.ready"],
-        ["Inventory Staff"] = ["dashboard.view", "product.view", "inventory.view", "inventory.manage"],
+        ["Inventory Staff"] = ["dashboard.view", "product.view", "inventory.view", "inventory.manage",
+            "supplier.view", "supplier.create", "supplier.update", "purchase.view", "purchase.create", "purchase.update", "purchase.receive"],
         ["Manager"] = ["dashboard.view", "staff.view", "category.view", "product.view", "table.view", "table.open", "table.close", "table.transfer", "table.merge", "order.view", "order.confirm", "order.reject", "order.cancel", "order.serve", "payment.view", "discount.apply", "inventory.view", "report.view"]
     };
 

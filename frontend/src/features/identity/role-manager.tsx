@@ -7,12 +7,13 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { assignablePermissions, type CapabilityNode, type Role } from "./role-types";
+import { assignablePermissions, disabledPurchasing, type CapabilityNode, type Role } from "./role-types";
 
 export function RoleManager({ roles, catalog }: { roles: Role[]; catalog: CapabilityNode[] }) {
   const router = useRouter();
   const [editor, setEditor] = useState<Role | "new" | null>(null);
   const [message, setMessage] = useState("");
+  const disabled = disabledPurchasing(catalog);
   return (
     <section className="max-w-5xl">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -20,6 +21,10 @@ export function RoleManager({ roles, catalog }: { roles: Role[]; catalog: Capabi
         <Button onClick={() => { setMessage(""); setEditor("new"); }}>Create role</Button>
       </div>
       {message && <Alert className="mt-4" variant="success" role="status">{message}</Alert>}
+      {disabled.length > 0 && <EnablePurchasing catalog={disabled} onEnabled={() => {
+        setMessage("Selected purchasing permissions enabled.");
+        router.refresh();
+      }} />}
       <ul className="my-5 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
         {roles.map((role) => (
           <li key={role.code} className="flex items-center justify-between gap-3 px-4 py-3">
@@ -127,7 +132,7 @@ function Capability({ node, selected, toggle }: {
           <span className={node.kind === "PAGE" ? "font-medium" : "capitalize"}>
             {node.label}{node.kind === "PAGE" ? " · View" : ""}
           </span>
-          {!node.canAssign && <span className="text-xs text-slate-600">Owner only</span>}
+          {!node.canAssign && <span className="text-xs text-slate-600">{node.isEnabled === false ? "Disabled" : "Owner only"}</span>}
         </label>
       ) : <GroupToggle node={node} selected={selected} toggle={toggle} />}
       {node.children.length > 0 && (
@@ -137,6 +142,32 @@ function Capability({ node, selected, toggle }: {
       )}
     </li>
   );
+}
+
+function EnablePurchasing({ catalog, onEnabled }: { catalog: CapabilityNode[]; onEnabled: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  return <form className="mt-4 space-y-2 rounded-lg border bg-white p-4" onSubmit={async event => {
+    event.preventDefault();
+    const permissions = new FormData(event.currentTarget).getAll("enable");
+    if (!permissions.length) return;
+    setBusy(true);
+    setError("");
+    try {
+      await axios.post("/api/restaurant/roles/catalog/enable", { permissions });
+      onEnabled();
+    } catch (failure) { setError(getApiErrorMessage(failure, "The selected permissions could not be enabled.")); }
+    finally { setBusy(false); }
+  }}>
+    <h2 className="font-semibold">Enable purchasing permissions</h2>
+    {error && <Alert variant="destructive" role="alert">{error}</Alert>}
+    <fieldset className="grid gap-1 sm:grid-cols-2" disabled={busy}>
+      {catalog.map(node => <label className="flex items-center gap-2 text-sm" key={node.permission}>
+        <input type="checkbox" name="enable" value={node.permission ?? ""} />{node.permission}
+      </label>)}
+    </fieldset>
+    <Button type="submit" disabled={busy}>Enable selected</Button>
+  </form>;
 }
 
 function GroupToggle({ node, selected, toggle }: {

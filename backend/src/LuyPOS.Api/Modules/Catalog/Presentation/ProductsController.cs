@@ -1,6 +1,7 @@
 using LuyPOS.Api.Modules.Catalog.Application;
 using LuyPOS.Api.Modules.Catalog.Application.Contracts;
 using LuyPOS.Api.Modules.Identity.Domain;
+using LuyPOS.Api.Modules.Identity.Presentation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -45,7 +46,7 @@ public sealed class ProductsController(IProductService productService) : Control
     {
         if (!CanAccessCost && request.CostPrice.HasValue)
             return Forbid();
-        var product = await productService.CreateAsync(request, cancellationToken);
+        var product = await productService.CreateAsync(request, User.EmployeeId(), CanManageStock, cancellationToken);
         return CreatedAtAction(nameof(GetById), new { id = product.Id }, CanAccessCost ? product : RedactCost(product));
     }
 
@@ -55,7 +56,7 @@ public sealed class ProductsController(IProductService productService) : Control
     {
         if (!CanAccessCost && request.CostPrice.HasValue)
             return Forbid();
-        var product = await productService.UpdateAsync(id, request, cancellationToken);
+        var product = await productService.UpdateAsync(id, request, User.EmployeeId(), CanManageStock, cancellationToken);
         return Ok(CanAccessCost ? product : RedactCost(product));
     }
 
@@ -68,6 +69,7 @@ public sealed class ProductsController(IProductService productService) : Control
     }
 
     private bool CanAccessCost => User.HasClaim(PermissionCatalog.Claim, "product.cost.view");
+    private bool CanManageStock => User.HasClaim(PermissionCatalog.Claim, "inventory.manage");
 
     private static ProductResponse RedactCost(ProductResponse product) => product with { CostPrice = null };
 }

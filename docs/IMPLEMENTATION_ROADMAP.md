@@ -5,12 +5,14 @@
 - [x] Phase 3. Dining areas, tables, printable QR codes, temporary table sessions and PIN-based guest access. Staff actions use dynamic role permissions.
 - [x] Phase 4. Bilingual guest menu, independent carts, server pricing, retry-safe submissions, private order history, shared bills and the permission-gated staff order queue.
 - [x] Phase 5. Order and item fulfillment, scoped SignalR updates, Kitchen and Bar displays, waiter requests, and DIRECT stock deduction on confirmation.
-- [ ] Phase 6. Cashier POS, invoices, allocations, refunds, manual KHQR, thermal printing and checkout. Depends on order resolution and table sessions.
+- [x] Phase 6. Cashier POS, manual orders, invoice snapshots, split and partial payments, manual KHQR, refunds, thermal printing, and table checkout.
 - [ ] Phase 7. Inventory operations, stock history, suppliers and purchases. Reuses the DIRECT stock deduction contract and existing balance.
 - [ ] Phase 8. Expenses, shifts, dashboard metrics and Excel/PDF reports. Depends on finalized financial, order and stock records.
 - [ ] Phase 9. Security, performance, operational integration tests, deployment, backup/restore and installation documentation. Release only after validating upgrade and restore paths.
 
-Phase 6 is next. Add manual staff POS orders, checkout, invoices and payments.
+Phase 7 is next. Add inventory operations, stock history, suppliers and purchases.
+
+Phase 6 passed 29 backend tests and 17 frontend tests on disposable PostgreSQL, including the live cashier workflow, role-restricted KHQR activation, and the upgrade of a served Phase 5 order. The frontend production build and lint passed.
 
 Phase 4 passed 21 backend tests and 14 frontend tests, including the live two-guest ordering workflow. The migration preserved a Phase 3 guest admission and assigned its independent cart key on disposable PostgreSQL.
 

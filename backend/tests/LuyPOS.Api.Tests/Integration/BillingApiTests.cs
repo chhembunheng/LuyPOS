@@ -2,14 +2,47 @@ using System.Net;
 using System.Net.Http.Json;
 using LuyPOS.Api.Modules.Billing.Application;
 using LuyPOS.Api.Modules.Dining.Application.Contracts;
+using LuyPOS.Api.Modules.Identity.Application.Contracts;
 using LuyPOS.Api.Modules.Ordering.Application;
 using LuyPOS.Api.Modules.Ordering.Application.Contracts;
 using LuyPOS.Api.Modules.RestaurantSettings.Application;
+using Npgsql;
 
 namespace LuyPOS.Api.Tests.Integration;
 
 public sealed partial class RestaurantApiTests
 {
+    [PostgresFact]
+    public async Task New_khqr_grant_starts_disabled_in_production_until_settings_are_enabled()
+    {
+        var productionDatabase = databaseName + "_prod";
+        await RunAdminAsync($"""CREATE DATABASE "{productionDatabase}" """);
+        try
+        {
+            var connection = new NpgsqlConnectionStringBuilder(adminConnection) { Database = productionDatabase };
+            await using var application = Program.BuildApplication([
+                "--environment=Production", "--Database:MigrateOnStartup=true", "--urls=http://127.0.0.1:0",
+                "--Logging:LogLevel:Default=Warning", $"--ConnectionStrings:DefaultConnection={connection.ConnectionString}",
+                $"--AppSettings:JwtSecretKey={NewPassword()}", $"--Bootstrap:Owner:Username={Owner}",
+                "--Bootstrap:Owner:Email=prod@example.test", $"--Bootstrap:Owner:Password={OwnerPassword}"
+            ]);
+            await Program.InitializeAsync(application);
+            await application.StartAsync();
+            using var owner = new HttpClient { BaseAddress = new Uri(application.Urls.Single()) };
+            var login = await owner.PostAsJsonAsync("/api/auth/login", new { username = Owner, password = OwnerPassword });
+            Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+            var access = (await login.Content.ReadFromJsonAsync<UserLoginRespone>())!;
+            owner.DefaultRequestHeaders.Authorization = new("Bearer", access.Token);
+            Assert.DoesNotContain("payment.khqr", (await owner.GetFromJsonAsync<EmployeeSession>("/api/auth/me"))!.Permissions);
+            var settings = (await owner.GetFromJsonAsync<SettingsRequest>("/api/settings"))!;
+            var enabled = await owner.PutAsJsonAsync("/api/settings", settings with { PaymentMethods = ["CASH_USD", "KHQR"] });
+            Assert.Equal(HttpStatusCode.OK, enabled.StatusCode);
+            Assert.Contains("payment.khqr", (await owner.GetFromJsonAsync<EmployeeSession>("/api/auth/me"))!.Permissions);
+            await application.StopAsync();
+        }
+        finally { await RunAdminAsync($"""DROP DATABASE IF EXISTS "{productionDatabase}" """); }
+    }
+
     [PostgresFact]
     public async Task Manual_order_edits_are_audited_and_leave_direct_stock_available_until_confirmation()
     {

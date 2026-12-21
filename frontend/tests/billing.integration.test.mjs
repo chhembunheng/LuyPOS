@@ -81,6 +81,11 @@ test("cashier confirms, splits, prints and checks out a manual order through the
   assert.equal(receipt.status, 200);
   const markup = await receipt.text();
   assert.match(markup, /Payment receipt/);
+  assert.match(markup, /src="\/brand\/receipt-black\.svg"/);
+  assert.match(markup, /alt="LuyPOS — លុយ ភី អូ អេស"/);
+  const checkoutReceipt = await request("/" + id + "/receipt", "GET", undefined, owner);
+  assert.equal(checkoutReceipt.status, 200);
+  assert.match(await checkoutReceipt.text(), /src="\/brand\/receipt-black\.svg"/);
   assert.match(markup, /58 mm/);
   assert.match(markup, /80 mm/);
   assert.match(markup, new RegExp(bill.number));

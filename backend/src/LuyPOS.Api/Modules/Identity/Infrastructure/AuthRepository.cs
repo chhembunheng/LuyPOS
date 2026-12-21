@@ -10,6 +10,8 @@ namespace LuyPOS.Api.Modules.Identity.Infrastructure;
 
 public sealed class AuthRepository(LuyPosDbContext db) : IAuthRepository
 {
+    private static readonly string[] OwnerPermissionCodes = PermissionCatalog.All.ToArray();
+
     public Task<IEmployeeTransaction> LockAsync(bool shared, CancellationToken ct) =>
         EmployeeWriteLock.BeginAsync(db, shared, ct);
 
@@ -36,7 +38,8 @@ public sealed class AuthRepository(LuyPosDbContext db) : IAuthRepository
             return null;
 
         var permissions = role == PermissionCatalog.Owner
-            ? PermissionCatalog.All.Order().ToArray()
+            ? await db.Permissions.Where(p => p.DeletedAt == null && OwnerPermissionCodes.Contains(p.Slug))
+                .Select(p => p.Slug).OrderBy(p => p).ToArrayAsync(ct)
             : EmployeeAccess.EffectivePermissions(user);
         return new EmployeeSession(user.Id, user.Name, role, permissions);
     }

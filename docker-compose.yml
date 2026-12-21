@@ -37,6 +37,8 @@ services:
       - "127.0.0.1:5178:8080"
     volumes:
       - ./backend:/src
+      - luypos_backend_bin:/src/src/LuyPOS.Api/bin
+      - luypos_backend_obj:/src/src/LuyPOS.Api/obj
     depends_on:
       postgres:
         condition: service_healthy
@@ -58,3 +60,5 @@ services:
 
 volumes:
   luypos_postgres_data:
+  luypos_backend_bin:
+  luypos_backend_obj:

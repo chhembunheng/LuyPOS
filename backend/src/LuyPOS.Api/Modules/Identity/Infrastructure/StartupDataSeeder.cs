@@ -8,7 +8,7 @@ namespace LuyPOS.Api.Modules.Identity.Infrastructure;
 
 public static class StartupDataSeeder
 {
-    public static async Task SeedAsync(LuyPosDbContext db, IConfiguration configuration, CancellationToken ct = default)
+    public static async Task SeedAsync(LuyPosDbContext db, IConfiguration configuration, bool production, CancellationToken ct = default)
     {
         await using var transaction = await EmployeeWriteLock.BeginAsync(db, false, ct);
         var language = await EnsureLanguageAsync(db, "en", "English", "English", ct);
@@ -21,6 +21,18 @@ public static class StartupDataSeeder
         var known = await db.Permissions.Where(x => slugs.Contains(x.Slug)).ToDictionaryAsync(x => x.Slug, ct);
         foreach (var slug in PermissionCatalog.All)
         {
+            if (CapabilityTree.IsPurchasingCapability(slug))
+            {
+                if (!known.ContainsKey(slug))
+                    db.Permissions.Add(new Permission { Slug = slug, DeletedAt = production ? DateTime.UtcNow : null });
+                continue;
+            }
+            if (production && slug == PermissionCatalog.ManualKhqr)
+            {
+                if (!known.ContainsKey(slug))
+                    db.Permissions.Add(new Permission { Slug = slug, DeletedAt = DateTime.UtcNow });
+                continue;
+            }
             if (known.TryGetValue(slug, out var permission))
                 permission.DeletedAt = null;
             else

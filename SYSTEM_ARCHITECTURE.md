@@ -21,9 +21,11 @@ flowchart LR
 | --- | --- |
 | Identity | Employee accounts, business roles, capability catalog, permissions, access sessions and authorization. Existing translation, navigation and audit records are reused. |
 | RestaurantSettings | Installation-wide restaurant identity, currency, languages, receipt preferences and ordering defaults. |
-| Catalog | Products, categories, variants, modifiers, preparation stations and DIRECT stock movements. |
+| Catalog | Products, categories, variants, modifiers, preparation stations and product balances. |
 | Dining | Dining areas, physical tables, QR access and temporary guest sessions. |
 | Ordering | Guest menu, pricing, order state, preparation and shared table totals. |
+| Billing | Invoice snapshots, allocated tenders, refund reversals and checkout. |
+| Inventory | DIRECT movement ledger, stock adjustments, suppliers and purchase receiving. |
 | ServiceDesk | Guest requests and waiter handling. |
 
 Within each backend module, `Domain` holds entity rules and access decisions, `Application` owns use cases and persistence contracts, `Infrastructure` implements those contracts, and `Presentation` hosts HTTP adapters. Shared persistence retains one DbContext and migration history. Frontend route entry points are in `src/app`, with role, employee and settings screens in `src/features`.

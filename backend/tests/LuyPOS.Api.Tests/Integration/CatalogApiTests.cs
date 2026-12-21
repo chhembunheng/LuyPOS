@@ -73,6 +73,9 @@ public sealed partial class RestaurantApiTests
         Assert.Equal(HttpStatusCode.Conflict, (await owner.DeleteAsync($"/api/categories/{category.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await owner.DeleteAsync($"/api/modifiers/{group.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await owner.DeleteAsync($"/api/stations/{station.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await owner.DeleteAsync($"/api/products/{product.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await owner.PostAsJsonAsync("/api/inventory/adjustments",
+            new { requestKey = Guid.NewGuid(), productId = product.Id, kind = "ADJUSTMENT", quantityChange = -14, reason = "Removed prior to retirement" })).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync($"/api/products/{product.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await owner.GetAsync($"/api/variants/{product.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync($"/api/categories/{category.Id}")).StatusCode);

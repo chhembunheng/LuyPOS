@@ -148,7 +148,7 @@ function PaymentForm({ invoice, employee, disabled, onPay }: {
   invoice: Invoice; employee: EmployeeSession; disabled: boolean;
   onPay: (body: { requestKey: string } & Record<string, unknown>) => void;
 }) {
-  const methods = invoice.paymentMethods.filter(method => method !== "KHQR" || can(employee, "payment.khqr"));
+  const methods = invoice.paymentMethods.filter(method => method !== "KHQR" || employee.permissions.includes("payment.khqr"));
   const [method, setMethod] = useState(methods[0] ?? "");
   const [scope, setScope] = useState<PayScope>("TABLE");
   const [order, setOrder] = useState("");

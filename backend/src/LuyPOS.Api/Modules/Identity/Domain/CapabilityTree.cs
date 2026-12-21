@@ -25,10 +25,16 @@ public static class CapabilityTree
             ["discount"] = ("Finance", "Point of sale", "Discounts"),
             ["expense"] = ("Finance", "Operating expenses", "Expenses"),
             ["report"] = ("Finance", "Reporting", "Reports"),
-            ["inventory"] = ("Stock", "Inventory control", "Inventory")
+            ["inventory"] = ("Stock", "Inventory control", "Inventory"),
+            ["supplier"] = ("Stock", "Purchasing", "Suppliers"),
+            ["purchase"] = ("Stock", "Purchasing", "Purchases")
         };
 
     public static bool IsAssignable(string? permission) =>
         permission is not null && PermissionCatalog.All.Contains(permission) &&
         permission is not ("staff.create" or PermissionCatalog.ManageRoles);
+
+    public static bool IsPurchasingCapability(string permission) =>
+        PermissionCatalog.All.Contains(permission) && (permission.StartsWith("supplier.", StringComparison.Ordinal) ||
+            permission.StartsWith("purchase.", StringComparison.Ordinal));
 }

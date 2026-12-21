@@ -23,12 +23,16 @@ public sealed class EmployeesController(IEmployeeService service, IRoleService r
 
     [HttpGet("permissions")]
     [Authorize(Roles = PermissionCatalog.Owner)]
-    public async Task<IActionResult> Permissions(CancellationToken ct) => Ok(new
+    public async Task<IActionResult> Permissions(CancellationToken ct)
     {
-        Permissions = PermissionCatalog.All.Where(CapabilityTree.IsAssignable).Order(),
-        PermissionCatalog.Presets,
-        Roles = (await roles.ListAsync(ct)).Select(role => new RoleOption(role.Code, role.Name))
-    });
+        var available = User.ToEmployeeSession().Permissions.Where(CapabilityTree.IsAssignable).ToHashSet();
+        return Ok(new
+        {
+            Permissions = available.Order(),
+            Presets = PermissionCatalog.Presets.ToDictionary(x => x.Key, x => x.Value.Where(available.Contains).ToArray()),
+            Roles = (await roles.ListAsync(ct)).Select(role => new RoleOption(role.Code, role.Name))
+        });
+    }
 
     [HttpPost]
     [Authorize(Roles = PermissionCatalog.Owner)]

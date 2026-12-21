@@ -64,11 +64,11 @@ export default function LoginPage() {
 
           <div className="relative z-10">
             <Image
-              src="/luypos-brand.png"
-              alt="LuyPOS"
-              width={420}
-              height={420}
-              className="h-44 w-44 object-contain drop-shadow-2xl sm:h-52 sm:w-52"
+              src="/brand/bilingual-reverse.svg"
+              alt="LuyPOS — លុយ ភី អូ អេស"
+              width={325}
+              height={116}
+              className="h-auto w-52 sm:w-64"
               priority
             />
           </div>

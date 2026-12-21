@@ -47,6 +47,7 @@ public sealed class WorkspaceUpdates(WorkspaceSubscriptions subscriptions, IHubC
                         if (change.Service && staff.Permissions.Contains("service.view")) allowed.Add("service");
                         if (change.Tables && staff.Permissions.Contains("table.view")) allowed.Add("tables");
                         if (change.Billing && staff.Permissions.Contains("payment.view")) allowed.Add("billing");
+                        if (change.Inventory && staff.Permissions.Contains("inventory.view")) allowed.Add("inventory");
                         if (change.StationIds is { Length: > 0 } stations)
                         {
                             foreach (var bar in new[] { false, true })
@@ -92,6 +93,7 @@ public sealed class WorkspaceUpdates(WorkspaceSubscriptions subscriptions, IHubC
         if (change.Service) result.Add("service");
         if (change.Tables) result.Add("tables");
         if (change.Billing) result.Add("billing");
+        if (change.Inventory) result.Add("inventory");
         if (change.StationIds is not null) result.AddRange(change.StationIds.Select(id => $"station:{id}"));
         return result;
     }

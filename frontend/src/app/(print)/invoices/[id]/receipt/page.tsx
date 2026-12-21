@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import { money, readable, receiptDate, tenderNames } from "@/features/billing/display";
 import { billingApi } from "@/features/billing/routes";
@@ -65,7 +66,11 @@ export default async function ReceiptPage({ params, searchParams }: {
       {!payments.length && <p>No payments recorded</p>}
       {!selected && <p className="thermal-line"><strong>Balance</strong><strong>{money(invoice.balance, currency)}</strong></p>}
     </section>
-    {brand.footer && <footer className="whitespace-pre-line text-center">{brand.footer}</footer>}
+    <footer className="text-center">
+      {brand.footer && <p className="whitespace-pre-line">{brand.footer}</p>}
+      <Image className="thermal-wordmark" src="/brand/receipt-black.svg"
+        alt="LuyPOS — លុយ ភី អូ អេស" width={325} height={116} loading="eager" unoptimized />
+    </footer>
   </ThermalPrint>;
 }
 

@@ -105,11 +105,43 @@ Guest pages are `/menu`, `/menu/[id]`, `/cart`, `/my-orders` and `/table-bill`. 
 
 Staff use `/orders`, `/kitchen`, `/bar` and `/waiter`. Guests use `/service`, and their existing bill request also reaches the waiter queue. SignalR endpoints `/hubs/staff` and `/hubs/guest` publish `WorkspaceChanged` after commit. Browser connections use the same-origin `/api/live` proxy. The notification tells each authorized client to reload its data using the existing API endpoints.
 
+## Phase 6 cashier and billing
+
+| Method | API | Access |
+| --- | --- | --- |
+| GET | `/api/pos/sessions/{sessionId}/menu`, `/api/pos/products/{id}` | `order.create` or `order.update`. Uses the current server catalog. |
+| GET | `/api/pos/orders/{id}/draft?sessionId={sessionId}` | `order.update`. Loads the pending manual order at the selected table. |
+| POST | `/api/pos/sessions/{sessionId}/quote`, `/api/pos/sessions/{sessionId}/orders` | `order.create` for new orders or `order.update` when replacing a pending manual order. |
+| GET | `/api/invoices`, `/api/invoices/{id}`, `/api/invoices/sessions/{sessionId}` | `payment.view`. Invoice list takes `page`. Session lookup returns 204 until an invoice is issued. |
+| POST | `/api/invoices/sessions/{sessionId}` | `payment.view` and `payment.create`. A nonzero discount also requires `discount.apply` and a reason. |
+| POST | `/api/invoices/{id}/payments` | `payment.view` and `payment.create`. Manual KHQR also requires `payment.khqr`. |
+| GET, POST | `/api/invoices/{id}/payments/{paymentId}/refund-quote?amount=…`, `/api/invoices/{id}/payments/{paymentId}/refunds` | `payment.view` and `payment.refund`. Review the refund in the original tender currency and supply `expectedTenderAmount` when recording it. |
+| POST | `/api/invoices/{id}/checkout` | `payment.view` and `table.close`. Requires a settled balance and resolved items. |
+
+Order submissions take the reviewed quote version, cart item references and a UUID idempotency key. Payments and refunds use a UUID `requestKey`. Retry the same request with the same key. Payment scopes are `TABLE`, `ORDER` and `ITEMS`. Use `equalParts` with `TABLE` to pay one share of the remaining balance. Supply `amount` in invoice currency for a partial payment or the amount verified with the merchant. Cash `received` uses the tender currency. KHQR and bank transfers require the verified merchant reference.
+
+Screens are `/pos`, `/invoices` and `/invoices/{id}`. Print views are `/invoices/{id}/receipt` with optional `payment`, and `/preparation-ticket/{id}` with queue and station filters.
+
+## Phase 7 inventory and purchasing
+
+| Method | API | Access |
+| --- | --- | --- |
+| GET | `/api/inventory` | `inventory.view`. Filter by search, low stock or inactive products. Valuation and unit cost require `product.cost.view`. |
+| GET | `/api/inventory/movements` | `inventory.view`. Filter by product, movement type or SKU/name. |
+| POST | `/api/inventory/adjustments` | `inventory.view` and `inventory.manage`. Send a UUID `requestKey`, product ID, movement kind, signed quantity change and reason. |
+| GET, POST | `/api/suppliers` | `supplier.view`. Adding a supplier also requires `supplier.create`. |
+| GET, PUT, DELETE | `/api/suppliers/{id}` | `supplier.view`. Editing also requires `supplier.update`. Archiving also requires `supplier.archive`. |
+| GET, POST | `/api/purchases` | `purchase.view`. Creating a draft also requires `purchase.create`. |
+| GET | `/api/purchases/products`, `/api/purchases/suppliers` | `purchase.view`. Search active purchasing options. |
+| GET, PUT | `/api/purchases/{id}` | `purchase.view`. Editing a draft also requires `purchase.update` and its current revision. |
+| POST | `/api/purchases/{id}/receive`, `/api/purchases/{id}/cancel` | `purchase.view` and the corresponding `purchase.receive` or `purchase.cancel` action. Pass the current revision. Cancellation also takes a reason. |
+| POST | `/api/roles/catalog/enable` | OWNER. Enables the selected purchasing capability records. |
+
+Inventory, movements, suppliers and purchases support `page` and `pageSize`. Purchases accept a supplier, purchase date, external reference and lines with a DIRECT product, quantity and unit cost. Receiving commits the complete purchase and the associated stock changes together. The stock screens are `/inventory` and `/inventory/movements`. Purchasing screens are `/suppliers`, `/purchases`, `/purchases/new` and `/purchases/{id}`.
+
 ## Planned routes
 
 | Phase | API families | Screen routes |
 | --- | --- | --- |
-| 6 | /api/invoices, /api/payments, /api/refunds | /pos, /payments, /invoices |
-| 7 | /api/inventory, /api/suppliers, /api/purchases | /inventory, /inventory/movements, /suppliers, /purchases |
 | 8 | /api/expenses, /api/shifts, /api/reports | /expenses, /shifts, /reports |
 | 9 | /api/audit-logs and deployment verification | /audit-logs |

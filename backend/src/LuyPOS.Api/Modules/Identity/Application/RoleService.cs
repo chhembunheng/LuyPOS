@@ -10,6 +10,7 @@ public interface IRoleService
 {
     Task<RoleSummary[]> ListAsync(CancellationToken ct);
     Task<CapabilityNode[]> CatalogAsync(CancellationToken ct);
+    Task EnableAsync(EnableCapabilitiesRequest request, long actor, string sid, CancellationToken ct);
     Task<RoleSummary> SaveAsync(string? code, RoleRequest request, long actor, string sid, CancellationToken ct);
 }
 
@@ -19,6 +20,17 @@ public sealed class RoleService(IRoleRepository roles, IAuthRepository auth) : I
         (await roles.ListAsync(ct)).Select(ToDto).OrderBy(x => x.Name).ToArray();
 
     public Task<CapabilityNode[]> CatalogAsync(CancellationToken ct) => roles.CatalogAsync(ct);
+
+    public async Task EnableAsync(EnableCapabilitiesRequest request, long actor, string sid, CancellationToken ct)
+    {
+        if (request.Permissions.Any(x => x is null || !CapabilityTree.IsPurchasingCapability(x)))
+            throw new RequestValidationException(["Choose purchasing capabilities from the catalog."]);
+        await using var transaction = await roles.LockAsync(ct);
+        if ((await auth.GetEmployeeAsync(actor, sid, ct))?.Role != PermissionCatalog.Owner)
+            throw new ForbiddenException();
+        await roles.EnableAsync(request.Permissions, actor, ct);
+        await transaction.CommitAsync(ct);
+    }
 
     public async Task<RoleSummary> SaveAsync(string? code, RoleRequest request, long actor, string sid, CancellationToken ct)
     {

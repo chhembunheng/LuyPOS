@@ -37,6 +37,23 @@
 - Cancelling a confirmed item before preparation restores its DIRECT stock. Cancelling an item after preparation starts preserves its deduction. Cancelled lines reduce the payable subtotal, tax and service charge from the original pricing terms. The original snapshot and the transition history are retained.
 - A guest can request waiter service through a current table admission. Each table can have one open or acknowledged request per type. Recent retries return the existing request. An authorized waiter can acknowledge, complete or cancel it. The bill flow queues a bill request and pauses new submissions.
 
+## Phase 6 invoices and settlement
+
+- Staff can prepare a manual order without a guest admission. Editing a pending manual order creates a replacement under the same transaction and preserves the original order and cancellation history. Manual and QR orders share server pricing, preparation queues and DIRECT confirmation.
+- Issue one invoice per table session after every chargeable order is served. Issuing pauses new submissions and snapshots the current bill, restaurant receipt details, and session exchange rate. An authorized fixed discount is distributed across line subtotals. Each order's snapshotted tax and service rates apply to the remaining subtotal. Allocation rounding preserves the total.
+- Record multiple tenders against one invoice. An amount can pay the table, one order, specific invoice lines, or one equal share of the open balance. Equal shares round up to the smallest currency unit so the final remaining share absorbs rounding. USD records cents and KHR records whole riel. Cash in the other currency rounds the required tender up and returns change in that currency.
+- Manual KHQR and bank-transfer records require staff to check the merchant account for the exact amount and enter its transaction reference. Successful payment and refund references cannot be reused within the same method. Payment and refund keys make retries safe.
+- A refund is recorded against its original tender and allocated back to the lines it paid. Cumulative rounding caps the total returned at the amount actually collected in the tender currency. A refund before checkout restores the outstanding balance. A refund after checkout preserves the closed session and appears in invoice history. Refunds are financial records and leave fulfillment stock movements intact.
+- Checkout completes served orders, cancels outstanding waiter requests, revokes guest access and moves the table to cleaning. It requires the invoice balance to be zero. Receipt reprints use stored invoice snapshots.
+
+## Phase 7 DIRECT inventory
+
+- `products.quantity_on_hand` is the inventory balance. DIRECT sales and eligible cancellations use the same stock ledger as opening balances, received purchases, manual stock in and out, damage and expiry. DIRECT quantities are changed through ledger operations after opening. Guest and manual orders reserve stock until confirmation or cancellation.
+- Inventory decreases must leave enough stock for pending orders. No operation can drive the balance below zero. A DIRECT product must have zero stock and no unsettled reservation, eligible return or draft purchase before retiring its stock tracking or deleting it.
+- Low stock means an active tracked product is at or below its reorder level. Inventory shows physical stock, reservations and currently available units. Valuation uses product cost and the on-hand quantity, with missing costs called out.
+- Draft purchases leave balances and costs unchanged. Receiving commits every line once, records who received it, and updates the catalog cost using a quantity-weighted average. When prior cost is unknown, the incoming cost becomes the estimate. Purchases use the restaurant's configured currency at creation. Cancel an unreceived draft if the restaurant currency changes before receiving it.
+- Supplier references are unique among non-cancelled purchases for the supplier. Supplier archiving requires any open drafts to be received or cancelled. Received purchase snapshots preserve supplier and product identity.
+
 ## Restaurant operations overview
 
 | Aggregate | Allowed progression |
