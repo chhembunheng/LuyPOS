@@ -14,8 +14,8 @@ public sealed partial class RestaurantApiTests
     public async Task Confirmation_deducts_direct_stock_once_and_station_permissions_scope_each_item()
     {
         using var owner = await LoginAsync(Owner, OwnerPassword);
-        var (table, token) = await CreateTableAsync(owner, "FULFILL1");
-        using var guest = GuestClient(await JoinAsync(token, (await OpenAsync(owner, table.Id)).Pin));
+        var (table, _) = await CreateTableAsync(owner, "FULFILL1");
+        using var guest = GuestClient(await JoinAsync((await OpenAsync(owner, table.Id)).OrderingToken));
         var kitchenProduct = await RoutedProductAsync(owner, "NOODLES", 1, 0, "NONE");
         var barProduct = await RoutedProductAsync(owner, "BOTTLE5", 2, 3, "DIRECT");
         var order = await SubmitItemsAsync(guest, new(kitchenProduct.Id, null, 1, [], "No salt"), new(barProduct.Id, null, 2, [], null));
@@ -65,8 +65,8 @@ public sealed partial class RestaurantApiTests
     public async Task Cancellation_only_returns_unprepared_stock_and_preserves_original_line_amounts()
     {
         using var owner = await LoginAsync(Owner, OwnerPassword);
-        var (table, token) = await CreateTableAsync(owner, "FULFILL2");
-        using var guest = GuestClient(await JoinAsync(token, (await OpenAsync(owner, table.Id)).Pin));
+        var (table, _) = await CreateTableAsync(owner, "FULFILL2");
+        using var guest = GuestClient(await JoinAsync((await OpenAsync(owner, table.Id)).OrderingToken));
         var product = await RoutedProductAsync(owner, "DIRECT5", 2, 6, "DIRECT");
         var order = await SubmitItemsAsync(guest, new(product.Id, null, 1, [], "First"), new(product.Id, null, 1, [], "Second"));
         Assert.Equal(HttpStatusCode.OK, (await owner.PostAsync($"/api/orders/{order.Id}/confirm", null)).StatusCode);
@@ -102,10 +102,10 @@ public sealed partial class RestaurantApiTests
     public async Task Service_requests_deduplicate_and_track_the_employee_who_handles_them()
     {
         using var owner = await LoginAsync(Owner, OwnerPassword);
-        var (table, token) = await CreateTableAsync(owner, "FULFILL3");
+        var (table, _) = await CreateTableAsync(owner, "FULFILL3");
         var opened = await OpenAsync(owner, table.Id);
-        using var guestOne = GuestClient(await JoinAsync(token, opened.Pin));
-        using var guestTwo = GuestClient(await JoinAsync(token, opened.Pin));
+        using var guestOne = GuestClient(await JoinAsync(opened.OrderingToken));
+        using var guestTwo = GuestClient(await JoinAsync(opened.OrderingToken));
         var receipt = await CreateAsync<ServiceReceipt>(guestOne, "/api/guest/service-requests", new CreateServiceRequest("WATER", "Still, please"));
         Assert.False(receipt.AlreadyRequested);
         var reused = await guestTwo.PostAsJsonAsync("/api/guest/service-requests", new CreateServiceRequest("WATER", null));

@@ -1,11 +1,15 @@
 "use client";
 
-import { Message, useMessages } from "@/features/preferences/provider";
+import { Message, useMessages, usePreferences } from "@/features/preferences/provider";
 import { FieldSelect, SelectOption } from "@/components/field-select";
 import axios from "axios";
+import { Search, ShoppingBasket } from "lucide-react";
+import Image from "next/image";
 import { useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { localized } from "@/features/ordering/guest-ui";
 import type { LineInput, Menu, MenuProduct, Order, Quote } from "@/features/ordering/types";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { money } from "./display";
@@ -18,6 +22,7 @@ export function ManualCart({ sessionId, initial, canCreate, canEdit, onSaved }: 
   sessionId: number; initial: Menu; canCreate: boolean; canEdit: boolean; onSaved: (order: Order) => void;
 }) {
   const t = useMessages();
+  const { locale } = usePreferences();
   const [menu, setMenu] = useState(initial);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
@@ -79,28 +84,39 @@ export function ManualCart({ sessionId, initial, canCreate, canEdit, onSaved }: 
     });
   }
 
-  return <section className="grid gap-4 xl:grid-cols-[1fr_20rem]" aria-label={t("Manual order")}>
-    <div className="min-w-0 space-y-3">
+  return <section className="grid items-start gap-4 @min-[48rem]:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)]" aria-label={t("Manual order")}>
+    <div className="min-w-0 space-y-3 rounded-xl border bg-card p-4">
+      <h3 className="font-semibold"><Message text="Menu" /></h3>
       {error && <Alert variant="destructive" role="alert">{error}</Alert>}
-      <form className="flex flex-wrap gap-2" onSubmit={event => { event.preventDefault(); searchMenu(); }}>
-        <input className={`${inputClass} min-w-36 flex-1`} aria-label={t("Search menu")} placeholder={t("Search menu")} value={search}
+      <form className="flex flex-wrap items-center gap-2" onSubmit={event => { event.preventDefault(); searchMenu(); }}>
+        <input className={`${inputClass} min-w-32 flex-1`} aria-label={t("Search menu")} placeholder={t("Search menu")} value={search}
           onChange={event => setSearch(event.target.value)} maxLength={100} />
-        <Button disabled={busy} type="submit" variant="outline"><Message text="Search" /></Button>
+        <Button disabled={busy} type="submit" variant="outline" className="h-11"><Search aria-hidden="true" /><Message text="Search" /></Button>
       </form>
       {menu.categories.length > 0 && <div className="flex flex-wrap gap-2">
         <Button variant={category === "" ? "secondary" : "outline"} size="sm" type="button" disabled={busy}
           onClick={() => { setCategory(""); searchMenu(1, ""); }}><Message text="All" /></Button>
         {menu.categories.map(item => <Button type="button" key={item.id} disabled={busy} size="sm"
           variant={category === String(item.id) ? "secondary" : "outline"}
-          onClick={() => { setCategory(String(item.id)); searchMenu(1, String(item.id)); }}>{item.name}</Button>)}
+          onClick={() => { setCategory(String(item.id)); searchMenu(1, String(item.id)); }}>{localized(locale, item.name, item.nameKh)}</Button>)}
       </div>}
-      {product && <LineEditor key={product.product.id} product={product} currency={menu.currency} onClose={() => setProduct(null)}
-        onAdd={line => { edited([...cart, { line, label: product.product.name }]); setProduct(null); }} />}
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
-        {menu.products.map(item => <button className="min-h-24 rounded-lg border bg-card p-3 text-left enabled:hover:border-ring disabled:opacity-55"
+      <Dialog open={product !== null} onOpenChange={open => { if (!open) setProduct(null); }}>
+        {product && <DialogContent aria-describedby={undefined} className="max-h-[85dvh] overflow-auto">
+          <DialogTitle>{localized(locale, product.product.name, product.product.nameKh)}</DialogTitle>
+          <LineEditor key={product.product.id} product={product} currency={menu.currency} onClose={() => setProduct(null)}
+            onAdd={line => { edited([...cart, { line, label: localized(locale, product.product.name, product.product.nameKh) }]); setProduct(null); }} />
+        </DialogContent>}
+      </Dialog>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,8.75rem),1fr))] gap-3">
+        {menu.products.map(item => <button className="flex min-h-20 flex-col overflow-hidden rounded-lg border bg-background text-left enabled:hover:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-55"
           key={item.id} type="button" onClick={() => void openProduct(item.id)} disabled={busy || uncertain || cart.length >= 30 || (!canCreate && replaceOrderId === null)}>
-          <span className="block font-semibold">{item.name}</span>
-          <span className="text-sm text-muted-foreground">{item.soldOut && replaceOrderId === null ? "Check stock · " : ""}{money(item.unitPrice, menu.currency)}</span>
+          {item.imageUrl && <Image src={item.imageUrl} alt="" width={240} height={144} unoptimized
+            referrerPolicy="no-referrer" className="aspect-5/3 w-full bg-muted object-cover" />}
+          <span className="flex flex-1 flex-col gap-1 p-3">
+            <span className="text-sm font-semibold">{localized(locale, item.name, item.nameKh)}</span>
+            <span className="mt-auto text-sm text-muted-foreground">{money(item.unitPrice, menu.currency)}</span>
+            {item.soldOut && replaceOrderId === null && <span className="text-xs text-warning"><Message text="Check stock" /></span>}
+          </span>
         </button>)}
       </div>
       {!menu.products.length && <p><Message text="No menu products match the selection." /></p>}
@@ -109,17 +125,25 @@ export function ManualCart({ sessionId, initial, canCreate, canEdit, onSaved }: 
         {menu.page * menu.pageSize < menu.total && <Button disabled={busy} type="button" variant="outline" onClick={() => searchMenu(menu.page + 1)}><Message text="Next" /></Button>}
       </div>
     </div>
-    <div className="space-y-3 rounded-lg border bg-card p-4">
-      <h3 className="font-semibold">{replaceOrderId ? "Edit pending order" : "Manual order"}</h3>
-      {canEdit && <ManualDraftLoader sessionId={sessionId} disabled={busy || uncertain || cart.length > 0} onLoaded={(id, items) => {
-        setReplaceOrderId(id);
-        edited(items.map(line => ({ line, label: menu.products.find(x => x.id === line.productId)?.name ?? `Product ${line.productId}` })));
-      }} />}
+    <div className="space-y-3 rounded-xl border bg-card p-4 @min-[48rem]:sticky @min-[48rem]:top-24">
+      <h3 className="flex items-center gap-2 font-semibold"><ShoppingBasket className="size-4" aria-hidden="true" />
+        <Message text={replaceOrderId ? "Edit pending order" : "Cart"} />
+      </h3>
+      {canEdit && !cart.length && replaceOrderId === null && <details className="rounded-lg border p-2 text-sm">
+        <summary className="cursor-pointer font-medium"><Message text="Edit pending order" /></summary>
+        <ManualDraftLoader sessionId={sessionId} disabled={busy || uncertain} onLoaded={(id, items) => {
+          setReplaceOrderId(id);
+          edited(items.map(line => {
+            const item = menu.products.find(product => product.id === line.productId);
+            return { line, label: item ? localized(locale, item.name, item.nameKh) : t("Product {number}", { number: line.productId }) };
+          }));
+        }} />
+      </details>}
       {!cart.length && <p className="text-sm text-muted-foreground"><Message text="Choose products to build the order." /></p>}
       {cart.map((entry, index) => <div className="grid grid-cols-[1fr_4rem] items-center gap-2 border-b pb-2" key={index}>
         <span className="text-sm font-medium">{quote?.items[index]?.name ?? entry.label}</span>
         <input type="number" min="1" max="50" value={entry.line.quantity} disabled={busy || uncertain}
-          aria-label={`Quantity for ${entry.label}`} className="w-16 rounded border p-1" onChange={event => {
+          aria-label={t("Quantity for {name}", { name: entry.label })} className="w-16 rounded border p-1" onChange={event => {
             const quantity = Number(event.target.value);
             if (Number.isInteger(quantity) && quantity >= 1 && quantity <= 50)
               edited(cart.map((item, position) => position === index ? { ...item, line: { ...item.line, quantity } } : item));
@@ -127,17 +151,17 @@ export function ManualCart({ sessionId, initial, canCreate, canEdit, onSaved }: 
         {quote && <small>{money(quote.items[index].lineTotal, quote.currency)}</small>}
         <button type="button" disabled={busy || uncertain} className="col-start-2 text-sm underline" onClick={() => edited(cart.filter((_, position) => index !== position))}><Message text="Remove" /></button>
       </div>)}
-      {quote && <p className="font-semibold"><Message text="Total" /> {money(quote.amounts.total, quote.currency)}</p>}
+      {quote && <p className="flex justify-between gap-2 text-lg font-semibold"><Message text="Total" /> {money(quote.amounts.total, quote.currency)}</p>}
       {uncertain && <p className="text-sm" role="status"><Message text="The result is unknown. Retry the same order to recover it." /></p>}
       <div className="flex flex-wrap gap-2">
-        {!!cart.length && !uncertain && <Button type="button" variant="outline" disabled={busy} onClick={() => void run(async () => {
+        {!!cart.length && !uncertain && <Button type="button" variant={quote ? "outline" : "default"} disabled={busy} onClick={() => void run(async () => {
           const result = await axios.post<Quote>(restaurantApi(billingApi.quote(sessionId)), { items: cart.map(x => x.line), replaceOrderId });
           setQuote(result.data);
           setKey(crypto.randomUUID());
           setProduct(null);
         })}><Message text="Review total" /></Button>}
         {quote && <Button type="button" disabled={busy} onClick={() => void submitOrder()}>
-          {uncertain ? "Retry order" : replaceOrderId ? "Save replacement" : "Place order"}
+          <Message text={uncertain ? "Retry order" : replaceOrderId ? "Save replacement" : "Place order"} />
         </Button>}
         {replaceOrderId !== null && !uncertain && <Button type="button" variant="ghost" disabled={busy} onClick={() => { edited([]); setReplaceOrderId(null); }}><Message text="Discard draft" /></Button>}
       </div>
@@ -152,21 +176,24 @@ function ManualDraftLoader({ sessionId, disabled, onLoaded }: {
   const [target, setTarget] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  return <form className="space-y-1" onSubmit={async event => {
+  return <form className="mt-2 space-y-1" onSubmit={async event => {
     event.preventDefault();
     setLoading(true);
     setError("");
     try {
       const id = Number(target.replace(/^#/, ""));
-      if (!Number.isSafeInteger(id) || id < 1) throw new Error("Enter a valid order number.");
+      if (!Number.isSafeInteger(id) || id < 1) {
+        setError(t("Enter a valid order number."));
+        return;
+      }
       const { data } = await axios.get<LineInput[]>(restaurantApi(billingApi.draft(id)), { params: { sessionId } });
       onLoaded(id, data);
       setTarget("");
-    } catch (failure) { setError(getApiErrorMessage(failure, "Only pending manual orders on this table can be edited.")); }
+    } catch (failure) { setError(getApiErrorMessage(failure, t("Only pending manual orders on this table can be edited."))); }
     finally { setLoading(false); }
   }}>
     <div className="flex gap-1">
-      <input type="text" className="w-full rounded-md border px-2" aria-label={t("Pending manual order number")} placeholder="Order #" maxLength={20}
+      <input type="text" className="min-w-0 flex-1 rounded-md border px-2" aria-label={t("Pending manual order number")} placeholder={t("Order number")} maxLength={20}
         value={target} pattern="#?[0-9]+" onChange={event => setTarget(event.target.value)} disabled={disabled} />
       <Button size="sm" variant="outline" type="submit" disabled={disabled || loading || !target}><Message text="Edit" /></Button>
     </div>
@@ -177,6 +204,7 @@ function ManualDraftLoader({ sessionId, disabled, onLoaded }: {
 function LineEditor({ product, currency, onClose, onAdd }: {
   product: MenuProduct; currency: string; onClose: () => void; onAdd: (line: LineInput) => void;
 }) {
+  const { locale } = usePreferences();
   const [variant, setVariant] = useState("");
   const [selected, setSelected] = useState<number[]>([]);
   const [quantity, setQuantity] = useState("1");
@@ -188,21 +216,20 @@ function LineEditor({ product, currency, onClose, onAdd }: {
     onAdd({ productId: product.product.id, variantId: variant ? Number(variant) : null,
       quantity: Number(quantity), modifierIds: selected, instructions: notes.trim() || null });
   };
-  return <form className="grid gap-3 rounded-lg border border-warning-border bg-card p-4" onSubmit={submit}>
-    <h3 className="font-semibold">{product.product.name}</h3>
+  return <form className="grid gap-3" onSubmit={submit}>
     {!!product.variants.length && <label className="grid gap-1 text-sm"><Message text="Variant" />
       <FieldSelect value={variant} onValueChange={selectedValue => setVariant(selectedValue)}>
         <SelectOption value=""><Message text="Standard ·" /> {money(product.product.unitPrice, currency)}</SelectOption>
-        {product.variants.map(item => <SelectOption key={item.id} value={item.id}>{item.name} · {money(item.unitPrice, currency)}</SelectOption>)}
+        {product.variants.map(item => <SelectOption key={item.id} value={item.id}>{localized(locale, item.name, item.nameKh)} · {money(item.unitPrice, currency)}</SelectOption>)}
       </FieldSelect>
     </label>}
     {product.groups.map(group => {
       const count = group.options.filter(option => selected.includes(option.id)).length;
-      return <fieldset key={group.id}><legend className="text-sm font-semibold">{group.name} · {group.minSelections}–{group.maxSelections}</legend>
+      return <fieldset key={group.id}><legend className="mb-1 text-sm font-semibold">{localized(locale, group.name, group.nameKh)} · {group.minSelections}–{group.maxSelections}</legend>
         <div className="flex flex-wrap gap-2">{group.options.map(option => <label key={option.id} className="flex items-center gap-2 rounded-md border px-2 py-1.5 text-sm">
           <input type="checkbox" checked={selected.includes(option.id)} disabled={!selected.includes(option.id) && count >= group.maxSelections}
             onChange={event => setSelected(event.target.checked ? [...selected, option.id] : selected.filter(id => id !== option.id))} />
-          {option.name}{option.additionalPrice > 0 && ` · +${money(option.additionalPrice, currency)}`}
+          {localized(locale, option.name, option.nameKh)}{option.additionalPrice > 0 && ` · +${money(option.additionalPrice, currency)}`}
         </label>)}</div>
       </fieldset>;
     })}

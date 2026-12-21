@@ -5,7 +5,16 @@ import {
 } from "lucide-react";
 import { invoiceRoute, posRoute, waiterRoute } from "../billing/routes";
 import { inventoryRoutes } from "../inventory/routes";
-import { catalogRoutes, dashboardRoute, diningRoutes, orderRoute } from "./access";
+import { financeRoutes } from "../finance/routes";
+import { catalogRoutes, dashboardRoute, diningRoutes, orderRoute, type WorkspaceGroup } from "./access";
+
+export const workspaceGroupIcons = {
+  Service: Utensils,
+  Catalog: LayoutGrid,
+  Inventory: Package,
+  Finance: Wallet,
+  Administration: ShieldCheck,
+} satisfies Record<WorkspaceGroup, LucideIcon>;
 
 const icons: Record<string, LucideIcon> = {
   [dashboardRoute]: LayoutDashboard,
@@ -23,6 +32,9 @@ const icons: Record<string, LucideIcon> = {
   [inventoryRoutes.stock]: Warehouse,
   [inventoryRoutes.suppliers]: Truck,
   [inventoryRoutes.purchases]: ShoppingCart,
+  [financeRoutes.expenses]: Receipt,
+  [financeRoutes.shifts]: Wallet,
+  [financeRoutes.reports]: ClipboardList,
   "/kitchen": ChefHat,
   "/bar": Martini,
   "/employees": Users,

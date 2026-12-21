@@ -55,3 +55,6 @@ public sealed record GuestOrderingContext(Guid CartKey, string RestaurantNameEn,
 public sealed record RestaurantMenu(Guid CartKey, string RestaurantNameEn, string RestaurantNameKh, string? LogoUrl,
     string DefaultLanguage, string[] EnabledLanguages, string Currency, string TableNumber, string SessionStatus,
     MenuCategory[] Categories, MenuItem[] Products, int Page, int PageSize, int Total);
+public sealed record PublicRestaurantMenu(string RestaurantNameEn, string RestaurantNameKh, string? LogoUrl,
+    string DefaultLanguage, string[] EnabledLanguages, string Currency, string TableNumber,
+    MenuCategory[] Categories, MenuItem[] Products, int Page, int PageSize, int Total);

@@ -54,7 +54,7 @@ erDiagram
 
 `DiningFoundation` adds the five dining and session tables. Table numbers are unique among current tables. QR tokens are opaque random identifiers and a partial unique index enforces one current QR per table. Another partial unique index enforces one OPEN or BILL_REQUESTED session per table. Finishing a session releases that constraint and puts the table into cleaning.
 
-Sessions record the opening and closing employees, UTC times, a protected PIN digest, its short expiry and its attempt window. Guest rows store only a hash of an independently generated credential and its expiry. Transfers keep the session ID. A merge retains the source session with a link to the destination and moves eligible guest rows to the destination under the same transaction.
+Sessions record the opening and closing employees, UTC times, a unique ordering QR token that is cleared when the session ends. Guest rows store only a hash of an independently generated credential and its expiry. Transfers keep the session ID. A merge retains the source session with a link to the destination and moves eligible guest rows to the destination under the same transaction.
 
 ## Guest ordering schema
 
@@ -99,12 +99,14 @@ Ledger entries identify their product, snapshot its SKU and name, store the sign
 
 `suppliers`, `purchases` and `purchase_items` retain supplier and product snapshots, draft revisions, receiving and cancellation timestamps, employee IDs, and decimal costs. An archive retains the supplier and its prior deliveries. Restore a supported pre-inventory backup for a rollback after inventory operations begin.
 
-## Planned restaurant schema
+## Finance and reporting schema
 
 ```mermaid
 erDiagram
-    EXPENSE_CATEGORY ||--o{ EXPENSE : classifies
-    CASHIER_SHIFT ||--o{ CASH_MOVEMENT : reconciles
+    CASHIER_SHIFTS ||--o{ CASH_MOVEMENTS : reconciles
+    CASHIER_SHIFTS o|--o{ EXPENSES : funds
 ```
 
-- Phase 8 adds expenses and shifts, with cash movement history and indexed business-day reporting.
+`FinanceOperations` adds `expenses`, `cashier_shifts` and `cash_movements`. Expenses retain their category, staff actor, amount, business date and void history. The cash ledger references the original payment, refund or expense when applicable. A filtered unique index enforces one open shift per cashier. Request keys, source uniqueness and the dining transaction lock keep repeated cash and billing operations consistent.
+
+Reports query existing invoice, payment, refund, order and inventory data with supporting date indexes. The migration preserves existing transactions and leaves earlier payments outside the shift ledger. Once expenses or shifts exist, rollback requires a compatible database backup.

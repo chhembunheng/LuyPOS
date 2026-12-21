@@ -15,8 +15,8 @@ public sealed partial class RestaurantApiTests
     {
         using var owner = await LoginAsync(Owner, OwnerPassword);
         var product = await CreateAsync<ProductResponse>(owner, "/api/products", DirectStockRequest("RESERVE7", 5, 3));
-        var (table, token) = await CreateTableAsync(owner, "STOCK7");
-        using var guest = GuestClient(await JoinAsync(token, (await OpenAsync(owner, table.Id)).Pin));
+        var (table, _) = await CreateTableAsync(owner, "STOCK7");
+        using var guest = GuestClient(await JoinAsync((await OpenAsync(owner, table.Id)).OrderingToken));
         var order = await SubmitItemsAsync(guest, new CartLineRequest(product.Id, null, 2, [], null));
 
         var (reader, _) = await FulfillmentEmployeeAsync(owner, "stock-reader", ["inventory.view"]);
@@ -85,8 +85,8 @@ public sealed partial class RestaurantApiTests
         var receivePath = $"/api/purchases/{draft.Id}/receive";
         Assert.Equal(HttpStatusCode.Conflict, (await owner.PostAsJsonAsync(receivePath, new PurchaseActionRequest(draft.Revision))).StatusCode);
 
-        var (table, token) = await CreateTableAsync(owner, "STOCKRACE7");
-        using var guest = GuestClient(await JoinAsync(token, (await OpenAsync(owner, table.Id)).Pin));
+        var (table, _) = await CreateTableAsync(owner, "STOCKRACE7");
+        using var guest = GuestClient(await JoinAsync((await OpenAsync(owner, table.Id)).OrderingToken));
         var order = await SubmitItemsAsync(guest, new CartLineRequest(product.Id, null, 1, [], null));
         var attempts = await Task.WhenAll(owner.PostAsJsonAsync(receivePath, new PurchaseActionRequest(edited.Revision)),
             owner.PostAsync($"/api/orders/{order.Id}/confirm", null),
@@ -112,7 +112,7 @@ public sealed partial class RestaurantApiTests
     }
 
     [PostgresFact]
-    public async Task Supplier_purchase_permissions_can_be_enabled_by_the_owner_in_production()
+    public async Task Purchasing_and_finance_permissions_can_be_enabled_by_the_owner_in_production()
     {
         var prod = databaseName + "_stock_prod";
         await RunAdminAsync($"""CREATE DATABASE "{prod}" """);
@@ -134,16 +134,23 @@ public sealed partial class RestaurantApiTests
             owner.DefaultRequestHeaders.Authorization = new("Bearer", access.Token);
             Assert.Equal(HttpStatusCode.Forbidden, (await owner.GetAsync("/api/purchases")).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await owner.GetAsync("/api/suppliers")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await owner.GetAsync("/api/shifts")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await owner.GetAsync("/api/reports/excel")).StatusCode);
             var catalog = (await owner.GetFromJsonAsync<CapabilityNode[]>("/api/roles/catalog"))!;
-            var purchase = Assert.Single(Nodes(catalog), x => x.Permission == "purchase.view");
-            Assert.False(purchase.IsEnabled);
-            Assert.True(purchase.CanEnable);
+            foreach (var permission in new[] { "purchase.view", "shift.view", "report.export" })
+            {
+                var action = Assert.Single(Nodes(catalog), x => x.Permission == permission);
+                Assert.False(action.IsEnabled);
+                Assert.True(action.CanEnable);
+            }
             Assert.Equal(HttpStatusCode.BadRequest, (await owner.PostAsJsonAsync("/api/roles/catalog/enable",
                 new EnableCapabilitiesRequest(["payment.khqr"]))).StatusCode);
             Assert.Equal(HttpStatusCode.NoContent, (await owner.PostAsJsonAsync("/api/roles/catalog/enable",
-                new EnableCapabilitiesRequest(["supplier.view", "purchase.view"]))).StatusCode);
+                new EnableCapabilitiesRequest(["supplier.view", "purchase.view", "shift.view", "report.export"]))).StatusCode);
             Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync("/api/purchases")).StatusCode);
             Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync("/api/suppliers")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync("/api/shifts")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync("/api/reports/excel")).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await owner.PostAsJsonAsync("/api/suppliers",
                 new SupplierRequest("X7", "Supplier", null, null, null, null))).StatusCode);
             await application.StopAsync();

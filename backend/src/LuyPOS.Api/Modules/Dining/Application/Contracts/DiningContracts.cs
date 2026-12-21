@@ -27,9 +27,7 @@ public sealed record TableResponse(long Id, string Number, string DisplayName, l
     int SeatCapacity, bool IsActive, string State, DateTime? CreatedAt, DateTime? UpdatedAt, SessionResponse? Session);
 public sealed record TablePage(TableResponse[] Items, int Page, int PageSize, int Total, DateTime ServerTime);
 public sealed record TableStateRequest([Required, StringLength(16)] string State);
-public sealed record SessionResponse(long Id, long TableId, string Status, DateTime OpenedAt, DateTime ExpiresAt,
-    DateTime PinExpiresAt, int GuestCount);
-public sealed record IssuedPin(SessionResponse Session, string Pin);
+public sealed record SessionResponse(long Id, long TableId, string Status, DateTime OpenedAt, DateTime ExpiresAt, int GuestCount);
 public sealed record CloseSessionRequest(bool Cancelled = false);
 public sealed record TransferRequest([Range(1, long.MaxValue)] long TableId);
 public sealed record MergeRequest([Range(1, long.MaxValue)] long TargetSessionId);
@@ -38,8 +36,7 @@ public sealed record SessionTarget(long TableId, string Number, string DisplayNa
 
 public sealed record GuestRestaurant(string NameEn, string NameKh, string? LogoUrl, string DefaultLanguage, string[] EnabledLanguages, int SessionTimeoutMinutes);
 public sealed record GuestLanding(string RestaurantNameEn, string RestaurantNameKh, string? LogoUrl, string DefaultLanguage,
-    string TableNumber, string DisplayName, string AreaName, string? AreaNameKh, bool CanJoin, string[] EnabledLanguages);
+    string TableNumber, string DisplayName, string AreaName, string? AreaNameKh, string[] EnabledLanguages);
 public sealed record GuestSessionResponse(string TableNumber, string DisplayName, string AreaName, string Status, DateTime ExpiresAt);
-public sealed record GuestJoinRequest([Required, RegularExpression("^[0-9]{6}$")] string Pin);
 public sealed record GuestJoinResponse(string Credential, GuestSessionResponse Session);
 public sealed record AuthenticatedGuest(long GuestId, long SessionId, GuestSessionResponse View);

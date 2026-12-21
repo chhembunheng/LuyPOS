@@ -30,11 +30,12 @@ public sealed partial class RestaurantApiTests
             new ModifierGroupRequest("Sugar", "ស្ករ", 1, 1, 0, options));
         Assert.True(group.IsRequired);
         var catalog = new ProductCatalogRequest(category.Id, station.Id, "ឡាតេ", "កាហ្វេទឹកដោះគោ",
-            "https://images.example.test/latte.jpg", "FOOD", "DIRECT", 6, 2, true, [group.Id]);
+            "/images/products/coffee.webp", "FOOD", "DIRECT", 6, 2, true, [group.Id]);
         var create = new CreateProductRequest("LATTE-01", "Iced latte", "Cold coffee", 4.25m, 1.50m, 14, 2, Catalog: catalog);
         var product = await CreateAsync<ProductResponse>(owner, "/api/products", create);
         Assert.Equal("FOOD", product.Catalog.ProductType);
         Assert.Equal("DIRECT", product.Catalog.StockTrackingMode);
+        Assert.Equal(catalog.ImageUrl, product.Catalog.ImageUrl);
 
         var filtered = (await owner.GetFromJsonAsync<CatalogPage<ProductResponse>>(
             $"/api/products/page?search=ឡាតេ&categoryId={category.Id}&stationId={station.Id}&active=true"))!;
@@ -53,6 +54,7 @@ public sealed partial class RestaurantApiTests
         Assert.Equal(HttpStatusCode.OK, legacy.StatusCode);
         var updated = (await legacy.Content.ReadFromJsonAsync<ProductResponse>())!;
         Assert.Equal(group.Id, Assert.Single(updated.Catalog.ModifierGroupIds));
+        Assert.Equal(catalog.ImageUrl, updated.Catalog.ImageUrl);
         Assert.Equal("FOOD", updated.Catalog.ProductType);
         Assert.Equal(1.50m, updated.CostPrice);
 

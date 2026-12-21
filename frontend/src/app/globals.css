@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Hanuman";
+  src: url("/fonts/hanuman/hanuman-khmer.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+1780-17FF, U+19E0-19FF, U+200C-200D, U+25CC;
+}
+
 :root {
   color-scheme: light dark;
   --background: light-dark(#f7f8fb, #101624);
@@ -79,7 +88,7 @@
   --color-brand-foreground: var(--brand-foreground);
   --color-brand-muted: var(--brand-muted);
   --color-brand-accent: var(--brand-accent);
-  --font-sans: system-ui, "Noto Sans Khmer", "Khmer OS", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --font-sans: "Hanuman", system-ui, "Noto Sans Khmer", "Khmer OS", "Noto Sans SC", "Microsoft YaHei", sans-serif;
   --font-mono: ui-monospace, monospace;
 }
 

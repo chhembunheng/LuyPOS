@@ -1,4 +1,5 @@
 import { Message } from "@/features/preferences/provider";
+import Form from "next/form";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,12 +37,12 @@ export default async function VariantsPage({ searchParams }: { searchParams: Pro
   return <section className="max-w-4xl">
     <h1 className="text-3xl font-semibold"><Message text="Variants" /></h1>
     <p className="mt-2 text-sm text-muted-foreground"><Message text="Choose a product to manage its variants." /></p>
-    <form action={route.page} className="my-5 flex items-end gap-2">
+    <Form action={route.page} className="my-5 flex items-end gap-2">
       <label className="grid gap-1 text-sm font-medium"><Message text="Search products" />
-        <Input name="search" type="search" maxLength={100} placeholder="Name or SKU" defaultValue={query.get("search") ?? ""} />
+        <Input key={query.get("search")} name="search" type="search" maxLength={100} placeholder="Name or SKU" defaultValue={query.get("search") ?? ""} />
       </label>
       <Button type="submit" variant="outline"><Message text="Search" /></Button>
-    </form>
+    </Form>
     <ul className="divide-y divide-border rounded-lg border border-border bg-card">
       {products.items.map((product) =>
         <li key={product.id}><Link className="flex items-center justify-between gap-4 px-4 py-3 hover:bg-muted"

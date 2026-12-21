@@ -23,8 +23,8 @@ public sealed class RoleService(IRoleRepository roles, IAuthRepository auth) : I
 
     public async Task EnableAsync(EnableCapabilitiesRequest request, long actor, string sid, CancellationToken ct)
     {
-        if (request.Permissions.Any(x => x is null || !CapabilityTree.IsPurchasingCapability(x)))
-            throw new RequestValidationException(["Choose purchasing capabilities from the catalog."]);
+        if (request.Permissions.Any(x => x is null || !CapabilityTree.RequiresActivation(x)))
+            throw new RequestValidationException(["Choose capabilities that require activation from the catalog."]);
         await using var transaction = await roles.LockAsync(ct);
         if ((await auth.GetEmployeeAsync(actor, sid, ct))?.Role != PermissionCatalog.Owner)
             throw new ForbiddenException();

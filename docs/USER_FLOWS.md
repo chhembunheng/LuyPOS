@@ -20,14 +20,14 @@
 ## Phase 3 opening and closing a table
 
 1. Set up active dining areas and numbers in **Dining areas** and **Tables**.
-2. In **Tables**, preview, print or download the table QR code, then place it at the physical table.
-3. Open an available table and share its temporary PIN. Guests scan the printed QR, enter the PIN, and can open their table session without an account. Generate a new PIN when the joining window has expired.
+2. In **Tables**, print the **Menu QR** and place it at the physical table. Guests can browse the menu at any time while the table is active.
+3. Open an available table from **Tables** or **Cashier POS** and show or print the **Ordering QR** for that seating. Guests scan it to order without an account.
 4. Staff may transfer the session to an available table or merge it into a different open session. Current guest credentials follow the session. The vacated table goes to cleaning.
-5. Request the bill, close or cancel the session, and mark the table ready after cleaning. The same QR code works for the next group.
+5. Request the bill, close or cancel the session, and mark the table ready after cleaning. Closing expires this seating’s ordering QR and guest access. The printed menu QR works for the next group.
 
 ## Phase 4 from menu to table bill
 
-1. Join a table with its QR and PIN. Open the menu in English or Khmer and browse categories or search by name.
+1. Scan the seating’s ordering QR. Browse the menu in an enabled language, filter by category or search by name.
 2. Choose a product, variant and modifiers. Set quantity and instructions, then add it to your cart. Review or edit the cart and request current prices.
 3. Submit the reviewed order. If the connection is interrupted, retry the saved submission to recover the same order.
 4. View its status under **My orders**. Open **Table bill** to see the shared total. Any guest at the table can request the bill when the group is done.
@@ -48,7 +48,7 @@ sequenceDiagram
     participant API
     participant Station
     Staff->>API: Open physical table
-    Guest->>API: Scan QR and submit join PIN
+    Guest->>API: Scan the seating ordering QR
     API-->>Guest: Session-bound credential
     Guest->>API: Submit cart with idempotency key
     Staff->>API: Confirm order
@@ -76,3 +76,11 @@ sequenceDiagram
 3. Use **Adjust stock** to record stock in, stock out, a count difference, damage or expiry. Enter the quantity and reason. Use **History** to inspect the movement, employee and source.
 4. Create a supplier and a purchase draft. Choose the supplier, supplier reference, date, DIRECT products, quantities and costs. Save the draft and review its total.
 5. Select **Receive purchase** when the delivery arrives. **Stock movements** shows the received quantities against the purchase. Confirm a guest order for the same product to see how its sale uses the same ledger.
+
+## Phase 8 finance and reporting
+
+1. In **Cashier shifts**, start a shift and enter the opening USD and KHR cash counts. The same page is linked from **Cashier POS** for authorized staff.
+2. Record cash sales or refunds in the normal invoice workflow. Use the shift page to log manual cash in or out and **Expenses** to record operating costs. Choose the drawer option for costs paid from the open till.
+3. Count both currencies and enter the actual amounts when closing the shift. Review any difference against the expected balance and the recorded movements.
+4. Review the available operations, sales, expense, profit and inventory metrics on **Dashboard**.
+5. In **Reports**, choose a report and business-date range. Choose **Download Excel** for the workbook or **Print or save PDF** and select the PDF destination in the browser dialog.

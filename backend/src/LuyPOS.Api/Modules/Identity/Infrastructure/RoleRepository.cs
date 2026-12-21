@@ -68,7 +68,7 @@ public sealed class RoleRepository(LuyPosDbContext db) : IRoleRepository
             return new CapabilityNode(item.Translations.SingleOrDefault()?.Name ?? item.Slug, item.Kind!,
                 permission?.Slug, enabled && CapabilityTree.IsAssignable(permission?.Slug),
                 children[item.Id].Select(CreateNode).ToArray(), enabled,
-                !enabled && permission is not null && CapabilityTree.IsPurchasingCapability(permission.Slug));
+                !enabled && permission is not null && CapabilityTree.RequiresActivation(permission.Slug));
         }
     }
 

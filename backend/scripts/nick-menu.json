@@ -1,0 +1,308 @@
+[
+  {
+    "name": "Breakfast",
+    "nameKh": "អាហារពេលព្រឹក",
+    "station": "KITCHEN",
+    "items": [
+      {"name":"Vegetable Omelette","price":1.5,"choice":"bread"},
+      {"name":"Cheese Omelette","price":2.5,"choice":"bread"},
+      {"name":"Scrambled Eggs","price":1.5,"choice":"bread"},
+      {"name":"Scrambled Eggs with Bacon","price":2.5,"choice":"bread"},
+      {"name":"Fried Eggs","price":1.5,"choice":"bread"},
+      {"name":"Fried Eggs with Bacon","price":2.5,"choice":"bread"},
+      {"name":"Banana Pancake","price":2},
+      {"name":"Scrambled Eggs with Avocado","price":2.5},
+      {"name":"Fried Eggs with Avocado","price":2.5},
+      {"name":"French Toast","price":1.5},
+      {"name":"French Toast with Fresh Fruit","price":3},
+      {"name":"Mixed Fruit Salad","price":1.5},
+      {"name":"Mixed Fruit Salad with Yogurt","price":3},
+      {"name":"Chocolate Pancake","price":3}
+    ]
+  },
+  {
+    "name": "Rice & Noodles",
+    "nameKh": "បាយ និងមី",
+    "station": "KITCHEN",
+    "items": [
+      {"name":"BBQ Chicken with Rice","price":2},
+      {"name":"BBQ Pork with Rice","price":2},
+      {"name":"Fried Beef with Rice","price":3},
+      {"name":"Chicken Cutlet","price":3},
+      {"name":"Pork Cutlet","price":3},
+      {"name":"Pineapple Fried Rice","price":3,"choice":"protein50"},
+      {"name":"Vegetable Fried Rice","price":1.5,"choice":"vegetable50100"},
+      {"name":"Spicy Fried Rice","price":2.5,"choice":"protein50"},
+      {"name":"Garlic and Egg Fried Rice","price":2},
+      {"name":"Sausage and Egg Fried Rice","price":3},
+      {"name":"Fried Yellow Noodles","price":1.5,"choice":"vegetable50100"},
+      {"name":"Fried Instant Noodles","price":1.5,"choice":"vegetable50100"},
+      {"name":"Fried Flat Noodles","price":1.5,"choice":"vegetable50100"},
+      {"name":"Fried Glass Noodles","price":2.5,"choice":"protein50"},
+      {"name":"Pad Thai","price":3,"choice":"protein50"},
+      {"name":"Pad See Ew","price":3,"choice":"protein50"},
+      {"name":"Pad MaMa","price":3,"choice":"protein50"},
+      {"name":"Pad Kra Pao","price":3,"choice":"protein50"}
+    ]
+  },
+  {
+    "name": "Snacks & Salads",
+    "nameKh": "អាហារសម្រន់ និងសាឡាត់",
+    "station": "KITCHEN",
+    "items": [
+      {"name":"Fried Spring Rolls","price":1.5,"photo":"rolls"},
+      {"name":"Fresh Spring Rolls","price":1.5,"choice":"freshRoll"},
+      {"name":"Shrimp Tempura","price":3.5},
+      {"name":"Vegetable Tempura","price":3},
+      {"name":"Garlic Bread","price":1.5},
+      {"name":"Cheese Bread","price":2.5},
+      {"name":"Homemade Fries","price":2},
+      {"name":"Deep-Fried Wontons","price":2.5},
+      {"name":"Onion Rings","price":2.5},
+      {"name":"Mushroom Tempura","price":2.5},
+      {"name":"Chicken Fingers","price":3},
+      {"name":"Tofu Lok Lak Salad","price":3},
+      {"name":"Khmer Beef Salad","price":3.75},
+      {"name":"Shrimp Lab","price":4},
+      {"name":"Lab","price":3.5,"choice":"lab"},
+      {"name":"Crispy Sesame Beef","price":3.5},
+      {"name":"Mixed Vegetable Salad","price":3,"choice":"salad"},
+      {"name":"Green Mango Salad","price":3,"choice":"salad"},
+      {"name":"Glass Noodle Salad","price":3,"choice":"salad"},
+      {"name":"Green Mango Salad with Dried Fish and Egg","price":3.5}
+    ]
+  },
+  {
+    "name": "Local Favorites",
+    "nameKh": "ម្ហូបខ្មែរពេញនិយម",
+    "station": "KITCHEN",
+    "items": [
+      {"name":"Lok Lak with Fried Rice","price":3.5,"choice":"protein50"},
+      {"name":"Lok Lak","price":3,"choice":"protein50","photo":"loklak"},
+      {"name":"Lok Lak with Fries","price":3.5,"choice":"protein50"},
+      {"name":"Amok","price":3,"choice":"amok","photo":"amok"},
+      {"name":"Cashew Nut Stir-Fry","price":3,"choice":"protein50"},
+      {"name":"Lemongrass Stir-Fry","price":3,"choice":"protein50"},
+      {"name":"Sweet and Sour Vegetables","price":3,"choice":"protein50"},
+      {"name":"Ginger Stir-Fry","price":3,"choice":"proteinFish50"},
+      {"name":"Spicy Stir-Fry","price":3,"choice":"protein50"},
+      {"name":"Stir-Fried Eggplant","price":3,"choice":"protein50"},
+      {"name":"Stir-Fried Bamboo Shoots","price":3,"choice":"protein50"},
+      {"name":"Stir-Fried Mushrooms","price":3,"choice":"protein50"},
+      {"name":"Stir-Fried Morning Glory","price":2,"choice":"vegetable100150"},
+      {"name":"Stir-Fried Bok Choy","price":2,"choice":"vegetable100150"},
+      {"name":"Stir-Fried Broccoli","price":2.5,"choice":"vegetable50100"},
+      {"name":"Stir-Fried Chinese Kale","price":2.5,"choice":"vegetable50100"},
+      {"name":"Stir-Fried Mixed Vegetables","price":2.5,"choice":"vegetable50100"},
+      {"name":"Sizzling Beef with Black Pepper Sauce","price":4.5},
+      {"name":"Pork Omelette with Steamed Rice","price":3},
+      {"name":"Fried Chicken with Sweet and Sour Sauce","price":3.5},
+      {"name":"Khmer Beef Skewers","price":5.5},
+      {"name":"Kapi Fried Rice","price":3.5,"choice":"protein50"},
+      {"name":"Spicy Spaghetti","price":3,"choice":"protein50"},
+      {"name":"Tom Yam Spaghetti","price":3,"choice":"protein50"}
+    ]
+  },
+  {
+    "name": "Soups & Curries",
+    "nameKh": "ស៊ុប និងការី",
+    "station": "KITCHEN",
+    "items": [
+      {"name":"Red Curry","price":3,"choice":"proteinFish50"},
+      {"name":"Green Curry","price":3,"choice":"proteinFish50"},
+      {"name":"Lemongrass Sour Soup","price":3,"choice":"proteinFish50"},
+      {"name":"Cambodian Sour Soup","price":3,"choice":"sourSoup"},
+      {"name":"Panang Curry","price":3.5,"choice":"panang"},
+      {"name":"Tom Yam Soup","price":3,"choice":"proteinFish50"},
+      {"name":"Pineapple Curry","price":3,"choice":"proteinFish50"},
+      {"name":"Curry Noodle Soup","price":3,"choice":"proteinFish50"},
+      {"name":"Tom Yam Noodle Soup","price":3,"choice":"proteinFish50"},
+      {"name":"Vegetable Noodle Soup","price":2,"choice":"noodleSoup"},
+      {"name":"Wonton Soup","price":3},
+      {"name":"Vegetable Soup with Steamed Rice","price":2.5}
+    ]
+  },
+  {
+    "name": "Western Food",
+    "nameKh": "ម្ហូបបែបបស្ចិមប្រទេស",
+    "station": "KITCHEN",
+    "items": [
+      {"name":"Fish and Chips","price":4.5},
+      {"name":"Chicken Breast with Mushroom Sauce","price":6.5},
+      {"name":"Chicken Steak","price":6},
+      {"name":"Khmer Steak","price":7.5},
+      {"name":"Fish Fillet with Creamy Mushroom Sauce","price":6.5},
+      {"name":"Pepper Steak Salad","price":5.5},
+      {"name":"Tuna Salad","price":4},
+      {"name":"Chicken Caesar Salad","price":4},
+      {"name":"Avocado and Chicken Salad","price":4.5},
+      {"name":"Crispy Chicken Salad","price":4},
+      {"name":"Crispy Fish Salad","price":4.5},
+      {"name":"Vegetarian Salad","price":3},
+      {"name":"Avocado and Shrimp Salad","price":5.5},
+      {"name":"Avocado, Egg and Bacon Salad","price":4},
+      {"name":"Pumpkin Soup with Garlic Bread","price":3},
+      {"name":"Tomato Soup with Garlic Bread","price":3}
+    ]
+  },
+  {
+    "name": "Spaghetti",
+    "nameKh": "ស្ប៉ាហ្គេទី",
+    "station": "KITCHEN",
+    "items": [
+      {"name":"Spaghetti with Tomato Sauce","price":3},
+      {"name":"Mushroom Spaghetti","price":3},
+      {"name":"Spaghetti Carbonara","price":3.5},
+      {"name":"Spaghetti Bolognese","price":3.5},
+      {"name":"Spaghetti with Bacon and Mushrooms","price":4},
+      {"name":"Shrimp Spaghetti with Tomato Sauce","price":5},
+      {"name":"Meatball Spaghetti with Tomato Sauce","price":6},
+      {"name":"Creamy Shrimp Spaghetti","price":5}
+    ]
+  },
+  {
+    "name": "Sandwiches & Burgers",
+    "nameKh": "សាំងវិច និងប៊ឺហ្គឺ",
+    "station": "KITCHEN",
+    "items": [
+      {"name":"Egg Sandwich with Fries","price":3},
+      {"name":"Chicken Sandwich with Fries","price":3.5},
+      {"name":"Tuna Sandwich with Fries","price":4},
+      {"name":"Avocado and Fried Egg Sandwich with Fries","price":3.5},
+      {"name":"Avocado and Scrambled Egg Sandwich with Fries","price":3.5},
+      {"name":"Avocado and Bacon Sandwich with Fries","price":5},
+      {"name":"Chicken Club Sandwich with Fries","price":4.5},
+      {"name":"Crispy Chicken Burger","price":2,"choice":"fries"},
+      {"name":"Beef Burger","price":3,"choice":"fries"},
+      {"name":"BBQ Chicken Burger","price":3,"choice":"fries"},
+      {"name":"Classic Burger","price":4.5,"choice":"fries"},
+      {"name":"Crispy Chicken Cheeseburger","price":3,"choice":"fries"},
+      {"name":"Hawaiian Crispy Chicken Burger with Fries","price":5},
+      {"name":"Hawaiian Beef Burger with Fries","price":6},
+      {"name":"Fish Burger","price":3,"choice":"fries"},
+      {"name":"Vegetable Burger","price":3,"choice":"fries"},
+      {"name":"Beth’s Burger","price":3,"choice":"fries"},
+      {"name":"Avocado, Cheese and Egg Burger","price":3,"choice":"fries"}
+    ]
+  },
+  {
+    "name": "Add-ons",
+    "nameKh": "គ្រឿងបន្ថែម",
+    "station": "KITCHEN",
+    "items": [
+      {"name":"Extra Egg","price":0.5},
+      {"name":"Extra Avocado","price":1},
+      {"name":"Extra Pineapple","price":0.5},
+      {"name":"Extra Bacon","price":1},
+      {"name":"Extra Cheese","price":1}
+    ]
+  },
+  {
+    "name": "Fresh Juice",
+    "nameKh": "ទឹកផ្លែឈើស្រស់",
+    "station": "BAR",
+    "items": [
+      {"name":"Mango Juice","price":1},
+      {"name":"Watermelon Juice","price":1},
+      {"name":"Pineapple Juice","price":1.5},
+      {"name":"Lime Juice","price":1},
+      {"name":"Carrot Juice","price":1.5},
+      {"name":"Passion Fruit Juice","price":2},
+      {"name":"Beetroot Juice","price":2},
+      {"name":"Apple Juice","price":2},
+      {"name":"Fresh Coconut Juice","price":1.5,"photo":"coconut"}
+    ]
+  },
+  {
+    "name": "Fruit Milkshakes",
+    "nameKh": "ទឹកក្រឡុកផ្លែឈើជាមួយទឹកដោះគោ",
+    "station": "BAR",
+    "items": [
+      {"name":"Mixed Fruit Milkshake","price":1.5},
+      {"name":"Mango Milkshake","price":1.5},
+      {"name":"Banana Milkshake","price":1.5},
+      {"name":"Dragon Fruit Milkshake","price":1.5},
+      {"name":"Lemon Shake","price":1.5},
+      {"name":"Passion Fruit Milkshake","price":1.5},
+      {"name":"Avocado Milkshake","price":2},
+      {"name":"Strawberry Milkshake","price":2},
+      {"name":"Orange Milkshake","price":2},
+      {"name":"Chocolate Milkshake","price":2},
+      {"name":"Coffee Milkshake","price":1.5},
+      {"name":"Cashew Milkshake","price":2}
+    ]
+  },
+  {
+    "name": "Fruit Sodas",
+    "nameKh": "សូដាផ្លែឈើ",
+    "station": "BAR",
+    "items": [
+      {"name":"Passion Fruit Soda","price":1.5},
+      {"name":"Strawberry Soda","price":1.5},
+      {"name":"Lemon Soda","price":1.5}
+    ]
+  },
+  {
+    "name": "Soft Drinks",
+    "nameKh": "ភេសជ្ជៈកំប៉ុង និងទឹក",
+    "station": "BAR",
+    "items": [
+      {"name":"Coke","price":1},
+      {"name":"Fanta","price":1},
+      {"name":"Sprite","price":1},
+      {"name":"Coke Light","price":1},
+      {"name":"Coke Zero","price":1},
+      {"name":"Soda Water","price":1},
+      {"name":"Tonic Water","price":1},
+      {"name":"Small Bottled Water","price":0.5,"photo":"water"},
+      {"name":"Large Bottled Water","price":1}
+    ]
+  },
+  {
+    "name": "Coffee & Tea",
+    "nameKh": "កាហ្វេ និងតែ",
+    "station": "BAR",
+    "items": [
+      {"name":"Hot Black Coffee","price":0.5},
+      {"name":"Hot Tea","price":0.5},
+      {"name":"Hot Coffee with Milk","price":1},
+      {"name":"Hot Chocolate with Milk","price":1.5},
+      {"name":"Iced Black Coffee","price":0.5},
+      {"name":"Iced Coffee with Milk","price":1.5,"photo":"coffee"},
+      {"name":"Iced Chocolate with Milk","price":2},
+      {"name":"Iced Tea","price":0.5},
+      {"name":"Iced Lemon Tea","price":1.5},
+      {"name":"Iced Honey Lemon Tea","price":2}
+    ]
+  },
+  {
+    "name": "Cocktails",
+    "nameKh": "ស្រាក្រឡុក",
+    "station": "BAR",
+    "items": [
+      {"name":"Mojito","price":2},
+      {"name":"Passion Fruit Mojito","price":2},
+      {"name":"Watermelon Mojito","price":2},
+      {"name":"Gin Fizz","price":2},
+      {"name":"Blue Margarita","price":3},
+      {"name":"Piña Colada","price":3},
+      {"name":"Tequila Sunrise","price":3},
+      {"name":"Pastis","price":1.5}
+    ]
+  },
+  {
+    "name": "Beer & Wine",
+    "nameKh": "ស្រាបៀរ និងស្រាទំពាំងបាយជូរ",
+    "station": "BAR",
+    "items": [
+      {"name":"Draft Beer","price":0.75},
+      {"name":"Cambodia Beer (Can)","price":1},
+      {"name":"Tiger Beer (Can)","price":1},
+      {"name":"Angkor Beer (Small Bottle)","price":1.5},
+      {"name":"Angkor Beer (Large Bottle)","price":3},
+      {"name":"Heineken (Small Bottle)","price":2.5},
+      {"name":"Red Wine (Glass)","price":3},
+      {"name":"White Wine (Glass)","price":3}
+    ]
+  }
+]

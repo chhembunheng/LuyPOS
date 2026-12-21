@@ -47,9 +47,9 @@ public sealed partial class RestaurantApiTests
     public async Task Manual_order_edits_are_audited_and_leave_direct_stock_available_until_confirmation()
     {
         using var owner = await LoginAsync(Owner, OwnerPassword);
-        var (table, token) = await CreateTableAsync(owner, "MANUAL6");
+        var (table, _) = await CreateTableAsync(owner, "MANUAL6");
         var session = await OpenAsync(owner, table.Id);
-        using var guest = GuestClient(await JoinAsync(token, session.Pin));
+        using var guest = GuestClient(await JoinAsync(session.OrderingToken));
         var product = await RoutedProductAsync(owner, "POS-STOCK", 2, 2, "DIRECT");
         var (cashier, _) = await FulfillmentEmployeeAsync(owner, "order-cashier", ["order.view", "order.create", "order.update"]);
         using (cashier)
@@ -76,9 +76,9 @@ public sealed partial class RestaurantApiTests
     public async Task Discounts_allocations_parallel_payment_retries_and_checkout_preserve_invoice_totals()
     {
         using var owner = await LoginAsync(Owner, OwnerPassword);
-        var (table, token) = await CreateTableAsync(owner, "SPLIT6");
+        var (table, _) = await CreateTableAsync(owner, "SPLIT6");
         var session = await OpenAsync(owner, table.Id);
-        using var guest = GuestClient(await JoinAsync(token, session.Pin));
+        using var guest = GuestClient(await JoinAsync(session.OrderingToken));
         var product = await RoutedProductAsync(owner, "MIXED6", 1, 0, "NONE");
         var order = await SubmitItemsAsync(guest, new(product.Id, null, 1, [], "A"), new(product.Id, null, 1, [], "B"));
         var staffOrder = await ManualOrderAsync(owner, session.Session.Id, [new(product.Id, null, 2, [], "C")]);
@@ -132,6 +132,7 @@ public sealed partial class RestaurantApiTests
         var checkout = await owner.PostAsync(invoicePath + "/checkout", null);
         Assert.Equal(HttpStatusCode.OK, checkout.StatusCode);
         Assert.NotNull((await checkout.Content.ReadFromJsonAsync<InvoiceView>())!.CheckedOutAt);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync($"/api/guest/seatings/{session.OrderingToken}/join", null)).StatusCode);
         Assert.Equal("COMPLETED", (await owner.GetFromJsonAsync<OrderSummary>($"/api/orders/{order.Id}"))!.Status);
         Assert.Equal(HttpStatusCode.Unauthorized, (await guest.GetAsync("/api/guest/session")).StatusCode);
         Assert.Equal("CLEANING", (await owner.GetFromJsonAsync<TableResponse>($"/api/tables/{table.Id}"))!.State);

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Net.Http.Headers;
 using LuyPOS.Api.Modules.Dining.Application;
 using LuyPOS.Api.Modules.Dining.Application.Contracts;
 using Microsoft.AspNetCore.Authorization;
@@ -21,24 +22,18 @@ public sealed class GuestController(GuestAccessService guests) : ControllerBase
 
     [AllowAnonymous]
     [EnableRateLimiting("guest-join")]
-    [HttpPost("tables/{token}/join")]
-    public async Task<ActionResult<GuestJoinResponse>> Join([RegularExpression(QrTokenPattern)] string token,
-        GuestJoinRequest request, CancellationToken ct)
+    [HttpPost("seatings/{token}/join")]
+    public async Task<ActionResult<GuestJoinResponse>> Join([RegularExpression(QrTokenPattern)] string token, CancellationToken ct)
     {
-        var result = await guests.JoinAsync(token, request.Pin, ct);
+        var current = AuthenticationHeaderValue.TryParse(Request.Headers.Authorization, out var supplied) &&
+            string.Equals(supplied.Scheme, "Guest", StringComparison.OrdinalIgnoreCase) ? supplied.Parameter : null;
+        var result = await guests.JoinAsync(token, current, ct);
         if (result.Admission is { } admission)
             return StatusCode(StatusCodes.Status201Created, admission);
-        if (result.Failure == GuestJoinFailure.TooManyAttempts)
-            Response.Headers.RetryAfter = "60";
 
-        return result.Failure switch
-        {
-            GuestJoinFailure.TableUnavailable => Problem(statusCode: 404, title: "This table QR code is unavailable."),
-            GuestJoinFailure.InvalidPin => Problem(statusCode: 401, title: "That PIN is incorrect."),
-            GuestJoinFailure.TooManyAttempts => Problem(statusCode: 429, title: "Too many attempts. Wait a minute and try again."),
-            GuestJoinFailure.GuestLimit => Problem(statusCode: 409, title: "This table has reached its guest limit."),
-            _ => Problem(statusCode: 409, title: "Ask a staff member to open the table or issue a fresh PIN.")
-        };
+        return result.Failure == GuestJoinFailure.GuestLimit
+            ? Problem(statusCode: 409, title: "This table has reached its guest limit.")
+            : Problem(statusCode: 404, title: "This ordering QR has expired. Ask your server for the current code.");
     }
 
     [Authorize(AuthenticationSchemes = GuestAuthenticationHandler.SchemeName)]

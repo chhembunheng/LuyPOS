@@ -11,13 +11,13 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { assignablePermissions, disabledPurchasing, type CapabilityNode, type Role } from "./role-types";
+import { assignablePermissions, disabledCapabilities, type CapabilityNode, type Role } from "./role-types";
 
 export function RoleManager({ roles, catalog }: { roles: Role[]; catalog: CapabilityNode[] }) {
   const router = useRouter();
   const [editor, setEditor] = useState<Role | "new" | null>(null);
   const [message, setMessage] = useState("");
-  const disabled = disabledPurchasing(catalog);
+  const disabled = disabledCapabilities(catalog);
   return (
     <section className="max-w-5xl">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -25,8 +25,8 @@ export function RoleManager({ roles, catalog }: { roles: Role[]; catalog: Capabi
         <Button onClick={() => { setMessage(""); setEditor("new"); }}><Plus aria-hidden="true" /> <Message text="Add role" /></Button>
       </div>
       {message && <Alert className="mt-4" variant="success" role="status">{message}</Alert>}
-      {disabled.length > 0 && <EnablePurchasing catalog={disabled} onEnabled={() => {
-        setMessage("Selected purchasing permissions enabled.");
+      {disabled.length > 0 && <EnableCapabilities catalog={disabled} onEnabled={() => {
+        setMessage("Selected permissions enabled.");
         router.refresh();
       }} />}
       <ul className="my-5 divide-y divide-border rounded-lg border border-border bg-card">
@@ -151,7 +151,7 @@ function Capability({ node, selected, toggle }: {
   );
 }
 
-function EnablePurchasing({ catalog, onEnabled }: { catalog: CapabilityNode[]; onEnabled: () => void }) {
+function EnableCapabilities({ catalog, onEnabled }: { catalog: CapabilityNode[]; onEnabled: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return <form className="mt-4 space-y-2 rounded-lg border bg-card p-4" onSubmit={async event => {
@@ -166,7 +166,7 @@ function EnablePurchasing({ catalog, onEnabled }: { catalog: CapabilityNode[]; o
     } catch (failure) { setError(getApiErrorMessage(failure, "The selected permissions could not be enabled.")); }
     finally { setBusy(false); }
   }}>
-    <h2 className="font-semibold"><Message text="Enable purchasing permissions" /></h2>
+    <h2 className="font-semibold"><Message text="Enable permissions" /></h2>
     {error && <Alert variant="destructive" role="alert">{error}</Alert>}
     <fieldset className="grid gap-1 sm:grid-cols-2" disabled={busy}>
       {catalog.map(node => <label className="flex items-center gap-2 text-sm" key={node.permission}>

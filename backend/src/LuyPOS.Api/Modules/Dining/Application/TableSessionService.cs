@@ -6,9 +6,9 @@ using LuyPOS.Api.Shared.Domain;
 namespace LuyPOS.Api.Modules.Dining.Application;
 
 public sealed class TableSessionService(IDiningRepository repository, IDiningCredentials credentials, ITableOrders orders,
-    ISessionServiceRequests requests, TimeProvider clock)
+    ISessionServiceRequests requests, ITableQrRenderer qr, TimeProvider clock)
 {
-    public Task<IssuedPin> OpenAsync(long tableId, long actorId, CancellationToken ct) =>
+    public Task<SessionResponse> OpenAsync(long tableId, long actorId, CancellationToken ct) =>
         repository.WriteAsync(async () =>
         {
             var now = Now;
@@ -17,24 +17,26 @@ public sealed class TableSessionService(IDiningRepository repository, IDiningCre
             var session = new TableSession
             {
                 Table = table, TableId = table.Id, OpenedByUserId = actorId,
-                OpenedAt = now, ExpiresAt = now.AddMinutes(settings.SessionTimeoutMinutes)
+                OpenedAt = now, ExpiresAt = now.AddMinutes(settings.SessionTimeoutMinutes),
+                OrderingToken = credentials.CreateQrToken()
             };
             table.Sessions.Add(session);
-            var pin = NewPin(session, now);
             await repository.SaveAsync(ct);
             await AuditAsync(actorId, "table.session.open", session.Id, ct);
-            return new IssuedPin(ToResponse(session), pin);
+            return ToResponse(session);
         }, ct);
 
-    public Task<IssuedPin> RotatePinAsync(long id, long actorId, CancellationToken ct) =>
-        repository.WriteAsync(async () =>
-        {
-            var now = Now;
-            var session = await RequireOpenAsync(id, now, ct);
-            var pin = NewPin(session, now);
-            await AuditAsync(actorId, "table.session.pin.rotate", id, ct);
-            return new IssuedPin(ToResponse(session), pin);
-        }, ct);
+    public async Task<QrResponse> OrderingQrAsync(long id, CancellationToken ct)
+    {
+        var session = await RequireOpenAsync(id, Now, ct);
+        return new QrResponse(qr.OrderingUrl(session.OrderingToken!), session.Table.Number, session.Table.DisplayName);
+    }
+
+    public async Task<byte[]> OrderingQrPngAsync(long id, CancellationToken ct)
+    {
+        var session = await RequireOpenAsync(id, Now, ct);
+        return qr.RenderOrderingPng(session.OrderingToken!);
+    }
 
     public Task<SessionResponse> BillAsync(long id, long actorId, CancellationToken ct) =>
         repository.WriteAsync(async () =>
@@ -68,7 +70,7 @@ public sealed class TableSessionService(IDiningRepository repository, IDiningCre
         return await repository.TargetsAsync(source.TableId, transfer, merge, now, ct);
     }
 
-    public Task<IssuedPin> TransferAsync(long id, long tableId, long actorId, CancellationToken ct) =>
+    public Task<SessionResponse> TransferAsync(long id, long tableId, long actorId, CancellationToken ct) =>
         repository.WriteAsync(async () =>
         {
             var now = Now;
@@ -78,9 +80,9 @@ public sealed class TableSessionService(IDiningRepository repository, IDiningCre
             session.Table.IdleState = IdleTableState.CLEANING;
             session.Table = destination;
             session.TableId = destination.Id;
-            var pin = NewPin(session, now);
+            session.OrderingToken = credentials.CreateQrToken();
             await AuditAsync(actorId, "table.session.transfer", id, ct);
-            return new IssuedPin(ToResponse(session), pin);
+            return ToResponse(session);
         }, ct);
 
     public Task<SessionResponse> MergeAsync(long sourceId, long targetId, long actorId, CancellationToken ct) =>
@@ -120,7 +122,7 @@ public sealed class TableSessionService(IDiningRepository repository, IDiningCre
     private async Task<TableSession> RequireOpenAsync(long id, DateTime now, CancellationToken ct)
     {
         var session = await FindAsync(id, now, ct);
-        if (session.Status != TableSessionStatus.OPEN || !session.GrantsGuestAccess(now))
+        if (!session.AllowsJoining(now))
             throw new ConflictException("This action needs an open, unexpired table session.");
         return session;
     }
@@ -133,16 +135,6 @@ public sealed class TableSessionService(IDiningRepository repository, IDiningCre
         return table;
     }
 
-    private string NewPin(TableSession session, DateTime now)
-    {
-        var pin = credentials.CreatePin();
-        while (session.PinHash.Length > 0 && credentials.VerifyPin(session.PinSalt, pin, session.PinHash))
-            pin = credentials.CreatePin();
-        var salt = Guid.NewGuid();
-        session.SetPin(salt, credentials.HashPin(salt, pin), now);
-        return pin;
-    }
-
     private async Task AuditAsync(long actorId, string action, long sessionId, CancellationToken ct)
     {
         repository.Audit(actorId, action, "table_session_id", sessionId);
@@ -150,5 +142,5 @@ public sealed class TableSessionService(IDiningRepository repository, IDiningCre
     }
 
     internal static SessionResponse ToResponse(TableSession x) =>
-        new(x.Id, x.TableId, x.Status.ToString(), x.OpenedAt, x.ExpiresAt, x.PinExpiresAt, x.Guests.Count);
+        new(x.Id, x.TableId, x.Status.ToString(), x.OpenedAt, x.ExpiresAt, x.Guests.Count);
 }

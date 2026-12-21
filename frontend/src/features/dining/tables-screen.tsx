@@ -1,11 +1,12 @@
 "use client";
 
 import { Message, useMessages } from "@/features/preferences/provider";
-import { ArrowRightLeft, Check, CirclePlay, DoorClosed, Filter, KeyRound, ListOrdered, Merge, Pencil, Plus, QrCode, ReceiptText, RotateCcw, Settings2, Trash2, X } from "lucide-react";
+import { ArrowRightLeft, Check, CirclePlay, DoorClosed, Filter, ListOrdered, Merge, Pencil, Plus, QrCode, ReceiptText, RotateCcw, Settings2, Trash2, X } from "lucide-react";
 import { ConfirmActionDialog, type ActionConfirmation } from "@/components/confirm-action-dialog";
 import { RowActions } from "@/components/row-actions";
 import { FieldSelect, SelectOption } from "@/components/field-select";
 import axios from "axios";
+import Form from "next/form";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -21,8 +22,9 @@ import { Field } from "@/features/catalog/catalog-fields";
 import { can, diningRoutes, orderRoute, type EmployeeSession } from "@/features/identity/access";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { useWorkspaceUpdates } from "@/lib/use-workspace-updates";
-import { QrPanel, TableEditor, TargetPanel } from "./table-panels";
-import type { AreaOption, DiningPage, DiningTable, IssuedPin, QrInfo, SessionTarget, TableState } from "./types";
+import { OrderingQrPanel, QrPanel, TableEditor, TargetPanel } from "./table-panels";
+import { orderingQrPermissions } from "./routes";
+import type { AreaOption, DiningPage, DiningTable, QrInfo, SessionResponse, SessionTarget, TableState } from "./types";
 
 const stateStyle: Record<TableState, { label: string; color: string }> = {
   AVAILABLE: { label: "Available", color: "bg-success-surface text-success" },
@@ -35,7 +37,7 @@ const tablesApi = `/api/restaurant/${diningRoutes.tables.resource}`;
 const sessionsApi = "/api/restaurant/table-sessions";
 type Panel =
   | { kind: "editor"; table?: DiningTable }
-  | { kind: "pin"; number: string; value: IssuedPin }
+  | { kind: "ordering-qr"; number: string; sessionId: number }
   | { kind: "qr"; tableId: number; value: QrInfo }
   | { kind: "transfer" | "merge"; table: DiningTable; sessionId: number; targets: SessionTarget[] };
 
@@ -99,14 +101,11 @@ export function TablesScreen({ session, result, areas, query, initialNow }: {
     void run(() => table ? axios.put(endpoint(table), payload) : axios.post(tablesApi, payload), () => show(null), "Table saved.");
   }
 
-  function sessionAction(table: DiningTable, kind: "pin" | "bill" | "close" | "cancel" | "transfer" | "merge") {
+  function sessionAction(table: DiningTable, kind: "bill" | "close" | "cancel" | "transfer" | "merge") {
     const active = table.session;
     if (!active) return;
     const url = `${sessionsApi}/${active.id}`;
     switch (kind) {
-      case "pin":
-        void run(() => axios.post<IssuedPin>(`${url}/pin`), ({ data }) => show({ kind: "pin", number: table.number, value: data }));
-        break;
       case "bill":
         void run(() => axios.post(`${url}/bill`), () => show(null), "Bill requested.");
         break;
@@ -135,8 +134,8 @@ export function TablesScreen({ session, result, areas, query, initialNow }: {
 
   function selectTarget(target: SessionTarget) {
     if (panel?.kind === "transfer")
-      void run(() => axios.post<IssuedPin>(`${sessionsApi}/${panel.sessionId}/transfer`, { tableId: target.tableId }),
-        ({ data }) => show({ kind: "pin", number: target.number, value: data }), "Session transferred.");
+      void run(() => axios.post<SessionResponse>(`${sessionsApi}/${panel.sessionId}/transfer`, { tableId: target.tableId }),
+        ({ data }) => show({ kind: "ordering-qr", number: target.number, sessionId: data.id }), "Session transferred.");
     else if (panel?.kind === "merge")
       void run(() => axios.post(`${sessionsApi}/${panel.sessionId}/merge`, { targetSessionId: target.sessionId }),
         () => show(null), "Sessions merged.");
@@ -153,7 +152,7 @@ export function TablesScreen({ session, result, areas, query, initialNow }: {
     {can(session, "table.manage") && areas.length === 0 && <p className="mt-3 text-sm">
       <Message text="A table needs an active dining area." /> {can(session, "area.view") && <Link className="underline" href={diningRoutes.areas.page}><Message text="Dining areas" /></Link>}
     </p>}
-    <form action={route.page} className="my-5 flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3" key={query}>
+    <Form action={route.page} className="my-5 flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3" key={query}>
       <Field label="Search"><Input type="search" name="search" maxLength={100} placeholder={t("Table number or name")} defaultValue={filters.get("search") ?? ""} /></Field>
       <Field label="Dining area"><FieldSelect name="areaId" defaultValue={filters.get("areaId") ?? ""}>
         <SelectOption value=""><Message text="All areas" /></SelectOption>{areas.map((area) => <SelectOption key={area.id} value={area.id}>{area.name}</SelectOption>)}
@@ -163,17 +162,13 @@ export function TablesScreen({ session, result, areas, query, initialNow }: {
       </FieldSelect></Field>
       <Button type="submit" variant="outline" className="h-10"><Filter aria-hidden="true" /> <Message text="Apply filters" /></Button>
       {["areaId", "active", "search"].some(key => filters.get(key)) && <Button asChild variant="ghost"><Link href={route.page}><Message text="Clear filters" /></Link></Button>}
-    </form>
+    </Form>
     <ConfirmActionDialog confirmation={confirmation} busy={busy}
       error={notice?.error ? notice.text : undefined} onClose={() => setConfirmation(null)} />
     {notice && !confirmation && <Alert className="mb-4" variant={notice.error ? "destructive" : "success"} role={notice.error ? "alert" : "status"}>{notice.text}</Alert>}
     {panel?.kind === "editor" && <TableEditor key={panel.table?.id ?? "new"} table={panel.table} areas={areas} busy={busy} save={save} close={() => show(null)} />}
-    {panel?.kind === "pin" && <section className="mb-5 max-w-lg rounded-lg border border-border bg-card p-5">
-      <h2 className="text-lg font-semibold"><Message text="Joining PIN for table" /> {panel.number}</h2>
-      <p className="mt-2 font-mono text-4xl font-semibold tracking-[0.2em]">{panel.value.pin}</p>
-      <p className="my-3 text-sm text-muted-foreground"><Message text="Time left to join" /> {remaining(Date.parse(panel.value.session.pinExpiresAt) - now)}</p>
-      <Button type="button" variant="outline" onClick={() => show(null)}><Message text="Hide PIN" /></Button>
-    </section>}
+    {panel?.kind === "ordering-qr" && <OrderingQrPanel key={panel.sessionId} sessionId={panel.sessionId}
+      tableNumber={panel.number} close={() => show(null)} />}
     {panel?.kind === "qr" && <QrPanel key={panel.value.url} info={panel.value} tableId={panel.tableId} close={() => show(null)} />}
     {(panel?.kind === "transfer" || panel?.kind === "merge") &&
       <TargetPanel key={`${panel.kind}-${panel.sessionId}`} kind={panel.kind} source={panel.table.number}
@@ -195,17 +190,19 @@ export function TablesScreen({ session, result, areas, query, initialNow }: {
               <Badge variant="secondary" className={table.isActive ? style.color : undefined}>{table.isActive ? style.label : "Inactive"}</Badge>
               <RowActions name={`table ${table.number}`} disabled={busy}>
                 {table.state === "AVAILABLE" && can(session, "table.open") &&
-                  <DropdownMenuItem onSelect={() => void run(() => axios.post<IssuedPin>(endpoint(table, "/sessions")),
-                    ({ data }) => show({ kind: "pin", number: table.number, value: data }))}><CirclePlay aria-hidden="true" /> <Message text="Open table" /></DropdownMenuItem>}
+                  <DropdownMenuItem onSelect={() => void run(() => axios.post<SessionResponse>(endpoint(table, "/sessions")),
+                    ({ data }) => show({ kind: "ordering-qr", number: table.number, sessionId: data.id }))}><CirclePlay aria-hidden="true" /> <Message text="Open table" /></DropdownMenuItem>}
                 {table.state === "CLEANING" && can(session, "table.clean") &&
                   <DropdownMenuItem onSelect={() => void run(() => axios.post(endpoint(table, "/ready")), undefined, "Table marked ready.")}><Check aria-hidden="true" /> <Message text="Mark ready" /></DropdownMenuItem>}
                 {can(session, "table.qr.view") &&
                   <DropdownMenuItem onSelect={() => void run(() => axios.get<QrInfo>(endpoint(table, "/qr")),
-                    ({ data }) => show({ kind: "qr", tableId: table.id, value: data }))}><QrCode aria-hidden="true" /> <Message text="QR code" /></DropdownMenuItem>}
+                    ({ data }) => show({ kind: "qr", tableId: table.id, value: data }))}><QrCode aria-hidden="true" /> <Message text="Menu QR" /></DropdownMenuItem>}
                 {current && can(session, orderRoute.permission) &&
                   <DropdownMenuItem asChild><Link href={`${orderRoute.page}?sessionId=${current.id}`}><ListOrdered aria-hidden="true" /> <Message text="Orders" /></Link></DropdownMenuItem>}
-                {open && can(session, "table.pin") &&
-                  <DropdownMenuItem onSelect={() => sessionAction(table, "pin")}><KeyRound aria-hidden="true" /> <Message text="New PIN" /></DropdownMenuItem>}
+                {open && current && orderingQrPermissions.some(permission => can(session, permission)) &&
+                  <DropdownMenuItem onSelect={() => show({ kind: "ordering-qr", number: table.number, sessionId: current.id })}>
+                    <QrCode aria-hidden="true" /> <Message text="Show ordering QR" />
+                  </DropdownMenuItem>}
                 {open && can(session, "table.bill") &&
                   <DropdownMenuItem onSelect={() => sessionAction(table, "bill")}><ReceiptText aria-hidden="true" /> <Message text="Request bill" /></DropdownMenuItem>}
                 {open && can(session, "table.transfer") &&

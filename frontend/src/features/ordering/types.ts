@@ -1,13 +1,14 @@
-export type OrderingContext = {
-  cartKey: string; restaurantNameEn: string; restaurantNameKh: string; logoUrl: string | null;
-  defaultLanguage: string; enabledLanguages: string[]; currency: string; tableNumber: string; sessionStatus: string;
+export type MenuContext = { restaurantNameEn: string; restaurantNameKh: string; logoUrl: string | null;
+  defaultLanguage: string; enabledLanguages: string[]; currency: string; tableNumber: string;
 };
+export type OrderingContext = MenuContext & { cartKey: string; sessionStatus: string };
 export type Category = { id: number; name: string; nameKh: string | null };
 export type MenuItem = Category & {
   description: string | null; descriptionKh: string | null; imageUrl: string | null; unitPrice: number;
   isFeatured: boolean; soldOut: boolean; hasVariants: boolean;
 };
-export type Menu = OrderingContext & { categories: Category[]; products: MenuItem[]; page: number; pageSize: number; total: number };
+export type PublicMenu = MenuContext & { categories: Category[]; products: MenuItem[]; page: number; pageSize: number; total: number };
+export type Menu = OrderingContext & PublicMenu;
 export type MenuProduct = {
   product: MenuItem;
   variants: (Category & { unitPrice: number })[];

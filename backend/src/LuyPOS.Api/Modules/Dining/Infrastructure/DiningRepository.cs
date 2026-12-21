@@ -12,7 +12,7 @@ public sealed class DiningRepository(LuyPosDbContext db) : IDiningRepository
     public async Task<T> WriteAsync<T>(Func<Task<T>> operation, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        // Serialize edits that affect seating, session membership and PIN attempts.
+        // Serialize edits that affect seating and session membership.
         await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(241017, 3)", ct);
         var result = await operation();
         await transaction.CommitAsync(ct);
@@ -73,13 +73,16 @@ public sealed class DiningRepository(LuyPosDbContext db) : IDiningRepository
             .Include(x => x.QrCodes.Where(qr => qr.RevokedAt == null && qr.DeletedAt == null))
             .SingleOrDefaultAsync(x => x.Id == id, ct);
 
-    public Task<RestaurantTable?> PublicTableAsync(string token, bool track, DateTime now, CancellationToken ct)
-    {
-        var tables = track ? Tables : Tables.AsNoTracking();
-        return WithLiveSessions(tables, now, countGuests: track)
-            .SingleOrDefaultAsync(x => x.IsActive && x.Area.IsActive &&
-                x.QrCodes.Any(code => code.PublicToken == token && code.RevokedAt == null && code.DeletedAt == null), ct);
-    }
+    public Task<RestaurantTable?> PublicTableAsync(string token, CancellationToken ct) => Tables.AsNoTracking()
+        .Include(x => x.Area)
+        .SingleOrDefaultAsync(x => x.IsActive && x.Area.IsActive && x.Area.DeletedAt == null &&
+            x.QrCodes.Any(code => code.PublicToken == token && code.RevokedAt == null && code.DeletedAt == null), ct);
+
+    public Task<TableSession?> OrderingSessionAsync(string token, DateTime now, CancellationToken ct) => db.Set<TableSession>()
+        .Include(x => x.Table).ThenInclude(x => x.Area)
+        .Include(x => x.Guests.Where(g => g.RevokedAt == null && g.DeletedAt == null && g.ExpiresAt > now))
+        .SingleOrDefaultAsync(x => x.OrderingToken == token && x.DeletedAt == null &&
+            x.Table.IsActive && x.Table.DeletedAt == null && x.Table.Area.IsActive && x.Table.Area.DeletedAt == null, ct);
 
     public Task<bool> TableNumberInUseAsync(string number, long id, CancellationToken ct) =>
         Tables.AnyAsync(x => x.Id != id && x.Number == number, ct);

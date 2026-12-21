@@ -87,7 +87,7 @@ export function WorkspaceShell({ links, username, initialSidebarCollapsed, initi
   return <div className="flex min-h-dvh bg-background text-foreground">
     <WorkspaceSidebar {...sidebar} collapsed={collapsed} />
     <div className="min-w-0 flex-1">
-      <header className="sticky top-0 z-30 border-b border-border bg-card">
+      <header className="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur-sm">
         <div className="mx-auto flex min-h-[72px] w-full max-w-[96rem] items-center justify-between gap-3 px-4 sm:px-7 lg:px-8">
           <div className="flex min-w-0 items-center gap-3 sm:gap-4">
             <Button type="button" variant="outline" size="icon"

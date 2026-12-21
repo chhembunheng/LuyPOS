@@ -118,7 +118,7 @@ public sealed class ProductService(IProductRepository products, ICatalogReposito
         if (stock == StockTrackingMode.RECIPE)
             throw new RequestValidationException(["Choose NONE or DIRECT. Recipe stock tracking will be available with recipe inventory."]);
         if (!CatalogRules.ValidImageUrl(options.ImageUrl))
-            throw new RequestValidationException(["Use an HTTPS image URL without embedded credentials."]);
+            throw new RequestValidationException(["Use an HTTPS image URL without embedded credentials or a bundled product image path."]);
         if (options.CategoryId is { } category && category != product.CategoryId &&
             (await catalog.CategoryAsync(category, ct)) is not { IsActive: true })
             throw new RequestValidationException(["Choose an active product category."]);

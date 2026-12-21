@@ -24,6 +24,7 @@ public static class CapabilityTree
             ["payment"] = ("Finance", "Point of sale", "Payments"),
             ["discount"] = ("Finance", "Point of sale", "Discounts"),
             ["expense"] = ("Finance", "Operating expenses", "Expenses"),
+            ["shift"] = ("Finance", "Point of sale", "Cashier shifts"),
             ["report"] = ("Finance", "Reporting", "Reports"),
             ["inventory"] = ("Stock", "Inventory control", "Inventory"),
             ["supplier"] = ("Stock", "Purchasing", "Suppliers"),
@@ -34,7 +35,8 @@ public static class CapabilityTree
         permission is not null && PermissionCatalog.All.Contains(permission) &&
         permission is not ("staff.create" or PermissionCatalog.ManageRoles);
 
-    public static bool IsPurchasingCapability(string permission) =>
+    public static bool RequiresActivation(string permission) =>
         PermissionCatalog.All.Contains(permission) && (permission.StartsWith("supplier.", StringComparison.Ordinal) ||
-            permission.StartsWith("purchase.", StringComparison.Ordinal));
+            permission.StartsWith("purchase.", StringComparison.Ordinal) || permission.StartsWith("shift.", StringComparison.Ordinal) ||
+            permission == "report.export");
 }

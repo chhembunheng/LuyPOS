@@ -17,14 +17,13 @@ const links = [
 export function GuestNav({ cartKey, lang, active }: { cartKey: string; lang: GuestLocale; active: string }) {
   const { cart } = useCart(cartKey);
   const count = cart.items.reduce((total, item) => total + item.quantity, 0);
-  return <nav aria-label={translate(lang, "Guest navigation")}
-    className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card pb-[env(safe-area-inset-bottom)]">
-    <div className="mx-auto grid max-w-2xl grid-cols-5">
+  return <nav aria-label={translate(lang, "Guest navigation")} className="guest-nav-safe fixed inset-x-0 bottom-0 z-30 px-2 sm:px-5">
+    <div className="mx-auto grid max-w-xl grid-cols-5 gap-0.5 rounded-[1.35rem] border bg-card p-1.5 shadow-[0_4px_24px_#24170e26]">
       {links.map(([href, title, Icon]) => <Link key={href} href={guestHref(href, lang)}
         aria-current={active === href ? "page" : undefined}
-        className={`grid justify-items-center gap-1 px-1 py-3 text-center text-xs font-medium sm:text-sm ${active === href ? "bg-accent text-accent-foreground" : "text-foreground"}`}>
-        <span className="relative"><Icon size={18} aria-hidden />
-          {href === guestRoutes.cart && count > 0 && <span className="absolute -right-3 -top-1 rounded-full bg-brand px-1 text-[10px] text-white">{count}</span>}
+        className={`grid min-h-14 min-w-0 content-center justify-items-center gap-1 rounded-2xl px-1 py-1.5 text-center text-[0.6875rem] leading-tight [overflow-wrap:anywhere] sm:text-xs ${active === href ? "bg-accent font-bold text-accent-foreground" : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground"}`}>
+        <span className="relative"><Icon size={20} strokeWidth={active === href ? 2.25 : 1.75} aria-hidden="true" />
+          {href === guestRoutes.cart && count > 0 && <span className="absolute -right-2.5 -top-2 grid min-h-4 min-w-4 place-items-center rounded-full bg-primary px-0.5 text-[0.625rem] leading-none text-primary-foreground">{count}</span>}
         </span>
         {translate(lang, title)}
       </Link>)}

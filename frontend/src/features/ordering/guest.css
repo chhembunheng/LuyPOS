@@ -1,0 +1,47 @@
+.guest-surface {
+  --background: light-dark(#faf5ed, #191613);
+  --foreground: light-dark(#2c211a, #f7eee3);
+  --card: light-dark(#fffdf8, #241e1a);
+  --card-foreground: var(--foreground);
+  --muted: light-dark(#f0e6da, #302721);
+  --muted-foreground: light-dark(#6b594d, #c8b6a7);
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --accent: light-dark(#f7e4d6, #472b20);
+  --accent-foreground: light-dark(#8c391e, #ffc09b);
+  --primary: light-dark(#9e4025, #ffc09b);
+  --primary-foreground: light-dark(#fffaf4, #321d14);
+  --border: light-dark(#e8dace, #463a32);
+  --input: light-dark(#d8c5b6, #59493c);
+  --ring: var(--primary);
+  --guest-hero: #2c1a13;
+}
+
+.guest-title:lang(en) {
+  font-family: Georgia, "Times New Roman", serif;
+  letter-spacing: -0.045em;
+}
+
+.guest-surface :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+.guest-tabs {
+  scrollbar-width: thin;
+  scrollbar-color: var(--input) transparent;
+}
+
+.guest-nav-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.guest-cover-shade {
+  background: linear-gradient(90deg, #2c1a13 5%, #2c1a13e8 29%, #2c1a1366 58%, transparent 90%);
+}
+
+@media (max-width: 39.99rem) {
+  .guest-cover-shade {
+    background: linear-gradient(0deg, #2c1a13 0%, #2c1a13d9 26%, #2c1a1326 85%);
+  }
+}

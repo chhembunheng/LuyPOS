@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { activeWorkspace, can, getWorkspaceLinks, workspaces } from "../src/features/identity/access.ts";
+import { activeWorkspace, can, getDashboardNavigation, getWorkspaceLinks, workspaces } from "../src/features/identity/access.ts";
 import { applyPresets } from "../src/features/identity/employee-types.ts";
 import { isSameOrigin } from "../src/features/identity/origin.ts";
 import { assignablePermissions } from "../src/features/identity/role-types.ts";
@@ -21,6 +21,30 @@ test("the workspace shell receives only permitted navigation and search destinat
   assert.equal(activeWorkspace(links, "/invoices/14")?.label, "Invoices");
   assert.equal(activeWorkspace(links, "/invoices-extra"), undefined);
   assert.equal(activeWorkspace(links, "/employees"), undefined);
+});
+
+test("the dashboard promotes POS and shows each permitted module once", () => {
+  const session = { id: 12, username: "owner", role: "OWNER", permissions: [] };
+  const { featured, shortcuts, groups } = getDashboardNavigation(session);
+  assert.equal(featured.href, "/pos");
+  assert.deepEqual(shortcuts.map(({ href }) => href), ["/tables", "/orders", "/waiter"]);
+  assert.deepEqual(groups.map(({ group }) => group), ["Service", "Catalog", "Inventory", "Finance", "Administration"]);
+  const rendered = [featured, ...shortcuts, ...groups.flatMap(({ links }) => links)].map(({ href }) => href);
+  const permitted = getWorkspaceLinks(session).filter(({ group }) => group).map(({ href }) => href);
+  assert.deepEqual(rendered.sort(), permitted.sort());
+});
+
+test("the dashboard features the best available link for restricted staff", () => {
+  const session = { id: 12, username: "floor", role: "CUSTOM_example", permissions: ["table.view", "order.view", "product.view"] };
+  const { featured, shortcuts, groups } = getDashboardNavigation(session);
+  assert.equal(featured.href, "/tables");
+  assert.deepEqual(shortcuts.map(({ href }) => href), ["/orders"]);
+  assert.deepEqual(groups.map(({ group, links }) => [group, links.map(({ href }) => href)]), [["Catalog", ["/products"]]]);
+});
+
+test("the dashboard has no shortcuts or groups when no modules are assigned", () => {
+  const session = { id: 12, username: "staff", role: "CUSTOM_example", permissions: ["dashboard.view"] };
+  assert.deepEqual(getDashboardNavigation(session), { featured: undefined, shortcuts: [], groups: [] });
 });
 
 test("combining presets retains individual grants and removes duplicates", () => {

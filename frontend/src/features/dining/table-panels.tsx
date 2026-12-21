@@ -7,6 +7,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, TextField } from "@/features/catalog/catalog-fields";
 import { diningRoutes } from "@/features/identity/access";
+import { orderingQrResource } from "./routes";
 import type { AreaOption, DiningTable, QrInfo, SessionTarget } from "./types";
 
 export function TableEditor({ table, areas, busy, save, close }: {
@@ -47,6 +48,7 @@ export function QrPanel({ info, tableId, close }: { info: QrInfo; tableId: numbe
     <div className="dining-qr-print flex flex-col items-center text-center">
       <h2 className="text-xl font-semibold"><Message text="Table" /> {info.tableNumber}</h2>
       <p className="text-sm">{info.displayName}</p>
+      <p className="mt-2 text-sm"><Message text="Scan to view the menu" /></p>
       <Image src={image} alt={`Scan for table ${info.tableNumber}`} width={224} height={224}
         unoptimized className="mt-3" onLoad={() => setReady(true)} onError={() => setFailed(true)} />
     </div>
@@ -55,6 +57,27 @@ export function QrPanel({ info, tableId, close }: { info: QrInfo; tableId: numbe
       <Button asChild variant="outline"><a href={`${image}?download=true`} download={`table-${info.tableNumber}.png`}><Message text="Download PNG" /></a></Button>
       <Button type="button" variant="outline" disabled={!ready} onClick={() => window.print()}><Message text="Print" /></Button>
       <Button asChild variant="ghost"><a href={info.url} target="_blank" rel="noreferrer"><Message text="Open guest page" /></a></Button>
+      <Button type="button" variant="ghost" onClick={close}><Message text="Close" /></Button>
+    </div>
+  </section>;
+}
+
+export function OrderingQrPanel({ sessionId, tableNumber, close }: {
+  sessionId: number; tableNumber: string; close: () => void;
+}) {
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  return <section className="my-4 max-w-md rounded-lg border bg-card p-4">
+    <div className="dining-qr-print flex flex-col items-center text-center">
+      <h2 className="text-lg font-semibold"><Message text="Ordering QR" /> · <Message text="Table" /> {tableNumber}</h2>
+      <p className="mt-1 text-sm text-muted-foreground"><Message text="Scan to order during this seating" /></p>
+      {!failed && <Image src={`/api/restaurant/${orderingQrResource(sessionId)}/png`} alt=""
+        width={224} height={224} unoptimized className="mt-3" onLoad={() => setReady(true)} onError={() => setFailed(true)} />}
+    </div>
+    {failed && <p className="mt-3 text-sm text-error" role="alert"><Message text="Unable to load the QR image." /></p>}
+    <div className="mt-4 flex justify-center gap-2 print:hidden">
+      <Button type="button" variant="outline" disabled={!ready} onClick={() => window.print()}><Message text="Print" /></Button>
       <Button type="button" variant="ghost" onClick={close}><Message text="Close" /></Button>
     </div>
   </section>;
@@ -72,7 +95,7 @@ export function TargetPanel({ kind, source, targets, busy, close, submit }: {
   }}>
     <h2 className="text-xl font-semibold"><Message text={kind === "transfer" ? "Transfer" : "Merge"} /> <Message text="table" /> {source}</h2>
     <p className="my-3 text-sm text-muted-foreground">{kind === "transfer"
-      ? "Move the session to an available table. Joined guests keep their access and new guests use a fresh PIN."
+      ? "Move to an available table. Joined guests keep access and new guests scan the new ordering QR."
       : "Move joined guests to another open session and put this table into cleaning."}</p>
     {targets.length > 0 ? <Field label="Target table">
       <FieldSelect value={selected} onValueChange={selectedValue => setSelected(selectedValue)} required disabled={busy}>

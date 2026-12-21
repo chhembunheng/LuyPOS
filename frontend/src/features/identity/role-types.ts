@@ -14,6 +14,6 @@ export function assignablePermissions(node: CapabilityNode): string[] {
   return node.permission && node.canAssign ? [node.permission, ...descendants] : descendants;
 }
 
-export function disabledPurchasing(nodes: CapabilityNode[]): CapabilityNode[] {
-  return nodes.flatMap(node => [...(node.canEnable ? [node] : []), ...disabledPurchasing(node.children)]);
+export function disabledCapabilities(nodes: CapabilityNode[]): CapabilityNode[] {
+  return nodes.flatMap(node => [...(node.canEnable ? [node] : []), ...disabledCapabilities(node.children)]);
 }

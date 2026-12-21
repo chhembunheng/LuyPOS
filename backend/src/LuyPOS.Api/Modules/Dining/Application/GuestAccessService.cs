@@ -4,7 +4,7 @@ using LuyPOS.Api.Shared.Application;
 
 namespace LuyPOS.Api.Modules.Dining.Application;
 
-public enum GuestJoinFailure { TableUnavailable, JoiningClosed, InvalidPin, TooManyAttempts, GuestLimit }
+public enum GuestJoinFailure { JoiningClosed, GuestLimit }
 
 public sealed record GuestJoinResult(GuestJoinResponse? Admission, GuestJoinFailure? Failure)
 {
@@ -15,30 +15,28 @@ public sealed class GuestAccessService(IDiningRepository repository, IDiningCred
 {
     public async Task<GuestLanding> LookupAsync(string token, CancellationToken ct)
     {
-        var now = Now;
-        var table = await repository.PublicTableAsync(token, false, now, ct) ?? throw new NotFoundException("This table QR code is unavailable.");
+        var table = await repository.PublicTableAsync(token, ct) ?? throw new NotFoundException("This table QR code is unavailable.");
         var restaurant = await repository.RestaurantAsync(ct);
         return new GuestLanding(restaurant.NameEn, restaurant.NameKh, restaurant.LogoUrl, restaurant.DefaultLanguage,
-            table.Number, table.DisplayName, table.Area.Name, table.Area.NameKh, table.ActiveSession?.AllowsJoining(now) == true, restaurant.EnabledLanguages);
+            table.Number, table.DisplayName, table.Area.Name, table.Area.NameKh, restaurant.EnabledLanguages);
     }
 
-    public Task<GuestJoinResult> JoinAsync(string token, string pin, CancellationToken ct) =>
+    public Task<GuestJoinResult> JoinAsync(string token, string? currentCredential, CancellationToken ct) =>
         repository.WriteAsync(async () =>
         {
             var now = Now;
-            var table = await repository.PublicTableAsync(token, true, now, ct);
-            if (table is null)
-                return GuestJoinResult.Denied(GuestJoinFailure.TableUnavailable);
-            if (table.ActiveSession is not { } session || !session.AllowsJoining(now))
+            var session = await repository.OrderingSessionAsync(token, now, ct);
+            if (session is null || !session.AllowsJoining(now))
                 return GuestJoinResult.Denied(GuestJoinFailure.JoiningClosed);
-            if (session.IsPinLimited(now))
-                return GuestJoinResult.Denied(GuestJoinFailure.TooManyAttempts);
-            if (!credentials.VerifyPin(session.PinSalt, pin, session.PinHash))
+
+            if (IsGuestCredential(currentCredential))
             {
-                session.RecordPinFailure(now);
-                await repository.SaveAsync(ct);
-                return GuestJoinResult.Denied(GuestJoinFailure.InvalidPin);
+                var hash = credentials.HashGuestCredential(currentCredential!);
+                var current = session.Guests.SingleOrDefault(x => x.TokenHash == hash);
+                if (current is not null)
+                    return new GuestJoinResult(new GuestJoinResponse(currentCredential!, GuestView(session, current)), null);
             }
+
             if (session.Guests.Count >= TableSession.MaxGuestCredentials)
                 return GuestJoinResult.Denied(GuestJoinFailure.GuestLimit);
 
@@ -54,7 +52,7 @@ public sealed class GuestAccessService(IDiningRepository repository, IDiningCred
 
     public async Task<AuthenticatedGuest?> AuthenticateAsync(string credential, CancellationToken ct)
     {
-        if (credential.Length != 64 || credential.Any(x => !Uri.IsHexDigit(x)))
+        if (!IsGuestCredential(credential))
             return null;
         var guest = await repository.GuestAsync(credentials.HashGuestCredential(credential), Now, ct);
         return guest is null ? null : new AuthenticatedGuest(guest.Id, guest.TableSessionId, GuestView(guest.Session, guest));
@@ -65,6 +63,8 @@ public sealed class GuestAccessService(IDiningRepository repository, IDiningCred
         await repository.RevokeGuestAsync(guestId, Now, ct);
         return true;
     }, ct);
+
+    private static bool IsGuestCredential(string? value) => value is { Length: 64 } && value.All(Uri.IsHexDigit);
 
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 

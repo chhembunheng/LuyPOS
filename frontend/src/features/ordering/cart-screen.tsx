@@ -3,6 +3,7 @@
 import { translate } from "@/features/preferences/locale";
 import axios from "axios";
 import Link from "next/link";
+import { ShoppingBag } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -77,10 +78,13 @@ export function CartScreen({ context, lang }: { context: OrderingContext; lang: 
   }
 
   return <section>
-    <h1 className="text-3xl font-semibold">{translate(lang, "Your cart")}</h1>
-    {cart.items.length === 0 && <p className="mt-4 text-sm text-muted-foreground">{translate(lang, "Your cart is empty.")}</p>}
+    <h1 className="guest-title text-4xl font-semibold sm:text-5xl">{translate(lang, "Your cart")}</h1>
+    {cart.items.length === 0 && <div className="mt-5 rounded-3xl border bg-card p-8 text-center">
+      <ShoppingBag className="mx-auto mb-3 size-7 text-accent-foreground" aria-hidden="true" />
+      <p className="text-sm text-muted-foreground">{translate(lang, "Your cart is empty.")}</p>
+    </div>}
     <div className="my-5 grid gap-3">
-      {cart.items.map((item, index) => <article className="rounded-lg border border-border bg-card p-4" key={item.key}>
+      {cart.items.map((item, index) => <article className="rounded-2xl border bg-card p-4 sm:p-5" key={item.key}>
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="font-semibold">{localized(lang, item.name, item.nameKh)}</h2>
@@ -93,18 +97,18 @@ export function CartScreen({ context, lang }: { context: OrderingContext; lang: 
           {quote?.items[index] && <span className="font-medium">{formatMoney(quote.items[index].lineTotal, quote.currency, lang)}</span>}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Button size="sm" type="button" variant="outline" aria-label={translate(lang, "Decrease quantity")}
+          <Button size="icon" className="size-11 rounded-xl" type="button" variant="outline" aria-label={translate(lang, "Decrease quantity")}
             disabled={busy || hold || item.quantity <= 1} onClick={() => update((state) => ({ ...state, items: state.items.map((row) =>
               row.key === item.key ? { ...row, quantity: row.quantity - 1 } : row) }))}>−</Button>
           <span className="min-w-6 text-center text-sm">{item.quantity}</span>
-          <Button size="sm" type="button" variant="outline" aria-label={translate(lang, "Increase quantity")}
+          <Button size="icon" className="size-11 rounded-xl" type="button" variant="outline" aria-label={translate(lang, "Increase quantity")}
             disabled={busy || hold || item.quantity >= 50} onClick={() => update((state) => ({ ...state, items: state.items.map((row) =>
               row.key === item.key ? { ...row, quantity: row.quantity + 1 } : row) }))}>+</Button>
-          <Button size="sm" type="button" variant="ghost" disabled={busy || hold} className="ml-auto"
+          <Button type="button" variant="ghost" disabled={busy || hold} className="ml-auto min-h-11 rounded-xl"
             onClick={() => update((state) => ({ ...state, items: state.items.filter((row) => row.key !== item.key) }))}>
             {translate(lang, "Remove")}
           </Button>
-          {!hold && !busy && accepting && <Button asChild size="sm" variant="ghost">
+          {!hold && !busy && accepting && <Button asChild variant="ghost" className="min-h-11 rounded-xl">
             <Link href={guestHref(`${guestRoutes.menu}/${item.productId}`, lang, new URLSearchParams({ edit: item.key }))}>
               {translate(lang, "Edit")}
             </Link>
@@ -112,16 +116,16 @@ export function CartScreen({ context, lang }: { context: OrderingContext; lang: 
         </div>
       </article>)}
     </div>
-    {quote && <div className="mb-4 rounded-lg border border-border bg-card p-4"><Totals amounts={quote.amounts} currency={quote.currency} lang={lang} /></div>}
+    {quote && <div className="mb-4 rounded-2xl border bg-card p-5"><Totals amounts={quote.amounts} currency={quote.currency} lang={lang} /></div>}
     {notice && <Alert className="mb-4" variant="destructive" role="alert">{notice}</Alert>}
     {!accepting && !hold && <p className="mb-4 text-sm">{translate(lang, "This table is no longer accepting orders.")}</p>}
     <div className="flex flex-wrap gap-2">
-      {cart.attempt ? <Button type="button" disabled={busy} onClick={() => void send(cart.attempt!)}>
+      {cart.attempt ? <Button type="button" className="min-h-12 rounded-xl" disabled={busy} onClick={() => void send(cart.attempt!)}>
         {translate(lang, "Retry submission")}
       </Button> : cart.items.length > 0 && accepting && (quote ?
-        <Button type="button" disabled={busy} onClick={place}>{translate(lang, "Place order")}</Button> :
-        <Button type="button" disabled={busy} onClick={() => void reviewPrices()}>{translate(lang, "Review prices")}</Button>)}
-      <Button asChild variant="outline"><Link href={guestHref(guestRoutes.menu, lang)}>{translate(lang, "Browse menu")}</Link></Button>
+        <Button type="button" className="min-h-12 rounded-xl" disabled={busy} onClick={place}>{translate(lang, "Place order")}</Button> :
+        <Button type="button" className="min-h-12 rounded-xl" disabled={busy} onClick={() => void reviewPrices()}>{translate(lang, "Review prices")}</Button>)}
+      <Button asChild variant={cart.items.length ? "outline" : "default"} className="min-h-12 rounded-xl"><Link href={guestHref(guestRoutes.menu, lang)}>{translate(lang, "Browse menu")}</Link></Button>
     </div>
   </section>;
 }

@@ -9,14 +9,14 @@ export function OrderCards({ orders, lang, action, lineAction }: {
   lineAction?: (order: Order, line: LineSnapshot) => ReactNode;
 }) {
   return <div className="grid gap-4">
-    {orders.map((order) => <article key={order.id} className="rounded-lg border border-border bg-card p-4">
+    {orders.map((order) => <article key={order.id} className="rounded-2xl border bg-card p-4 sm:p-5">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-semibold">{translate(lang, "Order")} {order.number}</h2>
           <p className="text-sm text-muted-foreground">{translate(lang, "Table")} {order.tableNumber}
             {order.createdAt && <time dateTime={order.createdAt}> · {order.createdAt.replace("T", " ").slice(0, 16)} UTC</time>}</p>
         </div>
-        <span className="rounded bg-muted px-2 py-1 text-sm font-medium">{orderStatus(order.status, lang)}</span>
+        <span className="rounded-full bg-accent px-3 py-1.5 text-sm font-semibold text-accent-foreground">{orderStatus(order.status, lang)}</span>
       </header>
       <ul className="my-3 divide-y border-y">
         {order.items.map((item, index) => <li key={index} className="flex items-start justify-between gap-3 py-2 text-sm">
@@ -36,6 +36,6 @@ export function OrderCards({ orders, lang, action, lineAction }: {
       {order.rejectionReason && <p className="mt-3 text-sm text-error">{order.rejectionReason}</p>}
       {action?.(order)}
     </article>)}
-    {orders.length === 0 && <p className="rounded-lg bg-card p-4 text-sm">{translate(lang, "No orders yet.")}</p>}
+    {orders.length === 0 && <p className="rounded-2xl border bg-card p-5 text-sm text-muted-foreground">{translate(lang, "No orders yet.")}</p>}
   </div>;
 }

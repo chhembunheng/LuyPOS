@@ -2,15 +2,17 @@
 
 - [x] Phase 1. Repository review, domain-oriented folders, employee auth, dynamic roles and capability catalog, settings, migrations, tests.
 - [x] Phase 2. Categories, product extensions, modifiers, variants and preparation stations with employee assignments. Catalog pages and actions use dynamic role permissions.
-- [x] Phase 3. Dining areas, tables, printable QR codes, temporary table sessions and PIN-based guest access. Staff actions use dynamic role permissions.
+- [x] Phase 3. Dining areas, tables, printable menu QR codes and temporary table sessions with seating-specific ordering QR codes. Staff actions use dynamic role permissions.
 - [x] Phase 4. Bilingual guest menu, independent carts, server pricing, retry-safe submissions, private order history, shared bills and the permission-gated staff order queue.
 - [x] Phase 5. Order and item fulfillment, scoped SignalR updates, Kitchen and Bar displays, waiter requests, and DIRECT stock deduction on confirmation.
 - [x] Phase 6. Cashier POS, manual orders, invoice snapshots, split and partial payments, manual KHQR, refunds, thermal printing, and table checkout.
-- [ ] Phase 7. Inventory operations, stock history, suppliers and purchases. Reuses the DIRECT stock deduction contract and existing balance.
-- [ ] Phase 8. Expenses, shifts, dashboard metrics and Excel/PDF reports. Depends on finalized financial, order and stock records.
+- [x] Phase 7. DIRECT inventory, shared movement history, low-stock alerts, suppliers and purchase receiving.
+- [x] Phase 8. Operating expenses, cashier shift reconciliation, dashboard metrics, and date-based sales, inventory and profit reports with Excel and PDF output.
 - [ ] Phase 9. Security, performance, operational integration tests, deployment, backup/restore and installation documentation. Release only after validating upgrade and restore paths.
 
-Phase 7 is next. Add inventory operations, stock history, suppliers and purchases.
+Phase 9 is next. Validate production security, performance, deployment, and backup and restore.
+
+Phase 7 passed 34 backend tests and 23 frontend tests on disposable PostgreSQL. The upgrade preserved a legacy DIRECT sale and reconciled its balance. The production frontend build passed.
 
 Phase 6 passed 29 backend tests and 17 frontend tests on disposable PostgreSQL, including the live cashier workflow, role-restricted KHQR activation, and the upgrade of a served Phase 5 order. The frontend production build and lint passed.
 

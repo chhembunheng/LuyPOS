@@ -5,6 +5,7 @@ import { Layers } from "lucide-react";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { FieldSelect, SelectOption } from "@/components/field-select";
 import type { ColumnDef } from "@tanstack/react-table";
+import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { DataTableColumnHeader } from "@/components/data-table/column-header";
@@ -22,7 +23,11 @@ function buildProductColumns(costAccess: boolean, categories: CatalogReference[]
     {
       accessorKey: "name",
       header: ({ column }) => <DataTableColumnHeader column={column} title="Product" />,
-      cell: ({ row }) => <NameCell name={row.original.name} nameKh={row.original.catalog.nameKh} />,
+      cell: ({ row }) => <div className="flex items-center gap-2.5">
+        {row.original.catalog.imageUrl && <Image src={row.original.catalog.imageUrl} alt="" width={36} height={36}
+          unoptimized referrerPolicy="no-referrer" className="size-9 shrink-0 rounded-md bg-muted object-cover" />}
+        <NameCell name={row.original.name} nameKh={row.original.catalog.nameKh} />
+      </div>,
       size: 240,
     },
     {
@@ -180,7 +185,7 @@ function ProductFields({ item, options, costAccess, canViewStock }: {
     <TextField label="Description (Khmer)" name="descriptionKh" lang="km" maxLength={500} defaultValue={config?.descriptionKh ?? ""} />
     <ReferenceSelect label="Category" field="categoryId" items={options.categories} value={config?.categoryId} empty="No category" />
     <ReferenceSelect label="Preparation station" field="stationId" items={options.stations} value={config?.stationId} empty="No station" />
-    <TextField label="Image URL (HTTPS)" name="imageUrl" type="url" maxLength={1000} defaultValue={config?.imageUrl ?? ""} />
+    <TextField label="Image URL or bundled image path" name="imageUrl" inputMode="url" maxLength={1000} defaultValue={config?.imageUrl ?? ""} />
     <TextField label="Preparation time (minutes)" name="preparationMinutes" type="number" min={0} max={1440} defaultValue={config?.preparationMinutes ?? ""} />
     <TextField label="Selling price" name="unitPrice" type="number" min={0} step={0.01} required defaultValue={item?.unitPrice ?? 0} />
     {costAccess && <TextField label="Cost price" name="costPrice" type="number" min={0} step={0.01} required defaultValue={item?.costPrice ?? 0} />}

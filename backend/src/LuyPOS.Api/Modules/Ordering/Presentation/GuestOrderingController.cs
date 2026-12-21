@@ -23,6 +23,11 @@ public sealed class GuestOrderingController(GuestOrderingService service) : Cont
     [HttpGet("menu/products/{id:long}")]
     public Task<MenuProduct> Product(long id, CancellationToken ct) => service.ProductAsync(GuestId, id, ct);
 
+    [AllowAnonymous]
+    [HttpGet("tables/{token}/menu")]
+    public Task<PublicRestaurantMenu> PublicMenu([RegularExpression("^[A-Za-z0-9_-]{32}$")] string token,
+        [FromQuery] MenuQuery query, CancellationToken ct) => service.PublicMenuAsync(token, query, ct);
+
     [HttpPost("orders/quote")]
     [RequestSizeLimit(524288)]
     public Task<CartQuote> Quote(QuoteRequest request, CancellationToken ct) => service.QuoteAsync(GuestId, request, ct);

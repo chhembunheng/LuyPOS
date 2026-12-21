@@ -1,50 +1,49 @@
 "use client";
 
 import axios from "axios";
-import { translate, type Locale } from "@/features/preferences/locale";
+import { LoaderCircle, QrCode } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { getApiErrorMessage } from "@/lib/api-error";
 import { guestHref, guestRoutes } from "@/features/ordering/routes";
+import { translate, type Locale } from "@/features/preferences/locale";
+import { seatingJoinPath } from "./routes";
 
-export function GuestJoin({ token, locale }: { token: string; locale: Locale }) {
-  const [pin, setPin] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+export function GuestJoin({ token, locale }: { token: string; locale?: Locale }) {
   const router = useRouter();
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  const started = useRef(false);
+  const [error, setError] = useState("");
+  const join = useCallback(async () => {
     setError("");
-    setBusy(true);
     try {
-      await axios.post(`/api/guest/tables/${token}/join`, { pin });
-      router.replace(guestHref(guestRoutes.menu, locale));
+      await axios.post(`/api/guest/${seatingJoinPath(token)}`);
+      router.replace(locale ? guestHref(guestRoutes.menu, locale) : guestRoutes.menu);
       router.refresh();
     } catch (failure) {
-      if (locale !== "en" && axios.isAxiosError(failure)) {
-        const status = failure.response?.status;
-        setError(translate(locale, status === 401 ? "Invalid table PIN." : status === 429
-          ? "Too many attempts. Please wait a minute." : "Unable to join. Try again or ask your server for a new PIN."));
-      } else {
-        setError(getApiErrorMessage(failure, "Unable to join. Try again or ask your server for a new PIN."));
-      }
-    } finally {
-      setBusy(false);
+      const status = axios.isAxiosError(failure) ? failure.response?.status : undefined;
+      setError(status === 404 ? "This ordering QR has expired. Ask your server for the current code."
+        : status === 409 ? "This table has reached its guest limit."
+        : status === 429 ? "Too many attempts. Please wait a minute."
+        : "Unable to join the table. Please try again.");
     }
-  }
+  }, [locale, router, token]);
 
-  return <form onSubmit={submit} className="mt-6 grid gap-4">
-    <label htmlFor="table-pin" className="text-sm font-medium">{translate(locale, "Six-digit table PIN")}</label>
-    <Input id="table-pin" className="h-14 text-center font-mono text-2xl tracking-[0.35em]" inputMode="numeric"
-      type="password" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={pin}
-      onChange={(event) => setPin(event.target.value.replace(/\D/g, "").slice(0, 6))} disabled={busy} />
-    {error && <Alert variant="destructive" role="alert">{error}</Alert>}
-    <Button className="h-12" type="submit" disabled={busy || pin.length !== 6}>
-      {translate(locale, busy ? "Joining…" : "Join table")}
-    </Button>
-  </form>;
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    void join();
+  }, [join]);
+
+  const t = (message: string) => translate(locale ?? "en", message);
+  return <section>
+    <span className="mb-4 grid size-12 place-items-center rounded-2xl bg-accent text-accent-foreground"><QrCode aria-hidden="true" /></span>
+    <h1 className="guest-title text-4xl font-semibold">{t("Table ordering")}</h1>
+    {error ? <>
+      <Alert className="mt-4" variant="destructive" role="alert">{t(error)}</Alert>
+      <Button className="mt-4 min-h-11 rounded-xl" type="button" onClick={() => void join()}>{t("Try again")}</Button>
+    </> : <p className="mt-3 flex items-center gap-2 text-muted-foreground" role="status">
+      <LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden="true" />{t("Opening your table…")}
+    </p>}
+  </section>;
 }
