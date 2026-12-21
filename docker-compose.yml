@@ -5,9 +5,9 @@ services:
     environment:
       POSTGRES_DB: luypos
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - luypos_postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -24,13 +24,21 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
-      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=luypos;Username=postgres;Password=postgres
+      ConnectionStrings__DefaultConnection: 'Host=postgres;Port=5432;Database=luypos;Username=postgres;Password="${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"'
+      AppSettings__JwtSecretKey: ${LUYPOS_JWT_SECRET:?Set LUYPOS_JWT_SECRET in .env}
+      Dining__PublicOrigin: ${LUYPOS_APP_ORIGIN:-http://localhost:3001}
+      Bootstrap__Owner__Username: ${LUYPOS_OWNER_USERNAME:-}
+      Bootstrap__Owner__Email: ${LUYPOS_OWNER_EMAIL:-}
+      Bootstrap__Owner__Password: ${LUYPOS_OWNER_PASSWORD:-}
+      Bootstrap__Owner__ExistingUserId: ${LUYPOS_OWNER_EXISTING_USER_ID:-}
       DOTNET_USE_POLLING_FILE_WATCHER: 1
       DOTNET_WATCH_RESTART_ON_RUDE_EDIT: 1
     ports:
-      - "5178:8080"
+      - "127.0.0.1:5178:8080"
     volumes:
       - ./backend:/src
+      - luypos_backend_bin:/src/src/LuyPOS.Api/bin
+      - luypos_backend_obj:/src/src/LuyPOS.Api/obj
     depends_on:
       postgres:
         condition: service_healthy
@@ -41,6 +49,7 @@ services:
     container_name: luypos-frontend
     environment:
       API_BASE_URL: http://backend:8080
+      APP_ORIGIN: ${LUYPOS_APP_ORIGIN:-http://localhost:3001}
       HOSTNAME: 0.0.0.0
       PORT: 3000
       NEXT_TELEMETRY_DISABLED: 1
@@ -51,3 +60,5 @@ services:
 
 volumes:
   luypos_postgres_data:
+  luypos_backend_bin:
+  luypos_backend_obj:

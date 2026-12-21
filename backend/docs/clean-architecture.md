@@ -1,5 +1,7 @@
 # LuyPOS Clean Architecture
 
+This document records the original architecture proposal. The current domain-oriented module layout is in [System architecture](../../docs/SYSTEM_ARCHITECTURE.md).
+
 LuyPOS is designed as a production-ready POS backend using ASP.NET Core Web API on .NET 10, Entity Framework Core, PostgreSQL, JWT authentication, Docker, repositories, services, dependency injection, and RESTful APIs.
 
 ## Dependency Flow

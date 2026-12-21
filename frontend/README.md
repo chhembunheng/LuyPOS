@@ -1,5 +1,7 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+The staff workspace adapts the sidebar, page search, and dashboard layout from [Studio Admin](https://github.com/arhamkhnz/next-shadcn-admin-dashboard). See the [MIT license notice](./THIRD-PARTY-STUDIO-ADMIN-LICENSE.txt).
+
 ## Getting Started
 
 First, run the development server:

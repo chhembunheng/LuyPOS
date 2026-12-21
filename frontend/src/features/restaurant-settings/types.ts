@@ -1,0 +1,22 @@
+export type RestaurantSettings = {
+  nameEn: string;
+  nameKh: string;
+  logoUrl: string | null;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  openingHours: string | null;
+  currency: "USD" | "KHR";
+  usdToKhrRate: number;
+  taxPercent: number;
+  serviceChargePercent: number;
+  receiptHeader: string | null;
+  receiptFooter: string | null;
+  paymentMethods: string[];
+  autoConfirmOrders: boolean;
+  tableSessionTimeoutMinutes: number;
+  timeZone: string;
+  defaultLanguage: string;
+  enabledLanguages: string[];
+  version: number;
+};
