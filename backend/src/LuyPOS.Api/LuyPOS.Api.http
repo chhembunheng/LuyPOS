@@ -1,6 +1,14 @@
 @LuyPOS.Api_HostAddress = http://localhost:5178
+@accessToken =
+
+GET {{LuyPOS.Api_HostAddress}}/api/auth/me
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+###
 
 GET {{LuyPOS.Api_HostAddress}}/api/products
+Authorization: Bearer {{accessToken}}
 Accept: application/json
 
 ###

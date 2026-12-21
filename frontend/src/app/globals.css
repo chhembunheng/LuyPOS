@@ -1,8 +1,26 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f6f5ee;
+  --background: #f9f8f6;
   --foreground: #182748;
+  --card: #ffffff;
+  --card-foreground: #182748;
+  --popover: #ffffff;
+  --popover-foreground: #182748;
+  --primary: #ff843d;
+  --primary-foreground: #ffffff;
+  --secondary: #f6f5ee;
+  --secondary-foreground: #182748;
+  --muted: #faf9f7;
+  --muted-foreground: #647084;
+  --accent: #fff0e5;
+  --accent-foreground: #963a06;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #e4e0d8;
+  --input: #dedbd5;
+  --ring: #ff843d;
+  --radius: 0.5rem;
   --luypos-navy: #182748;
   --luypos-orange: #ff843d;
   --luypos-dark-blue-gray: #3a4562;
@@ -16,12 +34,70 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --font-sans: system-ui, "Noto Sans Khmer", "Khmer OS", "Leelawadee UI", sans-serif;
+  --font-mono: ui-monospace, monospace;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+}
+
+@layer components {
+  .resizable-table {
+    table-layout: fixed;
+  }
+
+  .resizable-table td {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cursor-col-resize {
+    cursor: col-resize;
+  }
+
+  [data-resizing],
+  [data-resizing] * {
+    cursor: col-resize !important;
+  }
+
+  [data-resizing] {
+    opacity: 1 !important;
+  }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Poppins, Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+}
+@media print {
+  body:has(.dining-qr-print) :not(:has(.dining-qr-print), .dining-qr-print, .dining-qr-print *) {
+    display: none !important;
+  }
+
+  body:has(.dining-qr-print) .dining-qr-print {
+    position: absolute;
+    inset: 0 0 auto;
+    padding: 1rem;
+  }
 }

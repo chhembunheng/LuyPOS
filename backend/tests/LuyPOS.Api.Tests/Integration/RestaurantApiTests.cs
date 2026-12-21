@@ -1,0 +1,212 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text.Json;
+using LuyPOS.Api.Infrastructure.Persistence;
+using LuyPOS.Api.Modules.Identity.Application.Contracts;
+using LuyPOS.Api.Modules.RestaurantSettings.Application;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Npgsql;
+
+namespace LuyPOS.Api.Tests.Integration;
+
+public sealed partial class RestaurantApiTests : IAsyncLifetime
+{
+    private const string Owner = "phaseone-owner";
+    private static readonly string OwnerPassword = NewPassword();
+    private readonly string databaseName = "luypos_test_" + Guid.NewGuid().ToString("N");
+    private string? adminConnection;
+    private WebApplication? app;
+    private HttpClient client = null!;
+
+    [PostgresFact]
+    public async Task Product_and_settings_require_authentication_and_existing_products_survive_upgrade()
+    {
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/products")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/settings")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync("/api/auth/register", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/auth/login",
+            new { username = Owner, password = "invalid" })).StatusCode);
+
+        using var owner = await LoginAsync(Owner, OwnerPassword);
+        using var products = JsonDocument.Parse(await owner.GetStringAsync("/api/products"));
+        var legacy = Assert.Single(products.RootElement.EnumerateArray());
+        Assert.Equal("LEGACY", legacy.GetProperty("sku").GetString());
+        Assert.Equal(2m, legacy.GetProperty("costPrice").GetDecimal());
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/openapi/v1.json")).StatusCode);
+    }
+
+    [PostgresFact]
+    public async Task Custom_role_grants_apply_live_and_employee_denials_override_inheritance()
+    {
+        using var owner = await LoginAsync(Owner, OwnerPassword);
+        using var catalog = JsonDocument.Parse(await owner.GetStringAsync("/api/roles/catalog"));
+        Assert.Equal("MODULE", catalog.RootElement[0].GetProperty("kind").GetString());
+        Assert.Contains("PAGE_ACTION", catalog.RootElement.GetRawText());
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PostAsJsonAsync("/api/roles",
+            new RoleRequest("Invalid Grant", ["role.manage"]))).StatusCode);
+
+        var createRole = await owner.PostAsJsonAsync("/api/roles", new RoleRequest("Floor Lead", ["product.view", "product.update"]));
+        Assert.Equal(HttpStatusCode.Created, createRole.StatusCode);
+        var role = (await createRole.Content.ReadFromJsonAsync<RoleSummary>())!;
+        var staffPassword = NewPassword();
+        var create = await owner.PostAsJsonAsync("/api/employees",
+            new EmployeeCreateRequest("floor-lead", "lead@example.test", staffPassword, role.Code, []));
+        Assert.Equal(HttpStatusCode.Created, create.StatusCode);
+        var employee = (await create.Content.ReadFromJsonAsync<EmployeeResponse>())!;
+        using var staff = await LoginAsync(employee.Username, staffPassword);
+        using var products = JsonDocument.Parse(await staff.GetStringAsync("/api/products"));
+        var product = Assert.Single(products.RootElement.EnumerateArray());
+        Assert.False(product.TryGetProperty("costPrice", out _));
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync("/api/roles")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync("/api/settings")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.PutAsJsonAsync("/api/products/" + product.GetProperty("id"),
+            new { sku = "LEGACY", name = "Legacy Product", unitPrice = 5, costPrice = 99, isActive = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.PutAsJsonAsync($"/api/employees/{employee.Id}/access",
+            new EmployeeAccessRequest(null, [], "OWNER"))).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK, (await owner.PutAsJsonAsync($"/api/roles/{role.Code}",
+            new RoleRequest("Floor Lead", ["setting.manage"]))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync("/api/products")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await staff.GetAsync("/api/settings")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await owner.PutAsJsonAsync($"/api/employees/{employee.Id}/access",
+            new EmployeeAccessRequest(null, ["product.view"], ExcludedPermissions: ["setting.manage"]))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync("/api/settings")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await staff.GetAsync("/api/products")).StatusCode);
+    }
+
+    [PostgresFact]
+    public async Task Settings_validate_fields_and_reject_stale_updates()
+    {
+        using var owner = await LoginAsync(Owner, OwnerPassword);
+        var options = (await owner.GetFromJsonAsync<SettingsRequest>("/api/settings"))!;
+        Assert.Equal("Asia/Phnom_Penh", options.TimeZone);
+
+        var invalid = await owner.PutAsJsonAsync("/api/settings", options with { PaymentMethods = ["UNSUPPORTED"] });
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        var save = await owner.PutAsJsonAsync("/api/settings", options with
+        {
+            NameEn = "Market Cafe", NameKh = "ហាងកាហ្វេ", UsdToKhrRate = 4150.25m,
+            Currency = "KHR", DefaultLanguage = "km", AutoConfirmOrders = true
+        });
+        Assert.Equal(HttpStatusCode.OK, save.StatusCode);
+        var updated = (await save.Content.ReadFromJsonAsync<SettingsRequest>())!;
+        Assert.NotEqual(options.Version, updated.Version);
+        Assert.Equal("ហាងកាហ្វេ", updated.NameKh);
+        Assert.Equal(HttpStatusCode.Conflict, (await owner.PutAsJsonAsync("/api/settings", options)).StatusCode);
+        Assert.Equal(4150.25m, (await owner.GetFromJsonAsync<SettingsRequest>("/api/settings"))!.UsdToKhrRate);
+    }
+
+    [PostgresFact]
+    public async Task Logout_and_employee_deactivation_invalidate_existing_sessions()
+    {
+        using var owner = await LoginAsync(Owner, OwnerPassword);
+        var password = NewPassword();
+        var response = await owner.PostAsJsonAsync("/api/employees",
+            new EmployeeCreateRequest("test-cashier", "cashier@example.test", password, "STAFF", []));
+        var staff = (await response.Content.ReadFromJsonAsync<EmployeeResponse>())!;
+        using var session = await LoginAsync(staff.Username, password);
+        using var secondSession = await LoginAsync(staff.Username, password);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await session.PostAsync("/api/auth/logout", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await session.GetAsync("/api/auth/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await secondSession.GetAsync("/api/auth/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await owner.PutAsJsonAsync($"/api/employees/{staff.Id}/status",
+            new EmployeeStatusRequest(false))).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await secondSession.GetAsync("/api/auth/me")).StatusCode);
+    }
+
+    [PostgresFact]
+    public async Task Parallel_owner_deactivation_cannot_disable_last_owner_and_demotion_is_blocked()
+    {
+        using var owner = await LoginAsync(Owner, OwnerPassword);
+        var first = (await owner.GetFromJsonAsync<EmployeeSession>("/api/auth/me"))!;
+        var password = NewPassword();
+        var create = await owner.PostAsJsonAsync("/api/employees",
+            new EmployeeCreateRequest("second-owner", "other@example.test", password, "OWNER", []));
+        var second = (await create.Content.ReadFromJsonAsync<EmployeeResponse>())!;
+        using var secondOwner = await LoginAsync(second.Username, password);
+
+        var responses = await Task.WhenAll(
+            owner.PutAsJsonAsync($"/api/employees/{first.Id}/status", new EmployeeStatusRequest(false)),
+            secondOwner.PutAsJsonAsync($"/api/employees/{second.Id}/status", new EmployeeStatusRequest(false)));
+        Assert.Single(responses, response => response.StatusCode == HttpStatusCode.OK);
+        Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Conflict);
+        var active = responses[0].StatusCode == HttpStatusCode.Conflict ? (owner, first.Id) : (secondOwner, second.Id);
+        Assert.Equal(HttpStatusCode.Conflict, (await active.Item1.PutAsJsonAsync($"/api/employees/{active.Item2}/access",
+            new EmployeeAccessRequest(null, [], "STAFF"))).StatusCode);
+    }
+
+    private async Task<HttpClient> LoginAsync(string username, string password)
+    {
+        var response = await client.PostAsJsonAsync("/api/auth/login", new { username, password });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var login = (await response.Content.ReadFromJsonAsync<UserLoginRespone>())!;
+        var authenticated = new HttpClient { BaseAddress = client.BaseAddress };
+        authenticated.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.Token);
+        return authenticated;
+    }
+
+    public async Task InitializeAsync()
+    {
+        var configured = Environment.GetEnvironmentVariable("LUYPOS_TEST_POSTGRES")!;
+        var connection = new NpgsqlConnectionStringBuilder(configured) { Pooling = false };
+        adminConnection = connection.ConnectionString;
+        await RunAdminAsync($"""CREATE DATABASE "{databaseName}" """);
+        connection.Database = databaseName;
+        await using (var db = new LuyPosDbContext(new DbContextOptionsBuilder<LuyPosDbContext>()
+            .UseNpgsql(connection.ConnectionString).Options))
+        {
+            await db.GetService<IMigrator>().MigrateAsync("20261220175142_ExistingSchema");
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO products (guid, sku, name, unit_price, cost_price)
+                VALUES ({Guid.NewGuid()}, {"LEGACY"}, {"Legacy product"}, {5m}, {2m})
+                """);
+        }
+
+        app = Program.BuildApplication([
+            "--environment=Development", "--urls=http://127.0.0.1:0", "--Logging:LogLevel:Default=Warning",
+            $"--ConnectionStrings:DefaultConnection={connection.ConnectionString}",
+            $"--AppSettings:JwtSecretKey={NewPassword()}", $"--Bootstrap:Owner:Username={Owner}",
+            "--Bootstrap:Owner:Email=owner@example.test", $"--Bootstrap:Owner:Password={OwnerPassword}"
+        ]);
+        await Program.InitializeAsync(app);
+        await app.StartAsync();
+        client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+    }
+
+    public async Task DisposeAsync()
+    {
+        client?.Dispose();
+        if (app is not null)
+        {
+            await app.StopAsync();
+            await app.DisposeAsync();
+        }
+        if (adminConnection is not null)
+            await RunAdminAsync($"""DROP DATABASE IF EXISTS "{databaseName}" """);
+    }
+
+    private async Task RunAdminAsync(string sql)
+    {
+        await using var connection = new NpgsqlConnection(adminConnection);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private static string NewPassword() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+}
+
+public sealed class PostgresFactAttribute : FactAttribute
+{
+    public PostgresFactAttribute()
+    {
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("LUYPOS_TEST_POSTGRES")))
+            Skip = "Set LUYPOS_TEST_POSTGRES to a disposable PostgreSQL test server.";
+    }
+}

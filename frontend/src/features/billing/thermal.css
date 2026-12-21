@@ -1,0 +1,90 @@
+.thermal-preview {
+  margin: 1.5rem auto;
+  width: min(100%, 28rem);
+  color: #111;
+  font-family: "Noto Sans Khmer", "Khmer OS", "Leelawadee UI", system-ui, sans-serif;
+}
+
+.thermal-controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .75rem;
+  margin-bottom: 1rem;
+}
+
+.thermal-paper {
+  box-sizing: border-box;
+  width: 80mm;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 3mm;
+  background: #fff;
+  font-size: 10pt;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.thermal-preview[data-paper="58"] .thermal-paper {
+  width: 58mm;
+  font-size: 9pt;
+}
+
+.thermal-paper header {
+  text-align: center;
+  margin-bottom: 3mm;
+}
+
+.thermal-paper h1 {
+  font-size: 1.15em;
+  font-weight: 700;
+}
+
+.thermal-paper section,
+.thermal-paper footer {
+  border-top: 1px dashed #444;
+  margin-top: 2.5mm;
+  padding-top: 2mm;
+}
+
+.thermal-paper .thermal-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 2mm;
+  break-inside: avoid;
+}
+
+.thermal-paper .thermal-entry {
+  margin: 1.2mm 0;
+  break-inside: avoid;
+}
+
+.thermal-paper img {
+  max-width: 24mm;
+  max-height: 16mm;
+  margin: 0 auto 2mm;
+  object-fit: contain;
+}
+
+.thermal-paper .thermal-wordmark {
+  display: block;
+  width: 44mm;
+  height: auto;
+  max-width: 100%;
+  max-height: none;
+  margin: 1mm auto;
+  break-inside: avoid;
+}
+
+.thermal-paper footer p + .thermal-wordmark {
+  margin-top: 3mm;
+}
+
+@media print {
+  @page { margin: 0; }
+  html, body { margin: 0 !important; background: white !important; }
+  .thermal-controls { display: none !important; }
+  .thermal-preview { width: 100%; margin: 0; }
+  .thermal-paper { margin: 0; }
+}
+
