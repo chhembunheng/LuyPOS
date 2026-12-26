@@ -32,9 +32,9 @@ test("SignalR delivers fulfillment and service changes only to authorized worksp
   async function open(suffixPart) {
     const table = await create("tables", { number: `F${suffixPart}${suffix}`, displayName: "Dining", diningAreaId: area.id, seatCapacity: 4 });
     const issued = await create(`tables/${table.id}/sessions`, {});
-    const qr = await (await request(`/api/restaurant/tables/${table.id}/qr`, "GET", undefined, owner)).json();
+    const qr = await (await request(`/api/restaurant/table-sessions/${issued.id}/ordering-qr`, "GET", undefined, owner)).json();
     const token = new URL(qr.url).pathname.split("/").at(-1);
-    const joined = await post(`/api/guest/tables/${token}/join`, { pin: issued.pin });
+    const joined = await post(`/api/guest/seatings/${token}/join`);
     return joined.headers.get("set-cookie").split(";")[0];
   }
   const guest = await open("A");

@@ -1,3 +1,5 @@
+import { displayDateTime } from "../../lib/dates";
+
 export const tenderNames: Record<string, string> = {
   CASH_USD: "Cash USD", CASH_KHR: "Cash KHR", KHQR: "Manual KHQR", BANK_TRANSFER: "Bank transfer", OTHER: "Other",
 };
@@ -10,6 +12,6 @@ export const readable = (label: string) => label.toLowerCase().replaceAll("_", "
 export const orderNumber = (id: number) => `#${String(id).padStart(6, "0")}`;
 
 export function receiptDate(value: string, timeZone = "Asia/Phnom_Penh") {
-  return new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone }).format(new Date(value));
+  return displayDateTime(value, timeZone);
 }
 

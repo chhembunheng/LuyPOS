@@ -8,6 +8,10 @@ test("the dining proxy forwards only expected staff routes and methods", () => {
   assert.equal(diningProxyAllows("tables/8/qr/png", "GET"), true);
   assert.equal(diningProxyAllows("tables/8/qr/png", "POST"), false);
   assert.equal(diningProxyAllows("table-sessions/10/merge", "POST"), true);
+  assert.equal(diningProxyAllows("table-sessions/10/ordering-qr", "GET"), true);
+  assert.equal(diningProxyAllows("table-sessions/10/ordering-qr/png", "GET"), true);
+  assert.equal(diningProxyAllows("table-sessions/10/ordering-qr/png", "POST"), false);
+  assert.equal(diningProxyAllows("table-sessions/10/pin", "POST"), false);
   assert.equal(diningProxyAllows("table-sessions/10/merge", "GET"), false);
   assert.equal(diningProxyAllows("tables/../guest", "GET"), false);
   assert.equal(diningProxyAllows("guest/session", "GET"), false);

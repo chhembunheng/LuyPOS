@@ -1,5 +1,6 @@
-﻿"use client";
+"use client";
 
+import { Message } from "@/features/preferences/provider";
 import * as React from "react";
 import { CalendarIcon } from "lucide-react";
 import {
@@ -430,7 +431,7 @@ export const CalendarDatePicker = React.forwardRef<
                         onMouseLeave={handleMouseLeave}
                       >
                         {formatWithTz(date.from, "dd")}
-                      </span>{" "}
+                      </span>{"-"}
                       <span
                         id={`firstMonth-${id}`}
                         className={cn(
@@ -441,9 +442,9 @@ export const CalendarDatePicker = React.forwardRef<
                         onMouseOver={() => handleMouseOver("firstMonth")}
                         onMouseLeave={handleMouseLeave}
                       >
-                        {formatWithTz(date.from, "LLL")}
+                        {formatWithTz(date.from, "MM")}
                       </span>
-                      ,{" "}
+                      {"-"}
                       <span
                         id={`firstYear-${id}`}
                         className={cn(
@@ -454,7 +455,7 @@ export const CalendarDatePicker = React.forwardRef<
                         onMouseOver={() => handleMouseOver("firstYear")}
                         onMouseLeave={handleMouseLeave}
                       >
-                        {formatWithTz(date.from, "y")}
+                        {formatWithTz(date.from, "yyyy")}
                       </span>
                       {numberOfMonths === 2 && (
                         <>
@@ -470,7 +471,7 @@ export const CalendarDatePicker = React.forwardRef<
                             onMouseLeave={handleMouseLeave}
                           >
                             {formatWithTz(date.to, "dd")}
-                          </span>{" "}
+                          </span>{"-"}
                           <span
                             id={`secondMonth-${id}`}
                             className={cn(
@@ -481,9 +482,9 @@ export const CalendarDatePicker = React.forwardRef<
                             onMouseOver={() => handleMouseOver("secondMonth")}
                             onMouseLeave={handleMouseLeave}
                           >
-                            {formatWithTz(date.to, "LLL")}
+                            {formatWithTz(date.to, "MM")}
                           </span>
-                          ,{" "}
+                          {"-"}
                           <span
                             id={`secondYear-${id}`}
                             className={cn(
@@ -494,7 +495,7 @@ export const CalendarDatePicker = React.forwardRef<
                             onMouseOver={() => handleMouseOver("secondYear")}
                             onMouseLeave={handleMouseLeave}
                           >
-                            {formatWithTz(date.to, "y")}
+                            {formatWithTz(date.to, "yyyy")}
                           </span>
                         </>
                       )}
@@ -511,7 +512,7 @@ export const CalendarDatePicker = React.forwardRef<
                         onMouseLeave={handleMouseLeave}
                       >
                         {formatWithTz(date.from, "dd")}
-                      </span>{" "}
+                      </span>{"-"}
                       <span
                         id="month"
                         className={cn(
@@ -521,9 +522,9 @@ export const CalendarDatePicker = React.forwardRef<
                         onMouseOver={() => handleMouseOver("month")}
                         onMouseLeave={handleMouseLeave}
                       >
-                        {formatWithTz(date.from, "LLL")}
+                        {formatWithTz(date.from, "MM")}
                       </span>
-                      ,{" "}
+                      {"-"}
                       <span
                         id="year"
                         className={cn(
@@ -533,12 +534,12 @@ export const CalendarDatePicker = React.forwardRef<
                         onMouseOver={() => handleMouseOver("year")}
                         onMouseLeave={handleMouseLeave}
                       >
-                        {formatWithTz(date.from, "y")}
+                        {formatWithTz(date.from, "yyyy")}
                       </span>
                     </>
                   )
                 ) : (
-                  <span>Select a date</span>
+                  <span><Message text="Select a date" /></span>
                 )}
               </span>
             </Button>

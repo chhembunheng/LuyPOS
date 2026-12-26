@@ -40,9 +40,11 @@ test("cashier confirms, splits, prints and checks out a manual order through the
   const create = async (path, body, code = 201) => (await post("/api/restaurant/" + path, body, owner, code)).json();
   const area = await create("dining-areas", { name: "Cashier area " + suffix, displayOrder: 0 });
   const table = await create("tables", { diningAreaId: area.id, number: "P" + suffix, displayName: "Counter table", seatCapacity: 4 });
+  const terrace = await create("dining-areas", { name: "Terrace " + suffix, displayOrder: 1 });
+  const available = await create("tables", { diningAreaId: terrace.id, number: "T" + suffix, displayName: "Terrace table", seatCapacity: 2 });
   const seat = await create("tables/" + table.id + "/sessions", {});
-  const qr = await (await request("/api/restaurant/tables/" + table.id + "/qr", "GET", undefined, owner)).json();
-  const guestLogin = await post("/api/guest/tables/" + new URL(qr.url).pathname.split("/").at(-1) + "/join", { pin: seat.pin }, undefined, 201);
+  const qr = await (await request("/api/restaurant/table-sessions/" + seat.id + "/ordering-qr", "GET", undefined, owner)).json();
+  const guestLogin = await post("/api/guest/seatings/" + new URL(qr.url).pathname.split("/").at(-1) + "/join", undefined, undefined, 201);
   const guest = guestLogin.headers.get("set-cookie").split(";")[0];
   const sku = "CASHIER-" + suffix;
   const product = await create("products", {
@@ -51,9 +53,16 @@ test("cashier confirms, splits, prints and checks out a manual order through the
   });
   const pos = await request("/pos", "GET", undefined, owner);
   assert.equal(pos.status, 200);
-  assert.match(await pos.text(), /Cashier POS/);
+  const posMarkup = await pos.text();
+  assert.match(posMarkup, /Cashier POS/);
+  assert.match(posMarkup, /Choose a table/);
+  assert.match(posMarkup, /role="group" aria-label="Dining area"/);
+  assert.match(posMarkup, new RegExp(`<h3[^>]*>Terrace ${suffix}</h3>`));
+  assert.match(posMarkup, new RegExp(`aria-label="Table ${table.number}, Occupied, 4 seats"`));
+  assert.match(posMarkup, new RegExp(`aria-label="Table ${available.number}, Available, 2 seats"`));
+  assert.match(posMarkup, /<button[^>]*aria-label="Fullscreen"[^>]*aria-pressed="false"/);
   const items = [{ productId: product.id, variantId: null, quantity: 2, modifierIds: [], instructions: "Warm only" }];
-  const root = "pos/sessions/" + seat.session.id;
+  const root = "pos/sessions/" + seat.id;
   const quote = await create(root + "/quote", { items }, 200);
   const order = await create(root + "/orders", { items, idempotencyKey: randomUUID(), quoteVersion: quote.version });
   assert.equal(order.source, "STAFF_POS");
@@ -64,7 +73,7 @@ test("cashier confirms, splits, prints and checks out a manual order through the
   await post("/api/restaurant/preparation/bar/stations/2/orders/" + order.id + "/ready", {}, owner, 204);
   await post("/api/restaurant/orders/" + order.id + "/items/" + order.items[0].id + "/serve", {}, owner, 204);
 
-  const bill = await create("invoices/sessions/" + seat.session.id, { discount: 0 }, 200);
+  const bill = await create("invoices/sessions/" + seat.id, { discount: 0 }, 200);
   const id = "invoices/" + bill.id;
   const payment = { method: "CASH_USD", scope: "TABLE", received: bill.total, requestKey: randomUUID(), equalParts: 2 };
   const first = await create(id + "/payments", payment, 200);
@@ -86,8 +95,16 @@ test("cashier confirms, splits, prints and checks out a manual order through the
   const checkoutReceipt = await request("/" + id + "/receipt", "GET", undefined, owner);
   assert.equal(checkoutReceipt.status, 200);
   assert.match(await checkoutReceipt.text(), /src="\/brand\/receipt-black\.svg"/);
-  assert.match(markup, /58 mm/);
-  assert.match(markup, /80 mm/);
+  assert.match(markup, /Paper width/);
+  assert.match(markup, /data-paper="80"/);
+  const stylesheets = [...new Set([...markup.matchAll(/href="([^"]+\.css)"/g)].map(match => match[1]))];
+  const printStyles = await Promise.all(stylesheets.map(async path => {
+    const response = await request(path, "GET", undefined, owner);
+    assert.equal(response.status, 200);
+    return response.text();
+  }));
+  assert.ok(printStyles.some(css => /width:\s*58mm/.test(css) && /width:\s*80mm/.test(css)),
+    "The receipt serves print styles for both paper widths.");
   assert.match(markup, new RegExp(bill.number));
   assert.equal((await request("/api/guest/session", "GET", undefined, guest)).status, 401);
 });

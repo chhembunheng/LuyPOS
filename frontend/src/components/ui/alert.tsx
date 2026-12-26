@@ -11,9 +11,9 @@ export function Alert({ className, variant = "default", ...props }: AlertProps) 
       role="alert"
       className={cn(
         "relative flex gap-2 rounded-md border px-3 py-2 text-sm",
-        variant === "default" && "border-[#B8C1CF] bg-[#F6F5EE] text-[#182748]",
-        variant === "success" && "border-[#B8C1CF] bg-[#F6F5EE] text-[#182748]",
-        variant === "destructive" && "border-[#DC8C5A] bg-[#FBCBA7]/30 text-[#182748]",
+        variant === "default" && "border-input bg-background text-foreground",
+        variant === "success" && "border-input bg-background text-foreground",
+        variant === "destructive" && "border-ring bg-accent/30 text-foreground",
         className,
       )}
       {...props}

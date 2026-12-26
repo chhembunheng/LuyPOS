@@ -1,3 +1,4 @@
+import { Message } from "@/features/preferences/provider";
 import type { Column } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ChevronsUpDown, EyeOff } from "lucide-react";
 
@@ -23,7 +24,7 @@ export function DataTableColumnHeader<TData, TValue>({
   className,
 }: DataTableColumnHeaderProps<TData, TValue>) {
   if (!column.getCanSort()) {
-    return <div className={cn("text-xs font-medium text-[#647084]", className)}>{title}</div>;
+    return <div className={cn("text-xs font-medium text-muted-foreground", className)}><Message text={title} /></div>;
   }
 
   const currentDirection = column.getIsSorted();
@@ -43,13 +44,13 @@ export function DataTableColumnHeader<TData, TValue>({
           <Button
             variant="ghost"
             size="sm"
-            className="-ml-2.5 h-8 px-2.5 text-xs font-medium text-[#647084] hover:bg-[#efede7] hover:text-[#182748] data-[state=open]:bg-[#efede7] data-[state=open]:text-[#182748] focus-visible:ring-0"
+            className="-ml-2.5 h-8 px-2.5 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground data-[state=open]:bg-secondary data-[state=open]:text-foreground focus-visible:ring-0"
           >
-            <span>{title}</span>
+            <span><Message text={title} /></span>
             {currentDirection === "desc" ? (
-              <ArrowDown className="ml-1.5 size-3.5 text-[#182748]" />
+              <ArrowDown className="ml-1.5 size-3.5 text-foreground" />
             ) : currentDirection === "asc" ? (
-              <ArrowUp className="ml-1.5 size-3.5 text-[#182748]" />
+              <ArrowUp className="ml-1.5 size-3.5 text-foreground" />
             ) : (
               <ChevronsUpDown className="ml-1.5 size-3.5 opacity-60" />
             )}
@@ -57,17 +58,17 @@ export function DataTableColumnHeader<TData, TValue>({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
           <DropdownMenuItem onClick={() => setSorting("asc")}>
-            <ArrowUp className="mr-2 size-3.5 text-[#647084]" />
-            Asc
+            <ArrowUp className="mr-2 size-3.5 text-muted-foreground" />
+            <Message text="Asc" />
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setSorting("desc")}>
-            <ArrowDown className="mr-2 size-3.5 text-[#647084]" />
-            Desc
+            <ArrowDown className="mr-2 size-3.5 text-muted-foreground" />
+            <Message text="Desc" />
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => column.toggleVisibility(false)}>
-            <EyeOff className="mr-2 size-3.5 text-[#647084]" />
-            Hide
+            <EyeOff className="mr-2 size-3.5 text-muted-foreground" />
+            <Message text="Hide" />
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

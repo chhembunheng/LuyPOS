@@ -1,6 +1,7 @@
 "use client";
 
 // ** import types
+import { Message } from "@/features/preferences/provider";
 import type { JSX } from "react";
 import type { Table } from "@tanstack/react-table";
 import type { ExportableData, DataTransformFunction } from "./utils/export-utils";
@@ -495,7 +496,7 @@ export function DataTableExport<TData extends ExportableData>({
         {isLoading ? (
           <>
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            Exporting...
+            <Message text="Exporting..." />
           </>
         ) : (
           <>
@@ -514,12 +515,12 @@ export function DataTableExport<TData extends ExportableData>({
           {isLoading ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Exporting...
+              <Message text="Exporting..." />
             </>
           ) : (
             <>
               <DownloadIcon className="mr-2 h-4 w-4" />
-              Export
+              <Message text="Export" />
               {hasSelection && subRowsConfig?.enabled && (
                 <span className="ml-1">({parentCount + subrowCount})</span>
               )}
@@ -536,22 +537,22 @@ export function DataTableExport<TData extends ExportableData>({
           <>
             {parentCount > 0 && enableCsv && (
               <DropdownMenuItem onClick={() => handleExportParents("csv")} disabled={isLoading}>
-                Export Parents as CSV ({parentCount})
+                <Message text="Export Parents as CSV (" />{parentCount})
               </DropdownMenuItem>
             )}
             {parentCount > 0 && enableExcel && (
               <DropdownMenuItem onClick={() => handleExportParents("excel")} disabled={isLoading}>
-                Export Parents as Excel ({parentCount})
+                <Message text="Export Parents as Excel (" />{parentCount})
               </DropdownMenuItem>
             )}
             {subrowCount > 0 && enableCsv && (
               <DropdownMenuItem onClick={() => handleExportSubrows("csv")} disabled={isLoading}>
-                Export Subrows as CSV ({subrowCount})
+                <Message text="Export Subrows as CSV (" />{subrowCount})
               </DropdownMenuItem>
             )}
             {subrowCount > 0 && enableExcel && (
               <DropdownMenuItem onClick={() => handleExportSubrows("excel")} disabled={isLoading}>
-                Export Subrows as Excel ({subrowCount})
+                <Message text="Export Subrows as Excel (" />{subrowCount})
               </DropdownMenuItem>
             )}
           </>
@@ -559,19 +560,19 @@ export function DataTableExport<TData extends ExportableData>({
           // Normal tables: Show 2 options
           <>
             <DropdownMenuItem onClick={() => handleExport("csv")} disabled={isLoading}>
-              Export Selected as CSV
+              <Message text="Export Selected as CSV" />
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => handleExport("excel")} disabled={isLoading}>
-              Export Selected as XLS
+              <Message text="Export Selected as XLS" />
             </DropdownMenuItem>
           </>
         ) : (
           <>
             <DropdownMenuItem onClick={() => handleExport("csv")} disabled={isLoading}>
-              Export Current Page as CSV
+              <Message text="Export Current Page as CSV" />
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => handleExport("excel")} disabled={isLoading}>
-              Export Current Page as XLS
+              <Message text="Export Current Page as XLS" />
             </DropdownMenuItem>
             {getAllItems && (
               <>
@@ -579,13 +580,13 @@ export function DataTableExport<TData extends ExportableData>({
                   onClick={() => exportAllPages("csv")} 
                   disabled={isLoading}
                 >
-                  Export All Pages as CSV
+                  <Message text="Export All Pages as CSV" />
                 </DropdownMenuItem>
                 <DropdownMenuItem 
                   onClick={() => exportAllPages("excel")} 
                   disabled={isLoading}
                 >
-                  Export All Pages as XLS
+                  <Message text="Export All Pages as XLS" />
                 </DropdownMenuItem>
               </>
             )}

@@ -1,5 +1,6 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { guestCookie, qrTokenPattern } from "@/features/dining/routes";
+import { guestCookie, publicMenuPath, qrTokenPattern, seatingJoinPath } from "@/features/dining/routes";
 import { guestApi } from "@/features/dining/server";
 import type { GuestSession } from "@/features/dining/types";
 import { guestOrderingAllows } from "@/features/ordering/routes";
@@ -16,6 +17,8 @@ export async function GET(request: Request, context: Context) {
     if (parts.length === 1 && parts[0] === "session") return forwardResponse(await guestApi("session", {}, true));
     if (parts.length === 2 && parts[0] === "tables" && qrTokenPattern.test(parts[1]))
       return forwardResponse(await guestApi(`tables/${parts[1]}`));
+    if (parts.length === 3 && parts[0] === "tables" && parts[2] === "menu" && qrTokenPattern.test(parts[1]))
+      return forwardResponse(await guestApi(`${publicMenuPath(parts[1])}${new URL(request.url).search}`));
     return new NextResponse(null, { status: 404 });
   } catch {
     return unavailable();
@@ -46,20 +49,16 @@ export async function POST(request: Request, context: Context) {
       return result;
     }
 
-    if (parts.length !== 3 || parts[0] !== "tables" || parts[2] !== "join" || !qrTokenPattern.test(parts[1]))
+    if (parts.length !== 3 || parts[0] !== "seatings" || parts[2] !== "join" || !qrTokenPattern.test(parts[1]))
       return new NextResponse(null, { status: 404 });
 
-    const current = await guestApi("session", {}, true);
-    const response = await guestApi(`tables/${parts[1]}/join`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: await request.text(),
-    });
+    const current = (await cookies()).get(guestCookie)?.value;
+    const response = await guestApi(seatingJoinPath(parts[1]), { method: "POST" }, Boolean(current));
     if (!response.ok) return forwardResponse(response);
     const { credential, session }: { credential: string; session: GuestSession } = await response.json();
     const age = Math.ceil((Date.parse(session.expiresAt) - Date.now()) / 1000);
     if (!/^[0-9A-F]{64}$/.test(credential) || !Number.isFinite(age) || age <= 0) return unavailable();
-    if (current.ok) {
+    if (current && current !== credential) {
       // Replacing a successful browser admission releases its previous guest credential.
       await guestApi("logout", { method: "POST" }, true).catch(() => undefined);
     }

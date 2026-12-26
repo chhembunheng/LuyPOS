@@ -11,11 +11,9 @@ export type Employee = {
 
 export type EmployeePage = { items: Employee[]; total: number; page: number; pageSize: number };
 export type PermissionOptions = {
-  permissions: string[];
-  presets: Record<string, string[]>;
   roles: { code: string; name: string }[];
 };
 
-export function applyPresets(current: string[], selected: string[], presets: PermissionOptions["presets"]) {
-  return [...new Set([...current, ...selected.flatMap((preset) => presets[preset] ?? [])])].sort();
+export function roleAccess(role: string) {
+  return { role, permissions: [], excludedPermissions: [] };
 }

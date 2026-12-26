@@ -118,6 +118,8 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CheckedOutAt");
+
                     b.HasIndex("CheckedOutByUserId");
 
                     b.HasIndex("IssuedByUserId");
@@ -321,6 +323,8 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreatedAt");
+
                     b.HasIndex("EmployeeId");
 
                     b.HasIndex("InvoiceId", "RequestKey")
@@ -445,6 +449,8 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnName("updated_at");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
 
                     b.HasIndex("EmployeeId");
 
@@ -1369,10 +1375,6 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
 
-                    b.Property<int>("FailedPins")
-                        .HasColumnType("integer")
-                        .HasColumnName("failed_pins");
-
                     b.Property<long?>("MergedIntoSessionId")
                         .HasColumnType("bigint")
                         .HasColumnName("merged_into_session_id");
@@ -1385,22 +1387,10 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("opened_by_user_id");
 
-                    b.Property<DateTime>("PinExpiresAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("pin_expires_at");
-
-                    b.Property<byte[]>("PinHash")
-                        .IsRequired()
-                        .HasColumnType("bytea")
-                        .HasColumnName("pin_hash");
-
-                    b.Property<Guid>("PinSalt")
-                        .HasColumnType("uuid")
-                        .HasColumnName("pin_salt");
-
-                    b.Property<DateTime?>("PinWindowStartedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("pin_window_started_at");
+                    b.Property<string>("OrderingToken")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("ordering_token");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -1426,6 +1416,9 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OpenedByUserId");
 
+                    b.HasIndex("OrderingToken")
+                        .IsUnique();
+
                     b.HasIndex("TableId")
                         .IsUnique()
                         .HasFilter("status IN ('OPEN','BILL_REQUESTED')");
@@ -1436,11 +1429,11 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("check_table_session_closed", "(status IN ('CLOSED','CANCELLED')) = (closed_at IS NOT NULL)");
 
-                            t.HasCheckConstraint("check_table_session_pin_attempts", "failed_pins BETWEEN 0 AND 8");
+                            t.HasCheckConstraint("check_table_session_ordering_token", "ordering_token ~ '^[A-Za-z0-9_-]{32}$'");
 
                             t.HasCheckConstraint("check_table_session_status", "status IN ('OPEN','BILL_REQUESTED','CLOSED','CANCELLED')");
 
-                            t.HasCheckConstraint("check_table_session_times", "expires_at > opened_at AND pin_expires_at <= expires_at");
+                            t.HasCheckConstraint("check_table_session_times", "expires_at > opened_at");
                         });
                 });
 
@@ -1505,6 +1498,290 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasFilter("revoked_at IS NULL AND deleted_at IS NULL");
 
                     b.ToTable("table_session_guests", (string)null);
+                });
+
+            modelBuilder.Entity("LuyPOS.Api.Modules.Finance.Domain.CashMovement", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long>("EmployeeId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("employee_id");
+
+                    b.Property<long?>("ExpenseId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("expense_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<long?>("PaymentId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("payment_id");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("reason");
+
+                    b.Property<long?>("RefundId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("refund_id");
+
+                    b.Property<Guid?>("RequestKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_key");
+
+                    b.Property<long>("ShiftId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("shift_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PaymentId")
+                        .IsUnique();
+
+                    b.HasIndex("RefundId")
+                        .IsUnique();
+
+                    b.HasIndex("ShiftId");
+
+                    b.HasIndex("EmployeeId", "RequestKey")
+                        .IsUnique();
+
+                    b.HasIndex("ExpenseId", "Kind")
+                        .IsUnique();
+
+                    b.ToTable("cash_movements", null, t =>
+                        {
+                            t.HasCheckConstraint("check_cash_movement", "currency IN ('USD','KHR') AND ((kind IN ('IN','SALE','EXPENSE_REVERSAL') AND amount > 0) OR (kind IN ('OUT','REFUND','EXPENSE') AND amount < 0))");
+                        });
+                });
+
+            modelBuilder.Entity("LuyPOS.Api.Modules.Finance.Domain.CashierShift", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal?>("ActualKhr")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("actual_khr");
+
+                    b.Property<decimal?>("ActualUsd")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("actual_usd");
+
+                    b.Property<string>("Cashier")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("cashier");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<string>("ClosingNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("closing_note");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long>("EmployeeId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("employee_id");
+
+                    b.Property<decimal?>("ExpectedKhr")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("expected_khr");
+
+                    b.Property<decimal?>("ExpectedUsd")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("expected_usd");
+
+                    b.Property<DateTime>("OpenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opened_at");
+
+                    b.Property<decimal>("OpeningKhr")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("opening_khr");
+
+                    b.Property<decimal>("OpeningUsd")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("opening_usd");
+
+                    b.Property<Guid>("RequestKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_key");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId")
+                        .IsUnique()
+                        .HasFilter("closed_at IS NULL");
+
+                    b.HasIndex("OpenedAt");
+
+                    b.HasIndex("EmployeeId", "RequestKey")
+                        .IsUnique();
+
+                    b.ToTable("cashier_shifts", null, t =>
+                        {
+                            t.HasCheckConstraint("check_shift_counts", "opening_usd >= 0 AND opening_khr >= 0 AND (closed_at IS NULL OR (actual_usd IS NOT NULL AND actual_usd >= 0 AND actual_khr IS NOT NULL AND actual_khr >= 0 AND expected_usd IS NOT NULL AND expected_khr IS NOT NULL))");
+                        });
+                });
+
+            modelBuilder.Entity("LuyPOS.Api.Modules.Finance.Domain.OperatingExpense", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateOnly>("BusinessDay")
+                        .HasColumnType("date")
+                        .HasColumnName("business_day");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("category");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("description");
+
+                    b.Property<long>("EmployeeId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("employee_id");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("fingerprint");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("reference");
+
+                    b.Property<Guid>("RequestKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_key");
+
+                    b.Property<long?>("ShiftId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("shift_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("VoidReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("void_reason");
+
+                    b.Property<DateTime?>("VoidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("voided_at");
+
+                    b.Property<long?>("VoidedByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("voided_by_user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShiftId");
+
+                    b.HasIndex("VoidedByUserId");
+
+                    b.HasIndex("BusinessDay", "Category");
+
+                    b.HasIndex("EmployeeId", "RequestKey")
+                        .IsUnique();
+
+                    b.ToTable("operating_expenses", null, t =>
+                        {
+                            t.HasCheckConstraint("check_operating_expense", "amount > 0 AND currency IN ('USD','KHR')");
+                        });
                 });
 
             modelBuilder.Entity("LuyPOS.Api.Modules.Identity.Domain.Entities.AuditLog", b =>
@@ -4103,6 +4380,64 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                     b.Navigation("Session");
                 });
 
+            modelBuilder.Entity("LuyPOS.Api.Modules.Finance.Domain.CashMovement", b =>
+                {
+                    b.HasOne("LuyPOS.Api.Modules.Identity.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LuyPOS.Api.Modules.Finance.Domain.OperatingExpense", null)
+                        .WithMany()
+                        .HasForeignKey("ExpenseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("LuyPOS.Api.Modules.Billing.Domain.Payment", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("LuyPOS.Api.Modules.Billing.Domain.Refund", null)
+                        .WithMany()
+                        .HasForeignKey("RefundId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("LuyPOS.Api.Modules.Finance.Domain.CashierShift", null)
+                        .WithMany("Movements")
+                        .HasForeignKey("ShiftId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LuyPOS.Api.Modules.Finance.Domain.CashierShift", b =>
+                {
+                    b.HasOne("LuyPOS.Api.Modules.Identity.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LuyPOS.Api.Modules.Finance.Domain.OperatingExpense", b =>
+                {
+                    b.HasOne("LuyPOS.Api.Modules.Identity.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LuyPOS.Api.Modules.Finance.Domain.CashierShift", null)
+                        .WithMany()
+                        .HasForeignKey("ShiftId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("LuyPOS.Api.Modules.Identity.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("VoidedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("LuyPOS.Api.Modules.Identity.Domain.Entities.AuditLog", b =>
                 {
                     b.HasOne("LuyPOS.Api.Modules.Identity.Domain.Entities.User", "User")
@@ -4586,6 +4921,11 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("LuyPOS.Api.Modules.Dining.Domain.TableSession", b =>
                 {
                     b.Navigation("Guests");
+                });
+
+            modelBuilder.Entity("LuyPOS.Api.Modules.Finance.Domain.CashierShift", b =>
+                {
+                    b.Navigation("Movements");
                 });
 
             modelBuilder.Entity("LuyPOS.Api.Modules.Identity.Domain.Entities.AuditLog", b =>

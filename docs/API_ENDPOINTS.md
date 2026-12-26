@@ -13,10 +13,10 @@
 | PUT | /api/employees/{id} | Authorized staff profile editor or OWNER |
 | PUT | /api/employees/{id}/access | OWNER |
 | PUT | /api/employees/{id}/status | OWNER or authorized STAFF deactivator |
-| GET | /api/roles | OWNER. List built-in and custom roles with selected grants. |
+| GET | /api/roles | OWNER. List built-in and custom roles with selected grants and the protected-role flag. |
 | GET | /api/roles/catalog | OWNER. Module, submodule, page and action tree. |
 | POST | /api/roles | OWNER. Create a custom role. |
-| PUT | /api/roles/{code} | OWNER. Rename a custom role and replace its grants. |
+| PUT | /api/roles/{code} | OWNER. Rename an editable role and replace its grants. Owner and Administrator roles are protected. |
 | GET, PUT | /api/settings | setting.manage |
 | GET, POST | /api/products | product.view or product.create respectively |
 | GET, PUT, DELETE | /api/products/{id} | product.view, product.update, product.delete respectively |
@@ -55,18 +55,19 @@ Catalog lists support `search`, `active`, `page` and `pageSize`. The existing un
 | POST | /api/tables/{id}/ready | table.clean. Mark a cleaned table available. |
 | GET | /api/tables/{id}/qr, /api/tables/{id}/qr/png | table.qr.view. The PNG route accepts `download=true`. |
 | POST | /api/tables/{id}/qr/rotate | table.qr.rotate |
-| POST | /api/tables/{id}/sessions | table.open. Returns the new session and its PIN. |
-| POST | /api/table-sessions/{id}/pin | table.pin. Returns a replacement PIN. |
+| POST | /api/tables/{id}/sessions | table.open. Returns the new session. |
+| GET | /api/table-sessions/{id}/ordering-qr, /api/table-sessions/{id}/ordering-qr/png | table.open, table.transfer or table.pin. Returns the current seating link or PNG. |
 | POST | /api/table-sessions/{id}/bill | table.bill |
 | POST | /api/table-sessions/{id}/close | table.close. Send `cancelled: true` to cancel a session. |
 | GET | /api/table-sessions/{id}/targets | table.transfer or table.merge. Results are filtered by permission. |
 | POST | /api/table-sessions/{id}/transfer | table.transfer. Send destination `tableId`. |
 | POST | /api/table-sessions/{id}/merge | table.merge. Send destination `targetSessionId`. |
 | GET | /api/guest/tables/{token} | Anonymous table lookup by current public QR identifier. |
-| POST | /api/guest/tables/{token}/join | Anonymous PIN submission. Returns a temporary credential to the API caller. |
+| GET | /api/guest/tables/{token}/menu | Anonymous read-only menu. Supports `search`, `categoryId` and `page`. |
+| POST | /api/guest/seatings/{token}/join | Exchanges the current seating QR token for a temporary guest credential. |
 | GET, POST | /api/guest/session, /api/guest/logout | Active guest with `Authorization: Guest <credential>`. |
 
-The table list supports `search`, `active`, `areaId`, `page` and `pageSize`, and returns the server time for countdowns. The staff pages are `/dining-areas` and `/tables`. Guests scan `/q/[token]` and view their admission at `/table-session`. The Next.js proxy sets the guest credential in a separate HTTP-only cookie and leaves it out of the browser JSON response. Closed, expired or revoked admissions return 401 on protected guest actions. Unknown or replaced QR identifiers return 404.
+The table list supports `search`, `active`, `areaId`, `page` and `pageSize`, and returns the server time for countdowns. The staff pages are `/dining-areas` and `/tables`. Guests scan `/q/[token]` to browse the menu or `/order/[token]` to join their seating. Admitted guests can view their session at `/table-session`. The Next.js proxy sets the guest credential in a separate HTTP-only cookie and leaves it out of the browser JSON response. Closed, expired or revoked admissions return 401 on protected guest actions. Unknown or replaced QR identifiers return 404.
 
 ## Phase 4 guest ordering
 
@@ -135,13 +136,29 @@ Screens are `/pos`, `/invoices` and `/invoices/{id}`. Print views are `/invoices
 | GET | `/api/purchases/products`, `/api/purchases/suppliers` | `purchase.view`. Search active purchasing options. |
 | GET, PUT | `/api/purchases/{id}` | `purchase.view`. Editing a draft also requires `purchase.update` and its current revision. |
 | POST | `/api/purchases/{id}/receive`, `/api/purchases/{id}/cancel` | `purchase.view` and the corresponding `purchase.receive` or `purchase.cancel` action. Pass the current revision. Cancellation also takes a reason. |
-| POST | `/api/roles/catalog/enable` | OWNER. Enables the selected purchasing capability records. |
+| POST | `/api/roles/catalog/enable` | OWNER. Enables selected purchasing, cashier shift or report export capabilities. |
 
 Inventory, movements, suppliers and purchases support `page` and `pageSize`. Purchases accept a supplier, purchase date, external reference and lines with a DIRECT product, quantity and unit cost. Receiving commits the complete purchase and the associated stock changes together. The stock screens are `/inventory` and `/inventory/movements`. Purchasing screens are `/suppliers`, `/purchases`, `/purchases/new` and `/purchases/{id}`.
+
+## Phase 8 finance and reporting
+
+| Method | API | Access |
+| --- | --- | --- |
+| GET | `/api/dashboard` | `dashboard.view`. Financial and stock metrics depend on the matching report, expense and inventory permissions. |
+| GET, POST | `/api/expenses` | `expense.view`. Recording an expense also requires `expense.manage`. |
+| POST | `/api/expenses/{id}/void` | `expense.view` and `expense.manage`. Takes a reason. |
+| GET | `/api/shifts`, `/api/shifts/{id}`, `/api/shifts/current` | `shift.view`. The list and detail include other employees only with `shift.all`. |
+| POST | `/api/shifts` | `shift.view` and `shift.open`. Takes an opening cash count in USD and KHR and a UUID request key. |
+| POST | `/api/shifts/{id}/cash` | `shift.view` and `shift.cash`. Records cash in or out with a reason and a UUID request key. |
+| POST | `/api/shifts/{id}/close` | `shift.view` and `shift.close`. Takes the actual USD and KHR cash counts and an optional note. |
+| GET | `/api/reports`, `/api/reports/excel` | `report.view` plus the selected report's grants. Excel also requires `report.export`. |
+
+Expenses and shifts support `from`, `to` and `page`. Expenses accept `includeVoided=true` to include voids. Reports accept inclusive ISO dates `from` and `to` in the restaurant timezone, with a maximum range of 366 days. The `kind` values are `sales`, `products`, `categories`, `employees`, `payments`, `inventory`, `movements`, `expenses`, `profit`, `cancelled`, `refunds` and `shifts`. Sales accept `group=day|week|month`.
+
+The finance screens are `/expenses`, `/shifts` and `/reports`. Authorized staff can also open `/reports/print` for printing or saving to PDF.
 
 ## Planned routes
 
 | Phase | API families | Screen routes |
 | --- | --- | --- |
-| 8 | /api/expenses, /api/shifts, /api/reports | /expenses, /shifts, /reports |
 | 9 | /api/audit-logs and deployment verification | /audit-logs |

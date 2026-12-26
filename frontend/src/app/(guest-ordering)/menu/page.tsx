@@ -1,18 +1,30 @@
+import { translate } from "@/features/preferences/locale";
+import { notFound } from "next/navigation";
+import { qrTokenPattern } from "@/features/dining/routes";
+import Form from "next/form";
 import Image from "next/image";
 import Link from "next/link";
+import { ArrowRight, ChevronLeft, ChevronRight, QrCode, ReceiptText, Search, Utensils } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { GuestFrame, formatMoney, localized } from "@/features/ordering/guest-ui";
+import { GuestFrame, ProductPhotoCredits, formatMoney, localized, restaurantCover } from "@/features/ordering/guest-ui";
 import { guestHref, guestRoutes } from "@/features/ordering/routes";
-import { guestLanguage, orderQuery, readGuestOrdering } from "@/features/ordering/server";
+import { guestLanguage, orderQuery, readGuestOrdering, readPublicMenu } from "@/features/ordering/server";
 import type { Menu, Query } from "@/features/ordering/types";
 
 export default async function MenuPage({ searchParams }: { searchParams: Promise<Query> }) {
   const input = await searchParams;
   const query = orderQuery(input);
-  const menu = await readGuestOrdering<Menu>(`menu?${query}`);
+  const tableQr = input.tableQr;
+  if (tableQr !== undefined && (typeof tableQr !== "string" || !qrTokenPattern.test(tableQr))) notFound();
+  const menu = tableQr ? await readPublicMenu(tableQr, query) : await readGuestOrdering<Menu>(`menu?${query}`);
+  if (tableQr) query.set("tableQr", tableQr);
   const lang = guestLanguage(menu, input.lang);
-  const khmer = lang === "km";
+  const category = menu.categories.find(item => String(item.id) === query.get("categoryId"));
+  const search = query.get("search") ?? "";
+  const billRequested = "sessionStatus" in menu && menu.sessionStatus === "BILL_REQUESTED";
+  const showCover = !search && !query.has("categoryId") && menu.page === 1;
+  const t = (message: string) => translate(lang, message);
 
   function categoryLink(categoryId?: number) {
     const next = new URLSearchParams(query);
@@ -28,45 +40,104 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
     return guestHref(guestRoutes.menu, lang, next);
   }
 
-  return <GuestFrame context={menu} lang={lang} page={guestRoutes.menu}>
-    <h1 className="text-3xl font-semibold">{khmer ? "បញ្ជីមុខម្ហូប" : "Menu"}</h1>
-    {menu.sessionStatus === "BILL_REQUESTED" && <p className="mt-3 rounded-md bg-amber-100 p-3 text-sm">
-      {khmer ? "តុនេះបានស្នើសុំវិក្កយបត្រ។" : "The bill has been requested for this table."}
-    </p>}
-    <form action={guestRoutes.menu} className="my-4 flex gap-2">
+  const resetQuery = new URLSearchParams();
+  if (tableQr) resetQuery.set("tableQr", tableQr);
+
+  return <GuestFrame context={menu} lang={lang} page={guestRoutes.menu} query={query}>
+    {showCover ? <div className="relative isolate flex min-h-48 items-end overflow-hidden rounded-[1.65rem] bg-[var(--guest-hero)] sm:min-h-72 sm:items-center">
+      <Image src={restaurantCover} alt="" fill preload unoptimized sizes="(min-width: 1152px) 1088px, 100vw"
+        className="pointer-events-none -z-20 object-cover object-[50%_35%] sm:object-[50%_43%]" />
+      <div className="guest-cover-shade pointer-events-none absolute inset-0 -z-10" aria-hidden="true" />
+      <div className="p-6 text-[#fff5e8] sm:p-10 lg:p-12">
+        <span aria-hidden="true" className="mb-3 block h-0.75 w-9 rounded-full bg-[#ffae7b]" />
+        <h1 className="guest-title text-5xl font-semibold leading-tight sm:text-7xl">{t("Menu")}</h1>
+      </div>
+    </div> : <h1 className="guest-title text-4xl font-semibold sm:text-5xl">{t("Menu")}</h1>}
+
+    {(tableQr || billRequested) && <div role={billRequested ? "status" : undefined}
+      className="mt-4 flex items-center gap-3 rounded-2xl border bg-card px-4 py-3 text-sm text-muted-foreground">
+      {tableQr ? <QrCode className="size-5 shrink-0 text-accent-foreground" aria-hidden="true" />
+        : <ReceiptText className="size-5 shrink-0 text-accent-foreground" aria-hidden="true" />}
+      <p>{t(tableQr ? "Ask your server for this seating’s ordering QR." : "The bill has been requested for this table.")}</p>
+    </div>}
+
+    <Form action={guestRoutes.menu} role="search" className="my-4 flex items-center gap-2 rounded-2xl border bg-card p-1.5 sm:my-5 sm:max-w-lg">
       <input type="hidden" name="lang" value={lang} />
+      {tableQr && <input type="hidden" name="tableQr" value={tableQr} />}
       {query.has("categoryId") && <input type="hidden" name="categoryId" value={query.get("categoryId")!} />}
-      <Input type="search" name="search" aria-label={khmer ? "ស្វែងរកមុខម្ហូប" : "Search menu"} maxLength={100}
-        placeholder={khmer ? "ស្វែងរកមុខម្ហូប" : "Search menu"} defaultValue={query.get("search") ?? ""} />
-      <Button type="submit" variant="outline">{khmer ? "ស្វែងរក" : "Search"}</Button>
-    </form>
-    <nav className="sticky top-0 z-10 -mx-4 mb-4 flex gap-2 overflow-x-auto bg-[#f6f5ee] px-4 py-2" aria-label={khmer ? "ប្រភេទ" : "Categories"}>
-      <Button asChild size="sm" variant={query.has("categoryId") ? "outline" : "secondary"}>
-        <Link href={categoryLink()}>{khmer ? "ទាំងអស់" : "All"}</Link>
-      </Button>
-      {menu.categories.map((item) => <Button asChild size="sm" key={item.id}
-        variant={query.get("categoryId") === String(item.id) ? "secondary" : "outline"}>
-        <Link href={categoryLink(item.id)}>{localized(lang, item.name, item.nameKh)}</Link>
-      </Button>)}
-    </nav>
-    <div className="grid gap-3 sm:grid-cols-2">
-      {menu.products.map((item) => <Link key={item.id} href={guestHref(`${guestRoutes.menu}/${item.id}`, lang)}
-        className="flex min-h-28 gap-3 rounded-xl border border-slate-200 bg-white p-3 hover:border-[#DC8C5A]">
-        {item.imageUrl && <Image src={item.imageUrl} alt="" width={90} height={90} unoptimized referrerPolicy="no-referrer"
-          className="size-[90px] shrink-0 rounded-md object-cover" />}
-        <div className="min-w-0">
-          <h2 className="font-semibold">{localized(lang, item.name, item.nameKh)}</h2>
-          <p className="line-clamp-2 text-sm text-slate-600">{localized(lang, item.description ?? "", item.descriptionKh)}</p>
-          <p className="mt-1 text-sm font-medium">{formatMoney(item.unitPrice, menu.currency, lang)}
-            {item.soldOut ? (khmer ? " · អស់ពីស្តុក" : " · Sold out") : ""}</p>
-        </div>
-      </Link>)}
-      {menu.products.length === 0 && <p className="rounded-lg bg-white p-4 text-sm">{khmer ? "រកមិនឃើញមុខម្ហូប។" : "No matching menu items."}</p>}
-    </div>
-    {(menu.page > 1 || menu.total > menu.page * menu.pageSize) && <nav className="mt-5 flex items-center gap-4 text-sm" aria-label="Menu pages">
-      {menu.page > 1 && <Link className="underline" href={pageLink(menu.page - 1)}>{khmer ? "មុន" : "Previous"}</Link>}
-      <span>{khmer ? "ទំព័រ" : "Page"} {menu.page}</span>
-      {menu.total > menu.page * menu.pageSize && <Link className="underline" href={pageLink(menu.page + 1)}>{khmer ? "បន្ទាប់" : "Next"}</Link>}
+      <Search className="ml-2 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <Input key={search} type="search" name="search" aria-label={t("Search menu")} maxLength={100}
+        placeholder={t("Search menu")} defaultValue={search}
+        className="h-11 min-w-0 border-0 bg-transparent px-1 text-base shadow-none focus-visible:ring-0" />
+      <Button type="submit" className="h-11 shrink-0 rounded-xl px-4">{t("Search")}</Button>
+    </Form>
+
+    {menu.categories.length > 0 && <nav className="sticky top-0 z-10 -mx-4 border-b bg-background px-4 sm:-mx-0 sm:px-0" aria-label={t("Categories")}>
+      <div className="guest-tabs flex gap-2 overflow-x-auto px-1 pt-2 pb-3">
+        {[{ id: undefined, label: t("All") }, ...menu.categories.map(item => ({ id: item.id, label: localized(lang, item.name, item.nameKh) }))]
+          .map(({ id, label }) => {
+            const current = id === category?.id;
+            return <Link key={id ?? "all"} href={categoryLink(id)} aria-current={current ? "page" : undefined}
+              className={`inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm font-semibold ${current
+                ? "border-primary bg-primary text-primary-foreground"
+                : "bg-card text-muted-foreground transition-colors hover:border-primary hover:text-foreground"}`}>{label}</Link>;
+          })}
+      </div>
     </nav>}
+
+    <section className="mt-5 sm:mt-7" aria-labelledby="menu-items-title">
+      <h2 id="menu-items-title" className="guest-title mb-4 text-3xl font-semibold sm:text-4xl">
+        {search ? t("Search results") : category ? localized(lang, category.name, category.nameKh) : t("Browse menu")}
+      </h2>
+      {menu.products.length === 0 ? <div className="rounded-3xl border bg-card p-6 text-center sm:p-10">
+        <Search className="mx-auto mb-3 size-7 text-muted-foreground" aria-hidden="true" />
+        <p className="text-sm text-muted-foreground">{t("No matching menu items.")}</p>
+        {(search || query.has("categoryId")) && <Button variant="outline" asChild className="mt-4 rounded-xl">
+          <Link href={guestHref(guestRoutes.menu, lang, resetQuery)}>{t("Browse menu")}</Link>
+        </Button>}
+      </div> : <div className="grid grid-cols-2 gap-2.5 min-[360px]:gap-3 sm:gap-5 lg:grid-cols-3">
+        {menu.products.map(item => {
+          const card = "group flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-card shadow-sm sm:rounded-3xl";
+          const name = localized(lang, item.name, item.nameKh);
+          const description = localized(lang, item.description ?? "", item.descriptionKh);
+          const content = <>
+            <div className="relative grid aspect-[4/3] place-items-center overflow-hidden bg-muted text-accent-foreground sm:aspect-[16/10]">
+              {item.imageUrl ? <Image src={item.imageUrl} alt="" fill unoptimized referrerPolicy="no-referrer"
+                sizes="(min-width: 1152px) 350px, (min-width: 1024px) 33vw, 50vw"
+                className="object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105" />
+                : <Utensils className="size-7 opacity-50" aria-hidden="true" />}
+              {(item.soldOut || item.isFeatured) && <span className={`absolute left-2 top-2 max-w-[calc(100%-1rem)] rounded-full px-2 py-1 text-[0.6875rem] font-bold sm:left-3 sm:top-3 sm:px-3 sm:text-xs ${item.soldOut
+                ? "bg-card text-muted-foreground" : "bg-accent text-accent-foreground"}`}>
+                {t(item.soldOut ? "Sold out" : "Featured")}
+              </span>}
+            </div>
+            <div className="flex flex-1 flex-col p-3 sm:p-4">
+              <h3 className="text-sm font-bold leading-snug [overflow-wrap:anywhere] sm:text-lg">{name}</h3>
+              {description && <p className={`mt-1 text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere] sm:text-sm ${tableQr ? "" : "line-clamp-2"}`}>{description}</p>}
+              <div className="mt-auto flex items-center justify-between gap-2 pt-3">
+                <span className="text-sm font-bold tabular-nums text-accent-foreground sm:text-base">{formatMoney(item.unitPrice, menu.currency, lang)}</span>
+                {!tableQr && <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground sm:size-9" aria-hidden="true">
+                  <ArrowRight className="size-4" />
+                </span>}
+              </div>
+            </div>
+          </>;
+          return tableQr ? <article key={item.id} className={card}>{content}</article>
+            : <Link key={item.id} href={guestHref(`${guestRoutes.menu}/${item.id}`, lang)}
+              className={`${card} transition-colors hover:border-primary`}>{content}</Link>;
+        })}
+      </div>}
+    </section>
+    {(menu.page > 1 || menu.total > menu.page * menu.pageSize) &&
+      <nav className="mt-6 flex items-center justify-center gap-4 text-sm" aria-label={t("Menu pages")}>
+        {menu.page > 1 && <Button asChild variant="outline" className="min-h-11 rounded-xl">
+          <Link href={pageLink(menu.page - 1)}><ChevronLeft aria-hidden="true" />{t("Previous")}</Link>
+        </Button>}
+        <span className="text-muted-foreground">{t("Page")} {menu.page}</span>
+        {menu.total > menu.page * menu.pageSize && <Button asChild variant="outline" className="min-h-11 rounded-xl">
+          <Link href={pageLink(menu.page + 1)}>{t("Next")}<ChevronRight aria-hidden="true" /></Link>
+        </Button>}
+      </nav>}
+    <ProductPhotoCredits images={menu.products.map(item => item.imageUrl)} lang={lang} />
   </GuestFrame>;
 }

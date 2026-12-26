@@ -21,5 +21,5 @@ public sealed record SettingsRequest(
     [Range(15, 1440)] int TableSessionTimeoutMinutes,
     [Required, StringLength(100)] string TimeZone,
     [Required] string DefaultLanguage,
-    [Required, MinLength(1), MaxLength(2)] string[] EnabledLanguages,
+    [Required, MinLength(1), MaxLength(3)] string[] EnabledLanguages,
     uint Version);

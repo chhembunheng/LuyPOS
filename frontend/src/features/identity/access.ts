@@ -1,5 +1,6 @@
 import { invoiceRoute, posRoute, waiterRoute } from "../billing/routes.ts";
 import { inventoryRoutes } from "../inventory/routes.ts";
+import { financeRoutes } from "../finance/routes.ts";
 
 export type EmployeeSession = {
   id: number;
@@ -25,13 +26,14 @@ export const orderRoute = { page: "/orders", resource: "orders", permission: "or
 export const cashierWorkspace = { href: posRoute, label: "Cashier POS", permission: "table.view", group: "Service",
   anyOf: ["order.create", "order.update", "payment.view"] } as const;
 
-export const workspaceGroups = ["Service", "Catalog", "Inventory", "Administration"] as const;
+export const workspaceGroups = ["Service", "Catalog", "Inventory", "Finance", "Administration"] as const;
+export type WorkspaceGroup = (typeof workspaceGroups)[number];
 
 type Workspace = {
   href: string;
   label: string;
   permission: string;
-  group?: (typeof workspaceGroups)[number];
+  group?: WorkspaceGroup;
   anyOf?: readonly string[];
 };
 
@@ -53,6 +55,9 @@ export const workspaces: Workspace[] = [
   { href: inventoryRoutes.stock, label: "Inventory", permission: "inventory.view", group: "Inventory" },
   { href: inventoryRoutes.suppliers, label: "Suppliers", permission: "supplier.view", group: "Inventory" },
   { href: inventoryRoutes.purchases, label: "Purchases", permission: "purchase.view", group: "Inventory" },
+  { href: financeRoutes.expenses, label: "Operating expenses", permission: "expense.view", group: "Finance" },
+  { href: financeRoutes.shifts, label: "Cashier shifts", permission: "shift.view", group: "Finance" },
+  { href: financeRoutes.reports, label: "Reports", permission: "report.view", group: "Finance" },
   { href: "/kitchen", label: "Kitchen", permission: "kitchen.view", group: "Service" },
   { href: "/bar", label: "Bar", permission: "bar.view", group: "Service" },
   { href: waiterRoute, label: "Waiter", permission: "service.view", group: "Service" },
@@ -60,7 +65,8 @@ export const workspaces: Workspace[] = [
 ];
 
 export function can(session: EmployeeSession, permission: string) {
-  const requiresActiveGrant = permission.startsWith("supplier.") || permission.startsWith("purchase.") || permission === "payment.khqr";
+  const requiresActiveGrant = permission.startsWith("supplier.") || permission.startsWith("purchase.") ||
+    permission.startsWith("shift.") || permission === "payment.khqr" || permission === "report.export";
   return session.permissions.includes(permission) || (session.role === "OWNER" && !requiresActiveGrant);
 }
 

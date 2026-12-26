@@ -45,11 +45,13 @@ internal static class DiningConfiguration
         {
             t.HasCheckConstraint("check_table_session_status", "status IN ('OPEN','BILL_REQUESTED','CLOSED','CANCELLED')");
             t.HasCheckConstraint("check_table_session_closed", "(status IN ('CLOSED','CANCELLED')) = (closed_at IS NOT NULL)");
-            t.HasCheckConstraint("check_table_session_times", "expires_at > opened_at AND pin_expires_at <= expires_at");
-            t.HasCheckConstraint("check_table_session_pin_attempts", "failed_pins BETWEEN 0 AND 8");
+            t.HasCheckConstraint("check_table_session_times", "expires_at > opened_at");
+            t.HasCheckConstraint("check_table_session_ordering_token", "ordering_token ~ '^[A-Za-z0-9_-]{32}$'");
         });
         Audit(session);
         session.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+        session.Property(x => x.OrderingToken).HasMaxLength(32);
+        session.HasIndex(x => x.OrderingToken).IsUnique();
         session.HasIndex(x => x.TableId).IsUnique().HasFilter("status IN ('OPEN','BILL_REQUESTED')");
         session.HasIndex(x => new { x.TableId, x.OpenedAt });
         session.HasOne(x => x.Table).WithMany(x => x.Sessions).HasForeignKey(x => x.TableId).OnDelete(DeleteBehavior.Restrict);

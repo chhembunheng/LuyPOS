@@ -1,5 +1,7 @@
 "use client";
 
+import { Message, useMessages } from "@/features/preferences/provider";
+import { FieldSelect, SelectOption } from "@/components/field-select";
 import type { ColumnDef } from "@tanstack/react-table";
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
@@ -11,7 +13,7 @@ import { readable, receiptDate } from "@/features/billing/display";
 import { restaurantApi } from "@/features/billing/routes";
 import { can, type EmployeeSession } from "@/features/identity/access";
 import { fetchPagedResource, toDataFetchResult } from "@/lib/data-table-adapter";
-import { InventoryNav, inputClass } from "./navigation";
+import { InventoryNav } from "./navigation";
 import { inventoryRoutes, purchasePage } from "./routes";
 import type { Movement, Page } from "./types";
 
@@ -26,6 +28,7 @@ export function MovementsScreen({
   result: Page<Movement>;
   query: string;
 }) {
+  const t = useMessages();
   const initialParams = useMemo(() => new URLSearchParams(query), [query]);
   const [kind, setKind] = useState(initialParams.get("kind") ?? "");
   const productId = initialParams.get("productId") ?? "";
@@ -63,7 +66,7 @@ export function MovementsScreen({
       cell: ({ row }) => (
         <div>
           <span className="font-medium">{row.original.productName}</span>
-          <small className="block font-mono text-xs text-slate-500">{row.original.sku}</small>
+          <small className="block font-mono text-xs text-muted-foreground">{row.original.sku}</small>
         </div>
       ),
       size: 220,
@@ -78,7 +81,7 @@ export function MovementsScreen({
       accessorKey: "quantityChange",
       header: ({ column }) => <DataTableColumnHeader column={column} title="Change" />,
       cell: ({ row }) => (
-        <span className={row.original.quantityChange < 0 ? "font-semibold text-red-800" : "font-semibold text-emerald-800"}>
+        <span className={row.original.quantityChange < 0 ? "font-semibold text-error" : "font-semibold text-success"}>
           {row.original.quantityChange > 0 ? "+" : ""}{row.original.quantityChange}
         </span>
       ),
@@ -166,17 +169,16 @@ export function MovementsScreen({
 
   return (
     <section className="max-w-7xl space-y-4">
-      <h1 className="text-3xl font-semibold">Stock movements</h1>
+      <h1 className="text-3xl font-semibold"><Message text="Stock movements" /></h1>
       <InventoryNav employee={employee} current={inventoryRoutes.movements} />
       <div className="flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-sm font-medium">
-          Movement type
-          <select
-            aria-label="Movement type"
-            className={inputClass}
+          <Message text="Movement type" />
+          <FieldSelect
+            aria-label={t("Movement type")}
             value={kind}
-            onChange={(e) => {
-              const next = e.target.value;
+            onValueChange={selectedValue => {
+              const next = selectedValue;
               setKind(next);
               const url = new URL(window.location.href);
               if (next) url.searchParams.set("kind", next);
@@ -185,17 +187,17 @@ export function MovementsScreen({
               window.history.replaceState(window.history.state, "", `${inventoryRoutes.movements}${url.search}`);
             }}
           >
-            <option value="">All movement types</option>
+            <SelectOption value=""><Message text="All movement types" /></SelectOption>
             {kinds.map((k) => (
-              <option key={k} value={k}>
+              <SelectOption key={k} value={k}>
                 {readable(k)}
-              </option>
+              </SelectOption>
             ))}
-          </select>
+          </FieldSelect>
         </label>
         {(kind || productId) && (
           <Button variant="outline" asChild>
-            <Link href={inventoryRoutes.movements}>Clear filters</Link>
+            <Link href={inventoryRoutes.movements}><Message text="Clear filters" /></Link>
           </Button>
         )}
       </div>

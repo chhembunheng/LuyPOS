@@ -17,7 +17,7 @@ The current model also includes profiles, translations, navigation menus, OTP, p
 
 Phase 2 adds bilingual restaurant catalog management, product variants, modifier groups, and preparation stations with employee assignments. Existing products use the same IDs, selling prices, cost redaction and stock balance. Owners grant catalog actions through dynamic roles.
 
-Phase 3 adds dining areas, table management, printable QR codes and temporary PIN-based guest access. Staff manage the table lifecycle using the same dynamic role permissions as other workspaces.
+Phase 3 adds dining areas, table management, printable menu QR codes and seating-specific ordering QR codes. Staff manage the table lifecycle using the same dynamic role permissions as other workspaces.
 
 Phase 4 adds the guest menu, independent carts, server-confirmed quotes, retry-safe submissions, personal order history and the shared table bill. Staff can view and reject pending orders through dynamically granted actions.
 
@@ -26,5 +26,7 @@ Phase 5 adds fulfillment, station displays, waiter service, live updates and DIR
 Phase 6 adds the cashier POS, employee-entered orders, invoice snapshots, allocated payments, refunds and thermal receipts. Checkout settles the session and moves the table to cleaning.
 
 Phase 7 adds the shared DIRECT stock ledger, live low-stock indicators, supplier management and purchase receiving.
+
+Phase 8 adds operating expenses, cashier shift reconciliation in USD and KHR, dashboard metrics, and reports with Excel and PDF output.
 
 See [implementation roadmap](IMPLEMENTATION_ROADMAP.md) for later delivery and [database design](DATABASE_DESIGN.md) for entity reuse.

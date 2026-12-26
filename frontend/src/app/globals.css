@@ -1,35 +1,56 @@
 @import "tailwindcss";
 
-:root {
-  --background: #f9f8f6;
-  --foreground: #182748;
-  --card: #ffffff;
-  --card-foreground: #182748;
-  --popover: #ffffff;
-  --popover-foreground: #182748;
-  --primary: #ff843d;
-  --primary-foreground: #ffffff;
-  --secondary: #f6f5ee;
-  --secondary-foreground: #182748;
-  --muted: #faf9f7;
-  --muted-foreground: #647084;
-  --accent: #fff0e5;
-  --accent-foreground: #963a06;
-  --destructive: #dc2626;
-  --destructive-foreground: #ffffff;
-  --border: #e4e0d8;
-  --input: #dedbd5;
-  --ring: #ff843d;
-  --radius: 0.5rem;
-  --luypos-navy: #182748;
-  --luypos-orange: #ff843d;
-  --luypos-dark-blue-gray: #3a4562;
-  --luypos-soft-orange: #dc8c5a;
-  --luypos-light-peach: #fbcba7;
-  --luypos-cool-gray: #7c8495;
-  --luypos-light-gray-blue: #b8c1cf;
-  --luypos-off-white: #f6f5ee;
+@font-face {
+  font-family: "Hanuman";
+  src: url("/fonts/hanuman/hanuman-khmer.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+1780-17FF, U+19E0-19FF, U+200C-200D, U+25CC;
 }
+
+:root {
+  color-scheme: light dark;
+  --background: light-dark(#f7f8fb, #101624);
+  --foreground: light-dark(#18253c, #eef2fa);
+  --card: light-dark(#ffffff, #182235);
+  --card-foreground: light-dark(#18253c, #eef2fa);
+  --popover: light-dark(#ffffff, #202c41);
+  --popover-foreground: light-dark(#18253c, #eef2fa);
+  --primary: light-dark(#f99252, #ffad76);
+  --primary-foreground: light-dark(#1e2331, #201a18);
+  --secondary: light-dark(#edf0f5, #29354a);
+  --secondary-foreground: light-dark(#31415d, #dbe4f4);
+  --muted: light-dark(#eff2f7, #222e43);
+  --muted-foreground: light-dark(#526078, #b0bdd2);
+  --accent: light-dark(#fce9dc, #433229);
+  --accent-foreground: light-dark(#86370c, #ffc798);
+  --destructive: light-dark(#a7242b, #ffabae);
+  --destructive-foreground: light-dark(#ffffff, #34171c);
+  --border: light-dark(#e0e5ed, #354156);
+  --input: light-dark(#c9d1de, #53617a);
+  --ring: light-dark(#a74411, #ffa970);
+  --success: light-dark(#176044, #92e0b7);
+  --success-surface: light-dark(#e5f4eb, #1a3932);
+  --success-border: light-dark(#bedfce, #35604f);
+  --warning: light-dark(#77500b, #f5cf84);
+  --warning-surface: light-dark(#fbf0d8, #443724);
+  --warning-border: light-dark(#e9d5a8, #665432);
+  --info: light-dark(#244e83, #9cc7ff);
+  --info-surface: light-dark(#e8f1fc, #213a56);
+  --info-border: light-dark(#b9cfe9, #38577d);
+  --error: light-dark(#972a33, #ffb3b7);
+  --error-surface: light-dark(#fbe9eb, #402831);
+  --error-border: light-dark(#edc2c7, #674052);
+  --brand: #182748;
+  --brand-foreground: #fff7f0;
+  --brand-muted: #c3cee1;
+  --brand-accent: #ff9c63;
+  --radius: 0.5rem;
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
 @theme inline {
   --color-background: var(--background);
@@ -51,7 +72,23 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --font-sans: system-ui, "Noto Sans Khmer", "Khmer OS", "Leelawadee UI", sans-serif;
+  --color-success: var(--success);
+  --color-success-surface: var(--success-surface);
+  --color-success-border: var(--success-border);
+  --color-warning: var(--warning);
+  --color-warning-surface: var(--warning-surface);
+  --color-warning-border: var(--warning-border);
+  --color-info: var(--info);
+  --color-info-surface: var(--info-surface);
+  --color-info-border: var(--info-border);
+  --color-error: var(--error);
+  --color-error-surface: var(--error-surface);
+  --color-error-border: var(--error-border);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-muted: var(--brand-muted);
+  --color-brand-accent: var(--brand-accent);
+  --font-sans: "Hanuman", system-ui, "Noto Sans Khmer", "Khmer OS", "Noto Sans SC", "Microsoft YaHei", sans-serif;
   --font-mono: ui-monospace, monospace;
 }
 
@@ -62,6 +99,14 @@
 }
 
 @layer components {
+  .brand-logo-dark { display: none; }
+  :root[data-theme="dark"] .brand-logo-light { display: none; }
+  :root[data-theme="dark"] .brand-logo-dark { display: block; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) .brand-logo-light { display: none; }
+    :root:not([data-theme]) .brand-logo-dark { display: block; }
+  }
+
   .resizable-table {
     table-layout: fixed;
   }
@@ -91,6 +136,7 @@ body {
   font-family: var(--font-sans);
 }
 @media print {
+  :root, :root[data-theme] { color-scheme: light; }
   body:has(.dining-qr-print) :not(:has(.dining-qr-print), .dining-qr-print, .dining-qr-print *) {
     display: none !important;
   }

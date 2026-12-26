@@ -1,15 +1,23 @@
 import "server-only";
+import { chooseLocale } from "@/features/preferences/locale";
 import { notFound, redirect } from "next/navigation";
-import { guestSessionPage } from "@/features/dining/routes";
+import { guestSessionPage, publicMenuPath } from "@/features/dining/routes";
 import { guestApi } from "@/features/dining/server";
 import type { GuestLocale } from "./routes";
-import type { OrderingContext, Query } from "./types";
+import type { MenuContext, PublicMenu, Query } from "./types";
 
 export async function readGuestOrdering<T>(path: string): Promise<T> {
   const result = await guestApi(path, {}, true);
   if (result.status === 401) redirect(guestSessionPage);
   if (result.status === 404) notFound();
   if (!result.ok) throw new Error("The table order could not be loaded.");
+  return result.json();
+}
+
+export async function readPublicMenu(token: string, query: URLSearchParams): Promise<PublicMenu> {
+  const result = await guestApi(`${publicMenuPath(token)}?${query}`);
+  if (result.status === 404) notFound();
+  if (!result.ok) throw new Error("The menu could not be loaded.");
   return result.json();
 }
 
@@ -28,7 +36,6 @@ export function orderQuery(input: Query) {
   return result;
 }
 
-export function guestLanguage(context: OrderingContext, requested: unknown): GuestLocale {
-  if ((requested === "en" || requested === "km") && context.enabledLanguages.includes(requested)) return requested;
-  return context.defaultLanguage === "km" ? "km" : "en";
+export function guestLanguage(context: MenuContext, requested: unknown): GuestLocale {
+  return chooseLocale(requested, context.defaultLanguage, context.enabledLanguages);
 }

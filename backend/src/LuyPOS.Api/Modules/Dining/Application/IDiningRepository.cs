@@ -19,7 +19,8 @@ public interface IDiningRepository
 
     Task<DiningPage<RestaurantTable>> TablesAsync(TableListQuery query, DateTime now, CancellationToken ct);
     Task<RestaurantTable?> TableAsync(long id, DateTime now, CancellationToken ct);
-    Task<RestaurantTable?> PublicTableAsync(string token, bool track, DateTime now, CancellationToken ct);
+    Task<RestaurantTable?> PublicTableAsync(string token, CancellationToken ct);
+    Task<TableSession?> OrderingSessionAsync(string token, DateTime now, CancellationToken ct);
     Task<bool> TableNumberInUseAsync(string number, long id, CancellationToken ct);
 
     Task<TableSession?> SessionAsync(long id, DateTime now, CancellationToken ct);

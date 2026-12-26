@@ -16,9 +16,9 @@ public sealed partial class RestaurantApiTests
     public async Task Guest_menu_quotes_selected_options_and_preserves_order_snapshots_on_replay()
     {
         using var owner = await LoginAsync(Owner, OwnerPassword);
-        var (table, token) = await CreateTableAsync(owner, "ORDER1");
+        var (table, _) = await CreateTableAsync(owner, "ORDER1");
         var opened = await OpenAsync(owner, table.Id);
-        using var guest = GuestClient(await JoinAsync(token, opened.Pin));
+        using var guest = GuestClient(await JoinAsync(opened.OrderingToken));
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/guest/menu")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await owner.GetAsync("/api/guest/menu")).StatusCode);
 
@@ -76,10 +76,10 @@ public sealed partial class RestaurantApiTests
     public async Task Shared_bill_keeps_guest_orders_private_and_concurrent_submissions_cannot_oversell()
     {
         using var owner = await LoginAsync(Owner, OwnerPassword);
-        var (table, token) = await CreateTableAsync(owner, "ORDER2");
+        var (table, _) = await CreateTableAsync(owner, "ORDER2");
         var opened = await OpenAsync(owner, table.Id);
-        using var first = GuestClient(await JoinAsync(token, opened.Pin));
-        using var second = GuestClient(await JoinAsync(token, opened.Pin));
+        using var first = GuestClient(await JoinAsync(opened.OrderingToken));
+        using var second = GuestClient(await JoinAsync(opened.OrderingToken));
         Assert.NotEqual((await first.GetFromJsonAsync<GuestOrderingContext>("/api/guest/ordering"))!.CartKey,
             (await second.GetFromJsonAsync<GuestOrderingContext>("/api/guest/ordering"))!.CartKey);
 
@@ -129,12 +129,12 @@ public sealed partial class RestaurantApiTests
     public async Task Merging_moves_order_totals_but_keeps_personal_order_history_scoped_and_keys_idempotent()
     {
         using var owner = await LoginAsync(Owner, OwnerPassword);
-        var (tableOne, tokenOne) = await CreateTableAsync(owner, "ORDER3");
-        var (tableTwo, tokenTwo) = await CreateTableAsync(owner, "ORDER4");
+        var (tableOne, _) = await CreateTableAsync(owner, "ORDER3");
+        var (tableTwo, _) = await CreateTableAsync(owner, "ORDER4");
         var openedOne = await OpenAsync(owner, tableOne.Id);
         var openedTwo = await OpenAsync(owner, tableTwo.Id);
-        using var first = GuestClient(await JoinAsync(tokenOne, openedOne.Pin));
-        using var second = GuestClient(await JoinAsync(tokenTwo, openedTwo.Pin));
+        using var first = GuestClient(await JoinAsync(openedOne.OrderingToken));
+        using var second = GuestClient(await JoinAsync(openedTwo.OrderingToken));
         var item = await GuestProductAsync(owner, "SNACK", 6m, null, []);
         var draft = new CartLineRequest(item.Id, null, 1, [], null);
         var quote1 = await OrderQuoteAsync(first, draft);
@@ -160,9 +160,9 @@ public sealed partial class RestaurantApiTests
     public async Task Successful_request_retries_do_not_consume_the_per_guest_order_limit()
     {
         using var owner = await LoginAsync(Owner, OwnerPassword);
-        var (table, token) = await CreateTableAsync(owner, "ORDER5");
+        var (table, _) = await CreateTableAsync(owner, "ORDER5");
         var opened = await OpenAsync(owner, table.Id);
-        using var guest = GuestClient(await JoinAsync(token, opened.Pin));
+        using var guest = GuestClient(await JoinAsync(opened.OrderingToken));
         var item = await GuestProductAsync(owner, "WATER-4", 1m, null, []);
         var line = new CartLineRequest(item.Id, null, 1, [], null);
         var quote = await OrderQuoteAsync(guest, line);

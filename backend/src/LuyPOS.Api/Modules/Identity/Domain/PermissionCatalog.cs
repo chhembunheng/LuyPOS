@@ -25,12 +25,13 @@ public static class PermissionCatalog
         "inventory.view", "inventory.manage",
         "supplier.view", "supplier.create", "supplier.update", "supplier.archive",
         "purchase.view", "purchase.create", "purchase.update", "purchase.receive", "purchase.cancel",
-        "expense.view", "expense.manage", "report.view",
+        "expense.view", "expense.manage", "shift.view", "shift.open", "shift.cash", "shift.close", "shift.all", "report.view", "report.export",
         "report.revenue", "report.profit", "setting.manage", "audit.view", ManageRoles
     };
     public static IReadOnlyDictionary<string, string[]> Presets { get; } = new Dictionary<string, string[]>
     {
-        ["Cashier"] = ["dashboard.view", "product.view", "table.view", "table.open", "table.close", "table.bill", "table.pin", "table.clean", "order.view", "order.create", "order.update", "order.confirm", "payment.view", "payment.create", ManualKhqr],
+        ["Cashier"] = ["dashboard.view", "product.view", "table.view", "table.open", "table.close", "table.bill", "table.pin", "table.clean", "order.view", "order.create", "order.update", "order.confirm", "payment.view", "payment.create", ManualKhqr,
+            "shift.view", "shift.open", "shift.cash", "shift.close"],
         ["Waiter"] = ["dashboard.view", "product.view", "table.view", "table.open", "table.transfer", "table.pin", "table.clean", "order.view", "order.create", "order.confirm", "order.serve", "service.view", "service.acknowledge", "service.complete"],
         ["Kitchen"] = ["kitchen.view", "kitchen.prepare", "kitchen.ready"],
         ["Bartender"] = ["bar.view", "bar.prepare", "bar.ready"],
@@ -49,4 +50,10 @@ public static class PermissionCatalog
     }
 
     public static bool IsCustomRole(string? code) => code?.StartsWith("CUSTOM_", StringComparison.Ordinal) == true;
+
+    public static bool IsProtectedRole(string? code, string? name) =>
+        IsProtectedRoleName(code) || IsProtectedRoleName(name);
+
+    private static bool IsProtectedRoleName(string? value) =>
+        value?.Trim().ToUpperInvariant() is "OWNER" or "ADMIN" or "ADMINISTRATOR";
 }

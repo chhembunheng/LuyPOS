@@ -10,7 +10,7 @@ using LuyPOS.Api.Shared.Domain;
 namespace LuyPOS.Api.Modules.Billing.Application;
 
 public sealed class BillingService(IBillingRepository repository, IDiningRepository dining, ISessionServiceRequests serviceRequests,
-    IPaymentProvider provider, IWorkspaceUpdates updates, TimeProvider clock)
+    IPaymentProvider provider, ICashTenderJournal journal, IWorkspaceUpdates updates, TimeProvider clock)
 {
     public async Task<InvoiceView> GetAsync(long id, CancellationToken ct) =>
         await ViewAsync(await FindAsync(id, false, ct), ct);
@@ -136,6 +136,7 @@ public sealed class BillingService(IBillingRepository repository, IDiningReposit
             };
             bill.Payments.Add(entry);
             await dining.SaveAsync(ct);
+            if (cash) await journal.RecordAsync(employee.Id, tender, due, entry.Id, null, ct);
             dining.Audit(employee.Id, "payment.record", "payment_id", entry.Id);
             await dining.SaveAsync(ct);
             return (bill, entry, false);
@@ -185,6 +186,8 @@ public sealed class BillingService(IBillingRepository repository, IDiningReposit
             };
             payment.Refunds.Add(entry);
             await dining.SaveAsync(ct);
+            if (payment.Method is TenderMethod.CASH_USD or TenderMethod.CASH_KHR)
+                await journal.RecordAsync(employee.Id, payment.TenderCurrency, -tenderAmount, null, entry.Id, ct);
             dining.Audit(employee.Id, "payment.refund", "refund_id", entry.Id);
             await dining.SaveAsync(ct);
             return (bill, entry, false);

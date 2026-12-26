@@ -21,7 +21,7 @@ public static class StartupDataSeeder
         var known = await db.Permissions.Where(x => slugs.Contains(x.Slug)).ToDictionaryAsync(x => x.Slug, ct);
         foreach (var slug in PermissionCatalog.All)
         {
-            if (CapabilityTree.IsPurchasingCapability(slug))
+            if (CapabilityTree.RequiresActivation(slug))
             {
                 if (!known.ContainsKey(slug))
                     db.Permissions.Add(new Permission { Slug = slug, DeletedAt = production ? DateTime.UtcNow : null });

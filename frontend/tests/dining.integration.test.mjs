@@ -6,7 +6,7 @@ const origin = process.env.LUYPOS_FRONTEND_TEST_ORIGIN;
 const username = process.env.LUYPOS_FRONTEND_TEST_OWNER;
 const password = process.env.LUYPOS_FRONTEND_TEST_PASSWORD;
 
-test("staff prints a QR, the guest joins with an HttpOnly session, and closing revokes guest access", {
+test("a printed QR opens a public menu while the seating QR joins and expires at close", {
   skip: !origin || !username || !password ? "Start a disposable frontend and API first." : false,
 }, async () => {
   const suffix = randomBytes(4).toString("hex");
@@ -49,7 +49,6 @@ test("staff prints a QR, the guest joins with an HttpOnly session, and closing r
   assert.equal((await request("/dining-areas", "GET", undefined, staff)).status, 307);
   assert.equal((await request(`/api/restaurant/tables/${table.id}/sessions`, "POST", {}, staff)).status, 403);
 
-  const issued = await create(`tables/${table.id}/sessions`, {});
   const qr = await (await request(`/api/restaurant/tables/${table.id}/qr`, "GET", undefined, owner)).json();
   const printed = await request(`/api/restaurant/tables/${table.id}/qr/png?download=true`, "GET", undefined, owner);
   assert.equal(printed.status, 200);
@@ -58,13 +57,31 @@ test("staff prints a QR, the guest joins with an HttpOnly session, and closing r
   const path = new URL(qr.url, origin).pathname;
   assert.match(path, /^\/q\/[A-Za-z0-9_-]{32}$/);
   const landing = await request(path);
-  assert.equal(landing.status, 200);
-  assert.match(await landing.text(), /Join table/);
+  assert.equal(landing.status, 307);
+  const publicMenu = await request(landing.headers.get("location"));
+  assert.equal(publicMenu.status, 200);
+  const publicMarkup = await publicMenu.text();
+  assert.match(publicMarkup, /Ask your server for this seating/);
+  assert.match(publicMarkup, /role="search"/);
+  assert.match(publicMarkup, /type="hidden"[^>]*name="tableQr"/);
+  assert.doesNotMatch(publicMarkup, /aria-label="Guest navigation"/);
+  assert.doesNotMatch(publicMarkup, /href="\/cart/);
+  assert.equal((await request("/api/guest/bill")).status, 401);
+
+  const issued = await create(`tables/${table.id}/sessions`, {});
+  const qrPath = `/api/restaurant/table-sessions/${issued.id}/ordering-qr`;
+  assert.equal((await request(qrPath, "GET", undefined, staff)).status, 403);
+  assert.equal((await request(`${qrPath}/png`, "GET", undefined, owner)).headers.get("content-type"), "image/png");
+  const orderingQr = await (await request(qrPath, "GET", undefined, owner)).json();
+  const orderingPath = new URL(orderingQr.url).pathname;
+  assert.match(orderingPath, /^\/order\/[A-Za-z0-9_-]{32}$/);
+  assert.match(await (await request(orderingPath)).text(), /Opening your table/);
 
   const token = path.split("/").at(-1);
-  const joinPath = `/api/guest/tables/${token}/join`;
-  assert.equal((await request(joinPath, "POST", { pin: issued.pin }, undefined, "https://foreign.example")).status, 403);
-  const joined = await request(joinPath, "POST", { pin: issued.pin });
+  assert.equal((await request(`/api/guest/seatings/${token}/join`, "POST")).status, 404);
+  const joinPath = `/api/guest/seatings/${orderingPath.split("/").at(-1)}/join`;
+  assert.equal((await request(joinPath, "POST", undefined, undefined, "https://foreign.example")).status, 403);
+  const joined = await request(joinPath, "POST");
   assert.equal(joined.status, 201);
   const cookieHeader = joined.headers.get("set-cookie");
   assert.match(cookieHeader, /^luypos\.guest=/);
@@ -81,9 +98,17 @@ test("staff prints a QR, the guest joins with an HttpOnly session, and closing r
   assert.equal(rotated.status, 200);
   assert.equal((await request(`/api/guest/tables/${token}`)).status, 404);
   assert.equal((await request("/api/guest/session", "GET", undefined, guest)).status, 200);
-  const close = await request(`/api/restaurant/table-sessions/${issued.session.id}/close`, "POST", { cancelled: false }, owner);
+  const close = await request(`/api/restaurant/table-sessions/${issued.id}/close`, "POST", { cancelled: false }, owner);
   assert.equal(close.status, 200);
   assert.equal((await request("/api/guest/session", "GET", undefined, guest)).status, 401);
   const ended = await request("/table-session", "GET", undefined, guest);
   assert.match(await ended.text(), /No active table session/);
+  assert.equal((await request(joinPath, "POST")).status, 404);
+  assert.equal((await request(`/api/restaurant/tables/${table.id}/ready`, "POST", {}, owner)).status, 200);
+  const next = await create(`tables/${table.id}/sessions`, {});
+  const nextQr = await (await request(`/api/restaurant/table-sessions/${next.id}/ordering-qr`, "GET", undefined, owner)).json();
+  assert.notEqual(nextQr.url, orderingQr.url);
+  assert.equal((await request(joinPath, "POST")).status, 404);
+  assert.equal((await request("/api/guest/orders", "POST", {}, guest)).status, 401);
+  assert.equal((await request(new URL((await rotated.json()).url).pathname)).status, 307);
 });

@@ -1,5 +1,5 @@
 export const guestRoutes = { menu: "/menu", cart: "/cart", orders: "/my-orders", bill: "/table-bill", service: "/service" } as const;
-export type GuestLocale = "en" | "km";
+export type GuestLocale = import("../preferences/locale").Locale;
 
 export function guestHref(path: string, lang: GuestLocale, query?: URLSearchParams) {
   const params = new URLSearchParams(query);

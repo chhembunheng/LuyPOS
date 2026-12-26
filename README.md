@@ -1,6 +1,6 @@
 # LuyPOS
 
-LuyPOS is a restaurant POS for one installation, one location and one PostgreSQL database. The employee workspace includes dynamic roles, restaurant settings, catalog management, dining room operations and the incoming order queue. Guests join with a table QR and PIN, customize products in their own cart and see the shared table bill.
+LuyPOS is a restaurant POS for one installation, one location and one PostgreSQL database. The employee workspace includes dynamic roles, restaurant settings, catalog management, dining room operations and the incoming order queue. Guests scan the printed table QR to browse the menu and use a seating-specific ordering QR to customize products, submit orders and see the shared bill.
 
 ## Stack and structure
 
@@ -17,6 +17,7 @@ backend/src/LuyPOS.Api/
     Ordering/              Guest menu, server pricing, fulfillment and shared totals
     Billing/               Invoice snapshots, tender allocations, refunds and checkout
     Inventory/             DIRECT movements, stock adjustments, suppliers and purchasing
+    Finance/               Expenses, cashier shifts, dashboard metrics and reporting
     ServiceDesk/           Guest requests and waiter queue
     RestaurantSettings/    Singleton configuration
       Domain/
@@ -41,6 +42,8 @@ docs/                     Architecture, runbooks and roadmap
 
 In an existing installation, keep the database connection password for the current PostgreSQL volume. For production, store secret values in the deployment secret store and serve the frontend over HTTPS. Run migrations before starting the production API. Set frontend `APP_ORIGIN` and backend `Dining__PublicOrigin` to the same public HTTPS origin. The frontend uses it for same-origin cookies and mutations. The backend uses it in the generated QR image. Compose passes `LUYPOS_APP_ORIGIN` to both services.
 
+Compose uses separate volumes for the container's API build outputs. Windows builds and the container file watcher can work against the same source directory.
+
 ## Run locally without API or frontend containers
 
 Set `ConnectionStrings__DefaultConnection`, `AppSettings__JwtSecretKey`, and the optional first-run values `Bootstrap__Owner__Username`, `Bootstrap__Owner__Email` and `Bootstrap__Owner__Password` in your local shell. Set `API_BASE_URL`, `APP_ORIGIN` and `Dining__PublicOrigin` when using a different address from the defaults. For QR testing on a phone, use a reachable LAN address for the frontend origin. Localhost on the phone refers to the phone itself.
@@ -51,6 +54,15 @@ dotnet run --project backend/src/LuyPOS.Api
 cd frontend
 pnpm install --frozen-lockfile
 pnpm dev
+```
+
+## Nick Restaurant demo menu
+
+The local demo loader adds the published USD menu, priced choices, and six sample tables. Run it after starting a local development API with an owner account. The loader can be rerun to resume an interrupted import. [Nick Restaurant menu](https://nickrestaurant.com/all-menu-2/)
+
+```powershell
+pwsh -File backend/scripts/seed-nick-menu.ps1 -ValidateOnly
+pwsh -File backend/scripts/seed-nick-menu.ps1
 ```
 
 ## Existing installations
@@ -85,7 +97,7 @@ The HTTP workflow tests also run when `LUYPOS_FRONTEND_TEST_ORIGIN`, `LUYPOS_FRO
 
 To verify Phase 2 manually, grant catalog permissions in **Roles and permissions**, create a category and modifier group, and attach both to a product. Assign a station, add a variant, then sign in as an employee with the role and check the available actions.
 
-To verify Phase 3 manually, create a dining area and table, open the table, and scan its QR code. Use the displayed PIN to join from two phones. Transfer or close the session from **Tables** and verify the guest state on both devices.
+To verify guest ordering, scan the printed **Menu QR** before opening a table. Open the table from **Tables** or **Cashier POS**, then scan its **Ordering QR** from two phones. Close the session, mark the table ready, and open it again. The printed menu QR still works, and the old ordering QR can no longer join.
 
 To verify Phase 4 manually, join the same table from two guest browsers. Add a product with a variant and modifier, review the server quote and submit. Verify **My orders** on both browsers and the shared amount under **Table bill**. Use an employee role with **Orders** permission to see the incoming ticket.
 
@@ -94,5 +106,7 @@ To verify Phase 5 manually, confirm a guest order containing a DIRECT product an
 To verify Phase 6 manually, open a table in **Cashier POS**, place and fulfill a manual order, issue the invoice, and record a partial payment followed by the remainder. Check out, confirm the table moves to cleaning, and reprint through **Invoices**. For manual KHQR, first enable KHQR in **Restaurant settings** and grant the cashier the KHQR action through **Roles and permissions**. Choose the matching 58 mm or 80 mm paper in the printer dialog.
 
 To verify Phase 7 manually, set a product to **Direct** and create a supplier and purchase. Save the purchase as a draft, then receive it. Confirm a guest order for the same product and review both movements in **Inventory**. Check the low-stock filter and record a damage or expiry adjustment. In production, an owner enables the required Suppliers and Purchases capabilities in **Roles and permissions** before assigning them.
+
+To verify Phase 8, open a cashier shift with an opening count, take a cash payment, and record a drawer expense. Reconcile and close the shift with the actual cash count. Open **Reports**, select a date range and download Excel or choose **Print or save PDF**. In production, an owner enables the shift and report export capabilities in **Roles and permissions** before assigning them.
 
 See the [roadmap](docs/IMPLEMENTATION_ROADMAP.md), [permission model](docs/PERMISSIONS.md), [API endpoints](docs/API_ENDPOINTS.md), and [database design](docs/DATABASE_DESIGN.md).

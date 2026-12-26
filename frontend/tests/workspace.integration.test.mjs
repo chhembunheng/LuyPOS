@@ -30,7 +30,10 @@ test("owner configures a role and settings, and staff navigation follows the rol
   }
 
   assert.equal((await api("/roles")).status, 307);
-  assert.equal((await api("/register")).status, 404);
+  const registration = await api("/register");
+  assert.equal(registration.status, 307);
+  assert.equal(new URL(registration.headers.get("location"), origin).pathname, "/login");
+  assert.equal((await api("/api/auth/register", { method: "POST", body: {} })).status, 404);
   assert.equal((await api("/api/auth/login", {
     method: "POST", caller: "https://foreign.example", body: { username: ownerName, password: ownerPassword },
   })).status, 403);
@@ -38,7 +41,11 @@ test("owner configures a role and settings, and staff navigation follows the rol
   const owner = await login(ownerName, ownerPassword);
   const rolePage = await api("/roles", { cookie: owner });
   assert.equal(rolePage.status, 200);
-  assert.match(await rolePage.text(), /Create role/);
+  assert.match(await rolePage.text(), /Add role/);
+  const dashboard = await api("/dashboard", { cookie: owner });
+  assert.equal(dashboard.status, 200);
+  const dashboardMarkup = await dashboard.text();
+  assert.doesNotMatch(dashboardMarkup, /dashboard-featured-title|dashboard-shortcuts|dashboard-modules/);
   const suffix = randomBytes(6).toString("hex");
   const createRole = await api("/api/restaurant/roles", {
     method: "POST", cookie: owner, body: { name: `Floor staff ${suffix}`, permissions: ["staff.view"] },
@@ -53,6 +60,10 @@ test("owner configures a role and settings, and staff navigation follows the rol
     body: { username, password, email: `${username}@example.test`, role: role.code, permissions: [] },
   });
   assert.equal(createEmployee.status, 201);
+  const employee = await createEmployee.json();
+  assert.equal(employee.role, role.code);
+  assert.deepEqual(employee.permissions, []);
+  assert.deepEqual(employee.excludedPermissions, []);
 
   const staff = await login(username, password);
   assert.equal((await api("/roles", { cookie: staff })).status, 307);

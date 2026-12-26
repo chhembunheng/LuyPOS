@@ -13,9 +13,14 @@ namespace LuyPOS.Api.Modules.Dining.Presentation;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class TableSessionsController(TableSessionService service, IWorkspaceUpdates updates) : ControllerBase
 {
-    [HttpPost("{id:long}/pin")]
-    [Authorize(Policy = "table.pin")]
-    public Task<IssuedPin> Pin(long id, CancellationToken ct) => service.RotatePinAsync(id, User.EmployeeId(), ct);
+    [HttpGet("{id:long}/ordering-qr")]
+    [Authorize(Policy = "table.ordering-qr")]
+    public Task<QrResponse> OrderingQr(long id, CancellationToken ct) => service.OrderingQrAsync(id, ct);
+
+    [HttpGet("{id:long}/ordering-qr/png")]
+    [Authorize(Policy = "table.ordering-qr")]
+    public async Task<IActionResult> OrderingQrPng(long id, CancellationToken ct) =>
+        File(await service.OrderingQrPngAsync(id, ct), "image/png");
 
     [HttpPost("{id:long}/bill")]
     [Authorize(Policy = "table.bill")]
@@ -34,7 +39,7 @@ public sealed class TableSessionsController(TableSessionService service, IWorksp
 
     [HttpPost("{id:long}/transfer")]
     [Authorize(Policy = "table.transfer")]
-    public Task<IssuedPin> Transfer(long id, TransferRequest request, CancellationToken ct) =>
+    public Task<SessionResponse> Transfer(long id, TransferRequest request, CancellationToken ct) =>
         PublishAsync(service.TransferAsync(id, request.TableId, User.EmployeeId(), ct), id);
 
     [HttpPost("{id:long}/merge")]

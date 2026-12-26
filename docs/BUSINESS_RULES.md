@@ -15,15 +15,15 @@
 
 ## Phase 3 dining and sessions
 
-- An active table must belong to an active area. Staff open an available table and receive a six-digit PIN with a validity of up to 15 minutes. The guest session expiry comes from the restaurant's configured table session duration.
-- The permanent QR code identifies the physical table. Replacing a QR code revokes its previous identifier. Guests who have already joined retain access until their admission expires, is revoked, or their session ends.
-- Incorrect PIN attempts are limited per session across API instances. A session allows up to eight incorrect attempts per one-minute window and up to 100 current guest credentials. A network-level limit also applies to join requests.
-- A transfer keeps the session and admitted guests, puts the source table into cleaning, and issues a fresh PIN for the destination. A merge moves eligible guests to another open session, preserves the source's merge history, and puts the source table into cleaning.
+- An active table must belong to an active area. Opening an available table issues a new ordering QR for that seating. The guest session expiry comes from the restaurant's configured table session duration.
+- The permanent QR code identifies the physical table and opens its read-only menu. Replacing a QR code revokes its previous identifier. Guests who have already joined retain access until their admission expires, is revoked, or their session ends.
+- A session allows up to 100 current guest credentials. A network-level limit applies to join requests.
+- A transfer keeps the session and admitted guests, puts the source table into cleaning, and issues a fresh ordering QR for the destination. A merge moves eligible guests to another open session, preserves the source's merge history, and puts the source table into cleaning.
 - Requesting the bill stops new joins and lets admitted guests view the table session. Expiry ends guest access. Staff explicitly close an expired session before reopening the table, so expiry can never silently settle a future unpaid bill. Closing or cancelling releases the table into cleaning.
 
 ## Phase 4 guest ordering
 
-- Only a current table admission can browse the guest menu and see its own orders and table total. Each admission has its own browser cart. The table bill contains aggregate amounts and an order count. Personal items and notes remain in the individual guest's order history and the staff order workspace.
+- Anyone with the printed QR can browse the read-only menu. A current table admission is required to place an order or view orders and the table total. Each admission has its own browser cart. The table bill contains aggregate amounts and an order count. Personal items and notes remain in the individual guest's order history and the staff order workspace.
 - The server validates catalog availability, variants, modifier groups, quantities and instructions. It rounds the charged unit price and each charge to cents for USD or whole riel for KHR, with midpoints away from zero. Tax and service charge are calculated independently on the subtotal.
 - The first chargeable order fixes the session's pricing terms. Every order retains its own snapshot. Merges preserve these snapshots and allow a common currency.
 - Submission uses a reviewed quote and a guest-scoped idempotency key. The server checks the session and stock while it saves the order. The same key and cart recover an earlier result after a retry.
@@ -53,6 +53,13 @@
 - Low stock means an active tracked product is at or below its reorder level. Inventory shows physical stock, reservations and currently available units. Valuation uses product cost and the on-hand quantity, with missing costs called out.
 - Draft purchases leave balances and costs unchanged. Receiving commits every line once, records who received it, and updates the catalog cost using a quantity-weighted average. When prior cost is unknown, the incoming cost becomes the estimate. Purchases use the restaurant's configured currency at creation. Cancel an unreceived draft if the restaurant currency changes before receiving it.
 - Supplier references are unique among non-cancelled purchases for the supplier. Supplier archiving requires any open drafts to be received or cancelled. Received purchase snapshots preserve supplier and product identity.
+
+## Phase 8 finance and reporting
+
+- Each cashier can have one open shift. Opening and actual closing counts are recorded separately in USD and KHR. The expected balance uses the opening cash, recorded cash in and out, cash sales net of change, cash refunds, and drawer expenses. Cash payments and refunds are attributed to the acting cashier's currently open shift when there is one.
+- Record operating expenses with a category, business date, currency and description. A cash expense from the drawer requires the employee's open shift and sufficient expected cash in that currency. A void records the reason and reverses the drawer movement while that same cashier's shift is open. Closed shift counts and movements are retained for reconciliation.
+- Business days are calculated with the configured restaurant timezone and displayed with inclusive dates. Collections use the date of each payment or refund. Product, category and profit reports recognize sales at checkout. Category grouping uses the product's current assignment.
+- Profit and loss uses discounted merchandise sales, the merchandise share of post-checkout refunds, known snapshotted costs and operating expenses. Cost coverage is shown so staff can identify estimates with missing product costs. Inventory purchases are recorded as stock acquisition. USD and KHR totals are shown separately.
 
 ## Restaurant operations overview
 

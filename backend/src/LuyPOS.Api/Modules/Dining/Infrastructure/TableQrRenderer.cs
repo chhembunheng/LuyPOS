@@ -6,7 +6,12 @@ namespace LuyPOS.Api.Modules.Dining.Infrastructure;
 
 public sealed class TableQrRenderer(IConfiguration configuration, IHostEnvironment environment) : ITableQrRenderer
 {
-    public string PublicUrl(string token)
+    public string PublicUrl(string token) => Url($"/q/{token}");
+    public string OrderingUrl(string token) => Url($"/order/{token}");
+    public byte[] RenderPng(string token) => Render(PublicUrl(token));
+    public byte[] RenderOrderingPng(string token) => Render(OrderingUrl(token));
+
+    private string Url(string path)
     {
         var value = configuration["Dining:PublicOrigin"] ?? (environment.IsDevelopment() ? "http://localhost:3000" : null);
         if (!Uri.TryCreate(value, UriKind.Absolute, out var origin) || string.IsNullOrEmpty(origin.Host) ||
@@ -15,8 +20,8 @@ public sealed class TableQrRenderer(IConfiguration configuration, IHostEnvironme
             origin.AbsoluteUri.Length > 512)
             throw new ConflictException("Configure the restaurant public origin before printing QR codes.");
 
-        return new Uri(origin, $"/q/{token}").AbsoluteUri;
+        return new Uri(origin, path).AbsoluteUri;
     }
 
-    public byte[] RenderPng(string token) => PngByteQRCodeHelper.GetQRCode(PublicUrl(token), QRCodeGenerator.ECCLevel.Q, 10);
+    private static byte[] Render(string url) => PngByteQRCodeHelper.GetQRCode(url, QRCodeGenerator.ECCLevel.Q, 10);
 }

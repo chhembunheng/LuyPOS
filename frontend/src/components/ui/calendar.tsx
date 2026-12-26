@@ -15,27 +15,27 @@ export function Calendar({
   return (
     <DayPicker
       showOutsideDays={showOutsideDays}
-      className={cn("p-3", className)}
+      className={cn("relative p-3", className)}
       classNames={{
         months: "flex flex-col sm:flex-row gap-2",
         month: "flex flex-col gap-4",
         month_caption: "flex justify-center pt-1 relative items-center w-full",
         caption_label: "text-sm font-medium",
-        nav: "flex items-center gap-1",
+        nav: "pointer-events-none absolute inset-x-3 top-3 z-10 flex items-center justify-between",
         button_previous: cn(
           buttonVariants({ variant: "outline" }),
-          "size-7 bg-transparent p-0 opacity-70 hover:opacity-100 absolute left-1",
+          "pointer-events-auto size-7 bg-transparent p-0 opacity-70 hover:opacity-100",
         ),
         button_next: cn(
           buttonVariants({ variant: "outline" }),
-          "size-7 bg-transparent p-0 opacity-70 hover:opacity-100 absolute right-1",
+          "pointer-events-auto size-7 bg-transparent p-0 opacity-70 hover:opacity-100",
         ),
         month_grid: "w-full border-collapse space-x-1",
         weekdays: "flex",
-        weekday: "text-[#7C8495] rounded-md w-8 font-normal text-[0.8rem]",
+        weekday: "text-muted-foreground rounded-md w-8 font-normal text-[0.8rem]",
         week: "flex w-full mt-2",
         day: cn(
-          "relative p-0 text-center text-sm focus-within:relative focus-within:z-20 [&:has([aria-selected])]:bg-[#fff0e5] [&:has([aria-selected].day-range-end)]:rounded-r-md",
+          "relative p-0 text-center text-sm focus-within:relative focus-within:z-20 [&:has([aria-selected])]:bg-accent [&:has([aria-selected].day-range-end)]:rounded-r-md",
           props.mode === "range"
             ? "[&:has(>.day-range-end)]:rounded-r-md [&:has(>.day-range-start)]:rounded-l-md first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md"
             : "[&:has([aria-selected])]:rounded-md",
@@ -44,13 +44,13 @@ export function Calendar({
           buttonVariants({ variant: "ghost" }),
           "size-8 p-0 font-normal aria-selected:opacity-100",
         ),
-        range_start: "day-range-start aria-selected:bg-[#FF843D] aria-selected:text-white",
-        range_end: "day-range-end aria-selected:bg-[#FF843D] aria-selected:text-white",
-        selected: "bg-[#FF843D] text-white hover:bg-[#FF843D] hover:text-white focus:bg-[#FF843D] focus:text-white",
-        today: "bg-[#f1efe6] text-[#182748]",
-        outside: "day-outside text-[#7C8495] opacity-50 aria-selected:text-[#7C8495]",
-        disabled: "text-[#7C8495] opacity-50",
-        range_middle: "aria-selected:bg-[#fff0e5] aria-selected:text-[#182748]",
+        range_start: "day-range-start aria-selected:bg-primary aria-selected:text-white",
+        range_end: "day-range-end aria-selected:bg-primary aria-selected:text-white",
+        selected: "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground",
+        today: "bg-muted text-foreground",
+        outside: "day-outside text-muted-foreground opacity-50 aria-selected:text-muted-foreground",
+        disabled: "text-muted-foreground opacity-50",
+        range_middle: "aria-selected:bg-accent aria-selected:text-foreground",
         hidden: "invisible",
         ...classNames,
       }}

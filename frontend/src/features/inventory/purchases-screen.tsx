@@ -1,5 +1,9 @@
 "use client";
 
+import { displayDate } from "@/lib/dates";
+
+import { Message, useMessages } from "@/features/preferences/provider";
+import { FieldSelect, SelectOption } from "@/components/field-select";
 import type { ColumnDef } from "@tanstack/react-table";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,7 +16,7 @@ import { money, readable, receiptDate } from "@/features/billing/display";
 import { restaurantApi } from "@/features/billing/routes";
 import { can, type EmployeeSession } from "@/features/identity/access";
 import { fetchPagedResource, toDataFetchResult } from "@/lib/data-table-adapter";
-import { InventoryNav, inputClass } from "./navigation";
+import { InventoryNav } from "./navigation";
 import { inventoryRoutes, purchasePage } from "./routes";
 import type { Page, PurchaseHeader } from "./types";
 
@@ -25,6 +29,7 @@ export function PurchasesScreen({
   result: Page<PurchaseHeader>;
   query: string;
 }) {
+  const t = useMessages();
   const router = useRouter();
   const initialParams = useMemo(() => new URLSearchParams(query), [query]);
   const [status, setStatus] = useState(initialParams.get("status") ?? "");
@@ -69,6 +74,7 @@ export function PurchasesScreen({
     {
       accessorKey: "purchaseDate",
       header: ({ column }) => <DataTableColumnHeader column={column} title="Purchase date" />,
+      cell: ({ row }) => displayDate(row.original.purchaseDate),
       size: 140,
     },
     {
@@ -122,7 +128,7 @@ export function PurchasesScreen({
       number: row.number,
       supplierName: row.supplierName,
       reference: row.reference ?? "",
-      purchaseDate: row.purchaseDate,
+      purchaseDate: displayDate(row.purchaseDate),
       status: readable(row.status),
       total: row.total,
       currency: row.currency,
@@ -135,23 +141,22 @@ export function PurchasesScreen({
   return (
     <section className="max-w-7xl space-y-4">
       <header className="flex items-center justify-between gap-2">
-        <h1 className="text-3xl font-semibold">Purchases</h1>
+        <h1 className="text-3xl font-semibold"><Message text="Purchases" /></h1>
         {can(employee, "purchase.create") && (
           <Button asChild>
-            <Link href={inventoryRoutes.newPurchase}>New purchase</Link>
+            <Link href={inventoryRoutes.newPurchase}><Message text="New purchase" /></Link>
           </Button>
         )}
       </header>
       <InventoryNav employee={employee} current={inventoryRoutes.purchases} />
       <div className="flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-sm font-medium">
-          Purchase status
-          <select
-            className={inputClass}
-            aria-label="Purchase status"
+          <Message text="Purchase status" />
+          <FieldSelect
+            aria-label={t("Purchase status")}
             value={status}
-            onChange={(e) => {
-              const next = e.target.value;
+            onValueChange={selectedValue => {
+              const next = selectedValue;
               setStatus(next);
               const url = new URL(window.location.href);
               if (next) url.searchParams.set("status", next);
@@ -160,11 +165,11 @@ export function PurchasesScreen({
               window.history.replaceState(window.history.state, "", `${inventoryRoutes.purchases}${url.search}`);
             }}
           >
-            <option value="">All statuses</option>
-            <option value="DRAFT">Draft</option>
-            <option value="RECEIVED">Received</option>
-            <option value="CANCELLED">Cancelled</option>
-          </select>
+            <SelectOption value=""><Message text="All statuses" /></SelectOption>
+            <SelectOption value="DRAFT"><Message text="Draft" /></SelectOption>
+            <SelectOption value="RECEIVED"><Message text="Received" /></SelectOption>
+            <SelectOption value="CANCELLED"><Message text="Cancelled" /></SelectOption>
+          </FieldSelect>
         </label>
       </div>
       <DataTable<PurchaseHeader, unknown>

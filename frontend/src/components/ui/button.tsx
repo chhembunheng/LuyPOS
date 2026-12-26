@@ -4,15 +4,15 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 export const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#FBCBA7] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-[#FF843D] text-white shadow-xs hover:bg-[#e57230]",
-        secondary: "bg-[#182748] text-white shadow-xs hover:bg-[#2a395c]",
-        outline: "border border-[#dedbd5] bg-white text-[#182748] shadow-xs hover:bg-[#faf9f7] hover:border-[#cfcbc3]",
-        ghost: "text-[#3a4562] hover:bg-[#f4f2ec] hover:text-[#182748]",
-        destructive: "bg-[#dc2626] text-white shadow-xs hover:bg-[#b91c1c]",
+        default: "bg-primary text-primary-foreground shadow-xs hover:bg-primary/85",
+        secondary: "bg-brand text-brand-foreground shadow-xs hover:bg-brand/90",
+        outline: "border border-input bg-card text-foreground shadow-xs hover:bg-accent hover:text-accent-foreground",
+        ghost: "text-foreground hover:bg-accent hover:text-accent-foreground",
+        destructive: "bg-destructive text-destructive-foreground shadow-xs hover:bg-destructive/90",
       },
       size: {
         default: "h-9 px-4 py-2",

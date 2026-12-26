@@ -1,6 +1,6 @@
 # Permissions
 
-OWNER is the protected installation role. It holds all capabilities, can create roles and assign employee access, and retains at least one active holder. STAFF is the built-in starting role. Custom roles are named and edited by an owner. Each employee has one assigned business role and can have individual allow or deny overrides.
+OWNER is the protected installation role. It holds all capabilities, can create roles and assign employee access, and retains at least one active holder. Administrator and Admin roles are protected from editing. STAFF is the editable built-in starting role. An owner can also edit other custom roles. Each employee has one assigned business role. Existing individual grants remain effective until employee access is saved through the role-based workspace.
 
 ```mermaid
 flowchart LR
@@ -31,17 +31,21 @@ The four catalog levels use existing `menus` rows distinguished by `kind`. `menu
 | Service / Dining areas | area.view, area.create, area.update, area.delete |
 | Service / Tables | table.view for the dashboard and details. table.manage for table definitions and idle state. |
 | Service / Table QR | table.qr.view for preview, download and print. table.qr.rotate to replace the public identifier. |
-| Service / Session actions | table.open, table.pin, table.bill, table.close, table.transfer, table.merge, table.clean |
+| Service / Session actions | table.open, table.pin (show ordering QR), table.bill, table.close, table.transfer, table.merge, table.clean |
 | Service / Orders | order.view for the queue, details and history. order.confirm, order.reject, order.cancel and order.serve gate individual actions. |
 | Service / Kitchen and Bar | kitchen.view, kitchen.prepare, kitchen.ready, bar.view, bar.prepare, bar.ready. |
 | Service / Waiter | service.view, service.acknowledge, service.complete and service.cancel. Ready items and serving also use order.serve. |
 | Finance / Payments | payment.view for invoice history, detail and receipts. payment.create issues invoices and records payments. payment.khqr confirms manual KHQR with payment.create. payment.refund allows refund quotes and records. |
 | Finance / Discounts | discount.apply allows invoice discounts when the employee can issue the invoice. |
+| Finance / Expenses | expense.view for expense history. expense.manage additionally permits recording and voiding expenses. |
+| Finance / Cashier shifts | shift.view for own shift history and drawer entries. shift.open, shift.cash and shift.close gate changes to the employee's own shift. shift.all extends list, detail and report access to other employees. |
+| Finance / Reports | report.view opens the reports workspace. report.revenue enables sales, products, categories, employee collections, payment mix and refunds. Profit and loss requires report.revenue and report.profit. Other reports use the matching inventory.view, expense.view, order.view or shift.view grant. report.export additionally enables Excel and the print/PDF view. |
+| Dashboard | dashboard.view opens the dashboard. Revenue, profit, expense and inventory grants control the corresponding metrics. product.cost.view controls inventory valuation. |
 | Cashier POS | table.view plus order.create, order.update or payment.view opens the workspace. Existing table actions open, request the bill and check out a paid table. order.create and order.update gate manual orders and pending manual revisions respectively. |
 | Stock / Inventory | inventory.view for balances, low-stock alerts and movement history. inventory.manage for adjustments and positive DIRECT opening quantities. product.cost.view for inventory valuation. |
 | Stock / Suppliers | supplier.view, supplier.create, supplier.update and supplier.archive. |
 | Stock / Purchases | purchase.view, purchase.create, purchase.update, purchase.receive and purchase.cancel. Purchase access includes vendor unit costs. |
-| Later workspaces | Permissions are grouped for finance, reports and audit. |
+| Later workspaces | Audit log access uses audit.view. |
 
 Role owners grant each catalog action through **Roles and permissions**. Variant access includes the minimal product identity needed to select a parent. Product access includes the active assignment names needed in the product editor. Definition endpoints and cost fields require their corresponding permission.
 
@@ -53,8 +57,8 @@ Preparation staff need both the relevant page or action grant and a station assi
 
 The new KHQR action starts disabled in production. Save an enabled KHQR method in **Restaurant settings** to make the action assignable. In other environments the action is assignable from startup. The restaurant's enabled methods control accepted tenders in every environment.
 
-New Suppliers and Purchases pages and actions start disabled in production. An owner can enable the desired capabilities in **Roles and permissions** and then assign the enabled actions to staff roles. They are available for assignment on first startup in other environments.
+New Suppliers, Purchases, Cashier shifts and report export capabilities start disabled in production. An owner can enable the desired capabilities in **Roles and permissions** and then assign the enabled actions to staff roles. They are available for assignment on first startup in other environments.
 
 Owner-only actions also include role assignment, password reset, allowing a deactivated user to sign in again, legacy enrollment, and modifying owner accounts. A last-owner check protects deactivation and demotion.
 
-Cashier, Waiter, Kitchen, Bartender, Inventory Staff and Manager are preset permission collections. Owners can apply multiple presets to an employee's overrides and adjust the resulting grants. A custom role can be reused across employees, with role-level edits inherited live.
+Cashier, Waiter, Kitchen, Bartender, Inventory Staff and Manager are preset permission collections supported by the API. The employee workspace assigns one reusable role, with role-level permission edits inherited live.

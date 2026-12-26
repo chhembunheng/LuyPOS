@@ -80,6 +80,36 @@ public sealed partial class RestaurantApiTests : IAsyncLifetime
     }
 
     [PostgresFact]
+    public async Task Staff_and_custom_roles_can_be_edited_but_owner_and_administrator_are_protected()
+    {
+        using var owner = await LoginAsync(Owner, OwnerPassword);
+        var roles = (await owner.GetFromJsonAsync<RoleSummary[]>("/api/roles"))!;
+        Assert.True(Assert.Single(roles, role => role.Code == "OWNER").IsProtected);
+        var staff = Assert.Single(roles, role => role.Code == "STAFF");
+        Assert.True(staff.IsBuiltIn);
+        Assert.False(staff.IsProtected);
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.PutAsJsonAsync("/api/roles/OWNER",
+            new RoleRequest("Owner", ["dashboard.view"]))).StatusCode);
+
+        var update = await owner.PutAsJsonAsync("/api/roles/STAFF", new RoleRequest("Staff", ["dashboard.view", "table.view"]));
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+        var updated = (await update.Content.ReadFromJsonAsync<RoleSummary>())!;
+        Assert.Equal(new[] { "dashboard.view", "table.view" }, updated.Permissions);
+        var password = NewPassword();
+        Assert.Equal(HttpStatusCode.Created, (await owner.PostAsJsonAsync("/api/employees",
+            new EmployeeCreateRequest("table-staff", "table-staff@example.test", password, "STAFF", []))).StatusCode);
+        using var assignedStaff = await LoginAsync("table-staff", password);
+        Assert.Equal(HttpStatusCode.OK, (await assignedStaff.GetAsync("/api/tables")).StatusCode);
+
+        var administrator = await owner.PostAsJsonAsync("/api/roles", new RoleRequest("Administrator", ["dashboard.view"]));
+        Assert.Equal(HttpStatusCode.Created, administrator.StatusCode);
+        var protectedRole = (await administrator.Content.ReadFromJsonAsync<RoleSummary>())!;
+        Assert.True(protectedRole.IsProtected);
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.PutAsJsonAsync($"/api/roles/{protectedRole.Code}",
+            new RoleRequest("Unprotected", ["table.view"]))).StatusCode);
+    }
+
+    [PostgresFact]
     public async Task Settings_validate_fields_and_reject_stale_updates()
     {
         using var owner = await LoginAsync(Owner, OwnerPassword);
@@ -91,12 +121,14 @@ public sealed partial class RestaurantApiTests : IAsyncLifetime
         var save = await owner.PutAsJsonAsync("/api/settings", options with
         {
             NameEn = "Market Cafe", NameKh = "ហាងកាហ្វេ", UsdToKhrRate = 4150.25m,
-            Currency = "KHR", DefaultLanguage = "km", AutoConfirmOrders = true
+            Currency = "KHR", DefaultLanguage = "zh", EnabledLanguages = ["en", "km", "zh"], AutoConfirmOrders = true
         });
         Assert.Equal(HttpStatusCode.OK, save.StatusCode);
         var updated = (await save.Content.ReadFromJsonAsync<SettingsRequest>())!;
         Assert.NotEqual(options.Version, updated.Version);
         Assert.Equal("ហាងកាហ្វេ", updated.NameKh);
+        Assert.Equal("zh", updated.DefaultLanguage);
+        Assert.Equal(new[] { "en", "km", "zh" }, updated.EnabledLanguages);
         Assert.Equal(HttpStatusCode.Conflict, (await owner.PutAsJsonAsync("/api/settings", options)).StatusCode);
         Assert.Equal(4150.25m, (await owner.GetFromJsonAsync<SettingsRequest>("/api/settings"))!.UsdToKhrRate);
     }

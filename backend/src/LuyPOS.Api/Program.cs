@@ -5,6 +5,8 @@ using LuyPOS.Api.Modules.Billing.Application;
 using LuyPOS.Api.Modules.Billing.Infrastructure;
 using LuyPOS.Api.Modules.Inventory.Application;
 using LuyPOS.Api.Modules.Inventory.Infrastructure;
+using LuyPOS.Api.Modules.Finance.Application;
+using LuyPOS.Api.Modules.Finance.Infrastructure;
 using LuyPOS.Api.Modules.Catalog.Application;
 using LuyPOS.Api.Modules.Catalog.Infrastructure;
 using LuyPOS.Api.Modules.Dining.Application;
@@ -79,6 +81,12 @@ public partial class Program
         builder.Services.AddScoped<ITableSettlement>(services => services.GetRequiredService<BillingRepository>());
         builder.Services.AddScoped<IPaymentProvider, ManualPaymentProvider>();
         builder.Services.AddScoped<BillingService>();
+        builder.Services.AddScoped<FinanceRepository>();
+        builder.Services.AddScoped<IFinanceRepository>(services => services.GetRequiredService<FinanceRepository>());
+        builder.Services.AddScoped<ICashTenderJournal>(services => services.GetRequiredService<FinanceRepository>());
+        builder.Services.AddScoped<IReportRepository, ReportRepository>();
+        builder.Services.AddScoped<FinanceService>();
+        builder.Services.AddScoped<ReportService>();
         builder.Services.AddScoped<InventoryRepository>();
         builder.Services.AddScoped<IStockLedger>(services => services.GetRequiredService<InventoryRepository>());
         builder.Services.AddScoped<IInventoryRepository>(services => services.GetRequiredService<InventoryRepository>());
@@ -145,6 +153,9 @@ public partial class Program
             options.AddPolicy("table.areas", policy => policy.RequireAssertion(context =>
                 context.User.HasClaim(claim => claim.Type == PermissionCatalog.Claim &&
                     claim.Value is "table.view" or "table.manage")));
+            options.AddPolicy("table.ordering-qr", policy => policy.RequireAssertion(context =>
+                context.User.HasClaim(claim => claim.Type == PermissionCatalog.Claim &&
+                    claim.Value is "table.open" or "table.pin" or "table.transfer")));
             options.AddPolicy("table.targets", policy => policy.RequireAssertion(context =>
                 context.User.HasClaim(claim => claim.Type == PermissionCatalog.Claim &&
                     claim.Value is "table.transfer" or "table.merge")));

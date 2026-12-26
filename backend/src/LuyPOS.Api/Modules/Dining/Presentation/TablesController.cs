@@ -72,6 +72,6 @@ public sealed class TablesController(DiningSetupService service, TableSessionSer
 
     [HttpPost("{id:long}/sessions")]
     [Authorize(Policy = "table.open")]
-    public async Task<ActionResult<IssuedPin>> Open(long id, CancellationToken ct) =>
+    public async Task<ActionResult<SessionResponse>> Open(long id, CancellationToken ct) =>
         StatusCode(StatusCodes.Status201Created, await sessions.OpenAsync(id, User.EmployeeId(), ct));
 }

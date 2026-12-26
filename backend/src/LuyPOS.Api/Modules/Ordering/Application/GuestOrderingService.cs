@@ -33,15 +33,30 @@ public sealed class GuestOrderingService(IDiningRepository dining, IOrderReposit
     {
         var settings = await repository.SettingsAsync(ct);
         var terms = await repository.SessionTermsAsync(session.Id, ct) ?? settings.Terms;
+        var (categories, products, total) = await ReadMenuAsync(query, ct);
+        return new RestaurantMenu(cartKey, settings.NameEn, settings.NameKh, settings.LogoUrl, settings.DefaultLanguage,
+            settings.EnabledLanguages, terms.Currency, session.Table.Number, session.Status.ToString(),
+            categories, products, query.Page, MenuPageSize, total);
+    }
+
+    public async Task<PublicRestaurantMenu> PublicMenuAsync(string token, MenuQuery query, CancellationToken ct)
+    {
+        var table = await dining.PublicTableAsync(token, ct) ?? throw new NotFoundException("This table QR code is unavailable.");
+        var settings = await repository.SettingsAsync(ct);
+        var (categories, products, total) = await ReadMenuAsync(query, ct);
+        return new PublicRestaurantMenu(settings.NameEn, settings.NameKh, settings.LogoUrl, settings.DefaultLanguage,
+            settings.EnabledLanguages, settings.Terms.Currency, table.Number, categories, products, query.Page, MenuPageSize, total);
+    }
+
+    private async Task<(MenuCategory[] Categories, MenuItem[] Products, int Total)> ReadMenuAsync(MenuQuery query, CancellationToken ct)
+    {
         var categories = await repository.CategoriesAsync(ct);
         var page = await repository.PageMenuAsync(query, MenuPageSize, ct);
         var options = await repository.OptionsAsync(page.Items, ct);
         var reserved = await ReservationsAsync(page.Items, ct);
         var hasVariants = options.Variants.Select(x => x.ProductId).ToHashSet();
         var products = page.Items.Select(x => ToMenuItem(x, reserved, hasVariants.Contains(x.Id))).ToArray();
-        return new RestaurantMenu(cartKey, settings.NameEn, settings.NameKh, settings.LogoUrl, settings.DefaultLanguage,
-            settings.EnabledLanguages, terms.Currency, session.Table.Number, session.Status.ToString(),
-            categories, products, query.Page, MenuPageSize, page.Total);
+        return (categories, products, page.Total);
     }
 
     public async Task<MenuProduct> ProductAsync(long guestId, long id, CancellationToken ct)

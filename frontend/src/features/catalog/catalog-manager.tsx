@@ -1,18 +1,24 @@
 "use client";
 
+import { Message, useMessages } from "@/features/preferences/provider";
+import { FieldSelect, SelectOption } from "@/components/field-select";
 import type { ColumnDef } from "@tanstack/react-table";
 import axios from "axios";
+import { Filter, Pencil, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { ConfirmActionDialog, type ActionConfirmation } from "@/components/confirm-action-dialog";
+import { RowActions } from "@/components/row-actions";
 import { DataTable, type DataFetchParams } from "@/components/data-table/data-table";
 import { DataTableColumnHeader } from "@/components/data-table/column-header";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { can, type EmployeeSession } from "@/features/identity/access";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { createSelectionColumn, fetchPagedResource, toDataFetchResult } from "@/lib/data-table-adapter";
-import { selectStyle } from "./catalog-fields";
 import type { CatalogPage } from "./types";
 
 type Editor<T> = { item?: T };
@@ -38,12 +44,15 @@ export function CatalogManager<T extends { id: number; name: string; isActive: b
   columns?: ColumnDef<T, unknown>[];
   exportConfig?: CatalogExportConfig<T>;
   renderFields: (item?: T) => ReactNode; toPayload: (form: FormData) => object;
-  extraActions?: (item: T) => ReactNode; filters?: ReactNode; scope?: { key: string; value: number };
+  extraActions?: (item: T) => ReactNode; filters?: (values: Record<string, string>) => ReactNode; scope?: { key: string; value: number };
 }) {
   const router = useRouter();
+  const t = useMessages();
+  const singular = t(itemLabel[0].toUpperCase() + itemLabel.slice(1));
   const [editor, setEditor] = useState<Editor<T> | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmation, setConfirmation] = useState<ActionConfirmation | null>(null);
   const [mutationVersion, setMutationVersion] = useState(0);
 
   const initialParams = useMemo(() => new URLSearchParams(query), [query]);
@@ -56,21 +65,22 @@ export function CatalogManager<T extends { id: number; name: string; isActive: b
     return initial;
   });
 
-  async function run(action: () => Promise<unknown>, message: string) {
+  const run = useCallback(async (action: () => Promise<unknown>, message: string) => {
     setBusy(true);
     setNotice(null);
     try {
       await action();
       setEditor(null);
+      setConfirmation(null);
       setNotice({ text: message, error: false });
       setMutationVersion((v) => v + 1);
       router.refresh();
     } catch (error) {
-      setNotice({ text: getApiErrorMessage(error, `Unable to save the ${itemLabel}.`), error: true });
+      setNotice({ text: getApiErrorMessage(error, t("Unable to save {item}.", { item: singular })), error: true });
     } finally {
       setBusy(false);
     }
-  }
+  }, [singular, router, t]);
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -79,28 +89,50 @@ export function CatalogManager<T extends { id: number; name: string; isActive: b
     const target = `/api/restaurant/${resource}`;
     void run(
       () => (editor.item ? axios.put(`${target}/${editor.item.id}`, data) : axios.post(target, data)),
-      `${itemLabel[0].toUpperCase()}${itemLabel.slice(1)} saved.`,
+      t("Saved {item}.", { item: singular }),
     );
   }
 
   const remove = useCallback((item: T) => {
-    if (!window.confirm(`Delete ${item.name}?`)) return;
-    void run(() => axios.delete(`/api/restaurant/${resource}/${item.id}`), `${item.name} was deleted.`);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resource]);
+    setNotice(null);
+    setConfirmation({
+      title: t("Delete {name}?", { name: item.name }),
+      description: t("This removes the {item} from the catalog.", { item: singular }),
+      label: "Delete",
+      confirm: () => void run(() => axios.delete(`/api/restaurant/${resource}/${item.id}`), t("Deleted {name}.", { name: item.name })),
+    });
+  }, [singular, resource, run, t]);
 
-  const bulkRemove = useCallback((rows: T[], resetSelection: () => void) => {
+  function bulkRemove(rows: T[], resetSelection: () => void) {
     if (!rows.length) return;
-    if (!window.confirm(`Delete ${rows.length} selected ${itemLabel}${rows.length === 1 ? "" : "s"}?`)) return;
-    void run(
-      async () => {
-        await Promise.all(rows.map((row) => axios.delete(`/api/restaurant/${resource}/${row.id}`)));
-        resetSelection();
+    setNotice(null);
+    setConfirmation({
+      title: t("Delete {count} selected {item}?", { count: rows.length, item: singular }),
+      description: "Each selected record will be removed from the catalog.",
+      label: t("Delete {count}", { count: rows.length }),
+      confirm: async () => {
+        setBusy(true);
+        setNotice(null);
+        try {
+          const results = await Promise.allSettled(rows.map(row => axios.delete(`/api/restaurant/${resource}/${row.id}`)));
+          const deleted = results.filter(result => result.status === "fulfilled").length;
+          const failed = results.find(result => result.status === "rejected");
+          if (deleted) {
+            resetSelection();
+            setConfirmation(null);
+            setMutationVersion(version => version + 1);
+            router.refresh();
+          }
+          setNotice(failed ? {
+            text: `${t("{count} of {total} deleted.", { count: deleted, total: rows.length })} ${getApiErrorMessage(failed.reason, t("The remaining records could not be deleted."))}`,
+            error: true,
+          } : { text: t("Deleted {count} selected records.", { count: rows.length }), error: false });
+        } finally {
+          setBusy(false);
+        }
       },
-      `${rows.length} ${itemLabel}${rows.length === 1 ? "" : "s"} deleted.`,
-    );
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resource, itemLabel]);
+    });
+  }
 
   const applyFilters = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -169,48 +201,41 @@ export function CatalogManager<T extends { id: number; name: string; isActive: b
         header: ({ column }) => <DataTableColumnHeader column={column} title="Availability" />,
         cell: ({ row }) => (
           <Badge variant={row.original.isActive ? "success" : "secondary"}>
-            {row.original.isActive ? "Available" : "Unavailable"}
+            <Message text={row.original.isActive ? "Available" : "Unavailable"} />
           </Badge>
         ),
         size: 130,
       },
       {
         id: "actions",
-        header: () => <div className="text-right">Actions</div>,
+        header: () => <div className="text-right"><Message text="Actions" /></div>,
         cell: ({ row }) => {
           const item = row.original;
+          const extra = extraActions?.(item);
+          if (!canUpdate && !canDelete && !extra) return null;
+
           return (
-            <div className="flex flex-wrap items-center justify-end gap-1.5">
-              {canUpdate && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => {
-                    setNotice(null);
-                    setEditor({ item });
-                  }}
-                >
-                  Edit
-                </Button>
-              )}
-              {extraActions?.(item)}
-              {canDelete && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => remove(item)}
-                >
-                  Delete
-                </Button>
-              )}
+            <div className="flex justify-end">
+              <RowActions name={item.name} disabled={busy}>
+                {canUpdate && (
+                  <DropdownMenuItem onSelect={() => { setNotice(null); setEditor({ item }); }}>
+                    <Pencil aria-hidden="true" /> <Message text="Edit" />
+                  </DropdownMenuItem>
+                )}
+                {extra}
+                {canDelete && <>
+                  {(canUpdate || extra) && <DropdownMenuSeparator />}
+                  <DropdownMenuItem variant="destructive" onSelect={() => remove(item)}>
+                    <Trash2 aria-hidden="true" /> <Message text="Delete" />
+                  </DropdownMenuItem>
+                </>}
+              </RowActions>
             </div>
           );
         },
         enableSorting: false,
         enableHiding: false,
-        size: 220,
+        size: 84,
       },
     ];
   }, [customColumns, headers, cells, canUpdate, canDelete, busy, extraActions, remove]);
@@ -245,58 +270,59 @@ export function CatalogManager<T extends { id: number; name: string; isActive: b
   return (
     <section className="max-w-7xl space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-semibold">{title}</h1>
+        <h1 className="text-3xl font-semibold">{t(title)}</h1>
         {can(session, `${permission}.create`) && (
           <Button disabled={busy} onClick={() => { setNotice(null); setEditor({}); }}>
-            Add {itemLabel}
+            <Plus aria-hidden="true" /> {t("Add {item}", { item: singular })}
           </Button>
         )}
       </header>
 
-      <form onSubmit={applyFilters} className="flex flex-wrap items-end gap-3" key={query}>
+      <form onSubmit={applyFilters} className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3" key={JSON.stringify(filterParams)}>
         <label className="grid gap-1 text-sm font-medium">
-          Availability
-          <select
+          <Message text="Availability" />
+          <FieldSelect
             name="active"
-            className={selectStyle}
             defaultValue={filterParams.active ?? ""}
           >
-            <option value="">All</option>
-            <option value="true">Available</option>
-            <option value="false">Unavailable</option>
-          </select>
+            <SelectOption value=""><Message text="All" /></SelectOption>
+            <SelectOption value="true"><Message text="Available" /></SelectOption>
+            <SelectOption value="false"><Message text="Unavailable" /></SelectOption>
+          </FieldSelect>
         </label>
-        {filters}
-        <Button variant="outline" type="submit">Apply filters</Button>
+        {filters?.(filterParams)}
+        <Button variant="outline" type="submit" className="h-10"><Filter aria-hidden="true" /> <Message text="Apply filters" /></Button>
         {Object.keys(filterParams).length > 0 && (
           <Button variant="ghost" type="button" onClick={resetAllFilters}>
-            Clear filters
+            <Message text="Clear filters" />
           </Button>
         )}
       </form>
 
-      {editor && (
-        <form
-          onSubmit={save}
-          className="rounded-lg border border-slate-200 bg-white p-5"
-          key={editor.item?.id ?? "create"}
-        >
-          <h2 className="text-lg font-semibold">
-            {editor.item ? `Edit ${editor.item.name}` : `Add ${itemLabel}`}
-          </h2>
-          <fieldset disabled={busy} className="mt-4 grid gap-4 sm:grid-cols-2">
-            {renderFields(editor.item)}
-            <div className="flex gap-2 sm:col-span-2">
-              <Button type="submit">{busy ? "Saving…" : "Save"}</Button>
-              <Button type="button" variant="outline" onClick={() => setEditor(null)}>
-                Cancel
-              </Button>
-            </div>
-          </fieldset>
-        </form>
-      )}
+      <Dialog open={editor !== null} onOpenChange={open => { if (!open && !busy) setEditor(null); }}>
+        {editor && (
+          <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl" aria-describedby={undefined}>
+            <DialogHeader>
+              <DialogTitle>{editor.item ? t("Edit {name}", { name: editor.item.name }) : t("Add {item}", { item: singular })}</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={save} key={editor.item?.id ?? "create"}>
+              {notice?.error && <Alert className="mb-3" role="alert" variant="destructive">{notice.text}</Alert>}
+              <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
+                {renderFields(editor.item)}
+                <div className="flex justify-end gap-2 sm:col-span-2">
+                  <Button type="button" variant="outline" onClick={() => setEditor(null)}><Message text="Cancel" /></Button>
+                  <Button type="submit"><Message text={busy ? "Saving…" : "Save"} /></Button>
+                </div>
+              </fieldset>
+            </form>
+          </DialogContent>
+        )}
+      </Dialog>
 
-      {notice && (
+      <ConfirmActionDialog confirmation={confirmation} busy={busy}
+        error={notice?.error ? notice.text : undefined} onClose={() => setConfirmation(null)} />
+
+      {notice && !editor && !confirmation && (
         <Alert role={notice.error ? "alert" : "status"} variant={notice.error ? "destructive" : "success"}>
           {notice.text}
         </Alert>
@@ -322,7 +348,7 @@ export function CatalogManager<T extends { id: number; name: string; isActive: b
               disabled={busy}
               onClick={() => bulkRemove(selectedRows, resetSelection)}
             >
-              Delete ({totalSelectedCount})
+              <Trash2 aria-hidden="true" /> {t("Delete ({count})", { count: totalSelectedCount })}
             </Button>
           ) : null
         }
@@ -333,7 +359,7 @@ export function CatalogManager<T extends { id: number; name: string; isActive: b
           enableKeyboardNavigation: true,
           manualSorting: false,
           defaultPageSize: result.pageSize || 25,
-          searchPlaceholder: `Search ${title.toLowerCase()}...`,
+          searchPlaceholder: t("Search {name}…", { name: t(title) }),
         }}
       />
     </section>

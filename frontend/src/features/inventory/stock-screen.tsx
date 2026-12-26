@@ -1,5 +1,11 @@
 "use client";
 
+import { Checkbox } from "@/components/ui/checkbox";
+import { Message } from "@/features/preferences/provider";
+import { History, SlidersHorizontal } from "lucide-react";
+import { RowActions } from "@/components/row-actions";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { FieldSelect, SelectOption } from "@/components/field-select";
 import type { ColumnDef } from "@tanstack/react-table";
 import axios from "axios";
 import Link from "next/link";
@@ -77,10 +83,10 @@ export function StockScreen({ employee, result, query }: { employee: EmployeeSes
                   {item.name}
                   {item.nameKh && <span className="ms-2" lang="km">{item.nameKh}</span>}
                 </span>
-                {item.lowStock && <Badge variant="warning">Low stock</Badge>}
-                {!item.isActive && <Badge variant="secondary">Inactive</Badge>}
+                {item.lowStock && <Badge variant="warning"><Message text="Low stock" /></Badge>}
+                {!item.isActive && <Badge variant="secondary"><Message text="Inactive" /></Badge>}
               </div>
-              <small className="block font-mono text-xs text-[#647084]">{item.sku}</small>
+              <small className="block font-mono text-xs text-muted-foreground">{item.sku}</small>
             </div>
           );
         },
@@ -129,29 +135,20 @@ export function StockScreen({ employee, result, query }: { employee: EmployeeSes
     }
     cols.push({
       id: "actions",
-      header: () => <div className="text-right">Actions</div>,
+      header: () => <div className="text-right"><Message text="Actions" /></div>,
       cell: ({ row }) => (
-        <div className="flex flex-wrap justify-end gap-1.5">
-          <Button asChild size="sm" variant="outline">
-            <Link href={movementPage(row.original.id)}>History</Link>
-          </Button>
-          {canManage && (
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => {
-                setSuccess("");
-                setSelected(row.original);
-              }}
-            >
-              Adjust stock
-            </Button>
-          )}
+        <div className="flex justify-end">
+          <RowActions name={row.original.name}>
+            <DropdownMenuItem asChild><Link href={movementPage(row.original.id)}><History aria-hidden="true" /> <Message text="History" /></Link></DropdownMenuItem>
+            {canManage && <DropdownMenuItem onSelect={() => { setSuccess(""); setSelected(row.original); }}>
+              <SlidersHorizontal aria-hidden="true" /> <Message text="Adjust stock" />
+            </DropdownMenuItem>}
+          </RowActions>
         </div>
       ),
       enableSorting: false,
       enableHiding: false,
-      size: 210,
+      size: 84,
     });
     return cols;
   }, [canCost, canManage, result.currency]);
@@ -203,44 +200,42 @@ export function StockScreen({ employee, result, query }: { employee: EmployeeSes
   }), [canCost]);
 
   return <section className="max-w-7xl space-y-4">
-    <h1 className="text-3xl font-semibold">Inventory</h1>
+    <h1 className="text-3xl font-semibold"><Message text="Inventory" /></h1>
     <InventoryNav employee={employee} current={inventoryRoutes.stock} />
     <div className="flex flex-wrap gap-3">
-      <Link className="rounded-lg border bg-white px-4 py-3 hover:border-orange-400" href={`${inventoryRoutes.stock}?lowStock=true`}>
-        <span className="block text-sm text-slate-600">At or below reorder level</span>
-        <strong className="text-xl">{result.lowStockCount} products</strong>
+      <Link className="rounded-lg border bg-card px-4 py-3 hover:border-ring" href={`${inventoryRoutes.stock}?lowStock=true`}>
+        <span className="block text-sm text-muted-foreground"><Message text="At or below reorder level" /></span>
+        <strong className="text-xl">{result.lowStockCount} <Message text="products" /></strong>
       </Link>
-      {canCost && <div className="rounded-lg border bg-white px-4 py-3">
-        <span className="block text-sm text-slate-600">Tracked stock value</span>
+      {canCost && <div className="rounded-lg border bg-card px-4 py-3">
+        <span className="block text-sm text-muted-foreground"><Message text="Tracked stock value" /></span>
         <strong className="text-xl">{money(result.trackedValue!, result.currency)}</strong>
-        {!!result.uncostedCount && <p className="text-sm">{result.uncostedCount} stocked products have no known cost.</p>}
+        {!!result.uncostedCount && <p className="text-sm">{result.uncostedCount} <Message text="stocked products have no known cost." /></p>}
       </div>}
     </div>
     {success && <Alert variant="success" role="status">{success}</Alert>}
     <div className="flex flex-wrap items-center gap-4">
       <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={lowStock}
-          onChange={(e) => {
-            const next = e.target.checked;
+          onCheckedChange={checkedValue => {
+            const next = (checkedValue === true);
             setLowStock(next);
             updateFilterUrl(next, includeInactive);
           }}
         />
-        Low stock only
+        <Message text="Low stock only" />
       </label>
       <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={includeInactive}
-          onChange={(e) => {
-            const next = e.target.checked;
+          onCheckedChange={checkedValue => {
+            const next = (checkedValue === true);
             setIncludeInactive(next);
             updateFilterUrl(lowStock, next);
           }}
         />
-        Include inactive
+        <Message text="Include inactive" />
       </label>
     </div>
     {selected && <AdjustmentForm key={selected.id} product={result.items.find(item => item.id === selected.id) ?? selected}
@@ -304,24 +299,24 @@ function AdjustmentForm({ product, onClose, onSaved }: { product: StockRow; onCl
     } finally { setBusy(false); }
   }
 
-  return <form className="grid gap-3 rounded-lg border border-orange-300 bg-white p-4" onSubmit={submit}>
-    <div><h2 className="font-semibold">Adjust {product.name}</h2>
-      <p className="text-sm text-slate-600">{product.quantityOnHand} on hand · {product.reserved} reserved</p></div>
+  return <form className="grid gap-3 rounded-lg border border-warning-border bg-card p-4" onSubmit={submit}>
+    <div><h2 className="font-semibold"><Message text="Adjust" /> {product.name}</h2>
+      <p className="text-sm text-muted-foreground">{product.quantityOnHand} <Message text="on hand ·" /> {product.reserved} <Message text="reserved" /></p></div>
     {error && <Alert variant="destructive" role="alert">{error}</Alert>}
     <fieldset disabled={busy || uncertain} className="grid gap-3 md:grid-cols-3">
-      <label className="grid gap-1 text-sm">Movement
-        <select className={inputClass} value={kind} onChange={event => setKind(event.target.value)}>
-          <option value="STOCK_IN">Stock in</option><option value="STOCK_OUT">Stock out</option>
-          <option value="COUNT_CHANGE">Count adjustment (+ or −)</option><option value="DAMAGE">Damage</option><option value="EXPIRED">Expired</option>
-        </select></label>
-      <label className="grid gap-1 text-sm">Quantity<input type="number" className={inputClass} required
+      <label className="grid gap-1 text-sm"><Message text="Movement" />
+        <FieldSelect value={kind} onValueChange={selectedValue => setKind(selectedValue)}>
+          <SelectOption value="STOCK_IN"><Message text="Stock in" /></SelectOption><SelectOption value="STOCK_OUT"><Message text="Stock out" /></SelectOption>
+          <SelectOption value="COUNT_CHANGE"><Message text="Count adjustment (+ or −)" /></SelectOption><SelectOption value="DAMAGE"><Message text="Damage" /></SelectOption><SelectOption value="EXPIRED"><Message text="Expired" /></SelectOption>
+        </FieldSelect></label>
+      <label className="grid gap-1 text-sm"><Message text="Quantity" /><input type="number" className={inputClass} required
         min={kind === "COUNT_CHANGE" ? -2147483647 : 1} max={2147483647} step={1} value={quantity}
         onChange={event => setQuantity(event.target.value)} /></label>
-      <label className="grid gap-1 text-sm">Reason<input className={inputClass} maxLength={300} required value={reason} onChange={event => setReason(event.target.value)} /></label>
+      <label className="grid gap-1 text-sm"><Message text="Reason" /><input className={inputClass} maxLength={300} required value={reason} onChange={event => setReason(event.target.value)} /></label>
     </fieldset>
     <div className="flex gap-2">
       <Button type="submit" disabled={busy || Number(quantity) === 0 || !reason.trim()}>{uncertain ? "Retry adjustment" : "Record adjustment"}</Button>
-      <Button type="button" disabled={busy || uncertain} variant="outline" onClick={onClose}>Cancel</Button>
+      <Button type="button" disabled={busy || uncertain} variant="outline" onClick={onClose}><Message text="Cancel" /></Button>
     </div>
   </form>;
 }
