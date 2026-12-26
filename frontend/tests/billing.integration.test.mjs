@@ -40,6 +40,8 @@ test("cashier confirms, splits, prints and checks out a manual order through the
   const create = async (path, body, code = 201) => (await post("/api/restaurant/" + path, body, owner, code)).json();
   const area = await create("dining-areas", { name: "Cashier area " + suffix, displayOrder: 0 });
   const table = await create("tables", { diningAreaId: area.id, number: "P" + suffix, displayName: "Counter table", seatCapacity: 4 });
+  const terrace = await create("dining-areas", { name: "Terrace " + suffix, displayOrder: 1 });
+  const available = await create("tables", { diningAreaId: terrace.id, number: "T" + suffix, displayName: "Terrace table", seatCapacity: 2 });
   const seat = await create("tables/" + table.id + "/sessions", {});
   const qr = await (await request("/api/restaurant/table-sessions/" + seat.id + "/ordering-qr", "GET", undefined, owner)).json();
   const guestLogin = await post("/api/guest/seatings/" + new URL(qr.url).pathname.split("/").at(-1) + "/join", undefined, undefined, 201);
@@ -54,7 +56,11 @@ test("cashier confirms, splits, prints and checks out a manual order through the
   const posMarkup = await pos.text();
   assert.match(posMarkup, /Cashier POS/);
   assert.match(posMarkup, /Choose a table/);
-  assert.match(posMarkup, /<button[^>]*aria-pressed="false"[^>]*>(?:(?!<\/button>)[\s\S])*?Fullscreen<\/button>/);
+  assert.match(posMarkup, /role="group" aria-label="Dining area"/);
+  assert.match(posMarkup, new RegExp(`<h3[^>]*>Terrace ${suffix}</h3>`));
+  assert.match(posMarkup, new RegExp(`aria-label="Table ${table.number}, Occupied, 4 seats"`));
+  assert.match(posMarkup, new RegExp(`aria-label="Table ${available.number}, Available, 2 seats"`));
+  assert.match(posMarkup, /<button[^>]*aria-label="Fullscreen"[^>]*aria-pressed="false"/);
   const items = [{ productId: product.id, variantId: null, quantity: 2, modifierIds: [], instructions: "Warm only" }];
   const root = "pos/sessions/" + seat.id;
   const quote = await create(root + "/quote", { items }, 200);

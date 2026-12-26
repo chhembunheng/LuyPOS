@@ -1,6 +1,6 @@
 "use client";
 
-import { Message } from "@/features/preferences/provider";
+import { Message, useMessages } from "@/features/preferences/provider";
 import { FieldSelect, SelectOption } from "@/components/field-select";
 import type { ColumnDef } from "@tanstack/react-table";
 import axios from "axios";
@@ -14,12 +14,13 @@ import { DataTable, type DataFetchParams } from "@/components/data-table/data-ta
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { fetchPagedResource, toDataFetchResult } from "@/lib/data-table-adapter";
 import { can, type EmployeeSession } from "./access";
-import { applyPresets, type Employee, type EmployeePage, type PermissionOptions } from "./employee-types";
+import { roleAccess, type Employee, type EmployeePage, type PermissionOptions } from "./employee-types";
 
 type Editor = { mode: "create" } | { mode: "profile" | "access"; employee: Employee };
 
@@ -174,11 +175,12 @@ export function EmployeeManager({ session, employees, search, options }: {
       </div>
       {editor && (
         <EmployeeEditor key={editor.mode === "create" ? "create" : `${editor.mode}-${editor.employee.id}`}
-          editor={editor} options={options} busy={busy} onCancel={() => setEditor(null)} onSave={run} />
+          editor={editor} options={options} busy={busy} error={notice?.error ? notice.text : undefined}
+          onCancel={() => { setEditor(null); setNotice(null); }} onSave={run} />
       )}
       <ConfirmActionDialog confirmation={confirmation} busy={busy}
         error={notice?.error ? notice.text : undefined} onClose={() => setConfirmation(null)} />
-      {notice && !confirmation && (
+      {notice && !confirmation && !editor && (
         <Alert role={notice.error ? "alert" : "status"} variant={notice.error ? "destructive" : "success"}>{notice.text}</Alert>
       )}
       <DataTable<Employee, unknown>
@@ -206,41 +208,40 @@ export function EmployeeManager({ session, employees, search, options }: {
   );
 }
 
-function EmployeeEditor({ editor, options, busy, onCancel, onSave }: {
-  editor: Editor; options: PermissionOptions | null; busy: boolean; onCancel: () => void;
+function EmployeeEditor({ editor, options, busy, error, onCancel, onSave }: {
+  editor: Editor; options: PermissionOptions | null; busy: boolean; error?: string; onCancel: () => void;
   onSave: (action: () => Promise<unknown>, message: string) => Promise<void>;
 }) {
+  const t = useMessages();
   const employee = editor.mode === "create" ? null : editor.employee;
   const [role, setRole] = useState(employee?.role ?? "STAFF");
-  const [grants, setGrants] = useState(employee?.permissions ?? []);
-  const [exclusions, setExclusions] = useState(employee?.excludedPermissions ?? []);
-  const [selectedPresets, setSelectedPresets] = useState<string[]>([]);
   const profileFields = editor.mode !== "access";
   const passwordField = editor.mode !== "profile";
-  const title = editor.mode === "create" ? "Add employee"
-    : editor.mode === "profile" ? `Edit ${employee?.username}` : `Access for ${employee?.username}`;
+  const title = editor.mode === "create" ? t("Add employee")
+    : editor.mode === "profile" ? `${t("Edit")} ${employee?.username}` : `${t("Manage access")} · ${employee?.username}`;
+  const hasOverrides = Boolean(employee?.permissions.length || employee?.excludedPermissions.length);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const profile = { username: form.get("username"), email: form.get("email") };
-    const permissions = role !== "OWNER" ? grants : [];
-    const excludedPermissions = role !== "OWNER" ? exclusions : [];
     const password = form.get("password") || null;
     const base = "/api/restaurant/employees";
     if (editor.mode === "create")
-      return void onSave(() => axios.post(base, { ...profile, role, password, permissions, excludedPermissions }), "Employee created.");
+      return void onSave(() => axios.post(base, { ...profile, password, ...roleAccess(role) }), t("Employee created."));
     if (editor.mode === "profile")
-      return void onSave(() => axios.put(`${base}/${editor.employee.id}`, profile), "Employee updated.");
+      return void onSave(() => axios.put(`${base}/${editor.employee.id}`, profile), t("Employee updated."));
     return void onSave(() => axios.put(`${base}/${editor.employee.id}/access`, {
-      newPassword: password, role, permissions, excludedPermissions,
-    }), "Employee access saved.");
+      newPassword: password, ...roleAccess(role),
+    }), t("Employee access saved."));
   }
 
   return (
-    <form onSubmit={submit} className="my-5 rounded-lg border border-border bg-card p-5">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      <fieldset disabled={busy} className="mt-4 grid gap-4 sm:grid-cols-2">
+    <Dialog open onOpenChange={open => { if (!open && !busy) onCancel(); }}>
+    <DialogContent showCloseButton={false} aria-describedby={undefined} className="sm:max-w-xl">
+    <form onSubmit={submit} className="space-y-4">
+      <DialogTitle>{title}</DialogTitle>
+      <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
         {profileFields && (
           <>
             <label className="grid gap-1 text-sm"><Message text="Username" />
@@ -253,59 +254,27 @@ function EmployeeEditor({ editor, options, busy, onCancel, onSave }: {
         )}
         {passwordField && options && (
           <label className="grid gap-1 text-sm"><Message text="Role" />
-            <FieldSelect value={role}
+            <FieldSelect value={role} aria-label={t("Role")} required
               onValueChange={selectedValue => setRole(selectedValue)}>
               {options.roles.map((option) => <SelectOption key={option.code} value={option.code}>{option.name}</SelectOption>)}
             </FieldSelect>
           </label>
         )}
         {passwordField && (
-          <label className="grid gap-1 text-sm">{employee?.role ? "New password (optional)" : "Initial password"}
+          <label className="grid gap-1 text-sm"><Message text={employee?.role ? "New password (optional)" : "Initial password"} />
             <Input name="password" type="password" autoComplete="new-password" required={!employee?.role} minLength={12} maxLength={128} />
           </label>
         )}
-        {passwordField && role !== "OWNER" && options && (
-          <div className="grid gap-4 sm:col-span-2">
-            <fieldset className="rounded-md border border-border p-3">
-              <legend className="px-1 text-sm font-medium"><Message text="Permission presets" /></legend>
-              <div className="mb-3 flex flex-wrap gap-x-4 gap-y-2">
-                {Object.keys(options.presets).map((preset) => (
-                  <label key={preset} className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" checked={selectedPresets.includes(preset)} onChange={(event) => setSelectedPresets((prior) =>
-                      event.target.checked ? [...prior, preset] : prior.filter((item) => item !== preset))} />{preset}
-                  </label>
-                ))}
-              </div>
-              <Button type="button" variant="outline" size="sm" disabled={!selectedPresets.length}
-                onClick={() => {
-                  setGrants(applyPresets(grants, selectedPresets, options.presets).filter((code) => !exclusions.includes(code)));
-                  setSelectedPresets([]);
-                }}><Message text="Apply presets" /></Button>
-            </fieldset>
-            <fieldset className="grid gap-2 rounded-md border border-border p-3 sm:grid-cols-2 lg:grid-cols-3">
-              <legend className="px-1 text-sm font-medium"><Message text="Individual permissions" /></legend>
-              {options.permissions.map((permission) => (
-                <label key={permission} className="grid gap-1 text-sm">
-                  {permission.split(".").join(" · ")}
-                  <FieldSelect
-                    value={grants.includes(permission) ? "allow" : exclusions.includes(permission) ? "deny" : "inherit"}
-                    onValueChange={selectedValue => {
-                      const value = selectedValue;
-                      setGrants((prior) => value === "allow" ? [...prior, permission] : prior.filter((item) => item !== permission));
-                      setExclusions((prior) => value === "deny" ? [...prior, permission] : prior.filter((item) => item !== permission));
-                    }}>
-                    <SelectOption value="inherit"><Message text="Use role" /></SelectOption><SelectOption value="allow"><Message text="Allow" /></SelectOption><SelectOption value="deny"><Message text="Deny" /></SelectOption>
-                  </FieldSelect>
-                </label>
-              ))}
-            </fieldset>
-          </div>
-        )}
-        <div className="flex gap-2 sm:col-span-2">
-          <Button type="submit">{busy ? "Saving…" : "Save employee"}</Button>
+        {passwordField && <p className="rounded-md bg-muted p-3 text-sm text-muted-foreground sm:col-span-2"><Message text="Employees inherit permissions from their assigned role." /></p>}
+        {passwordField && hasOverrides && <Alert className="border-warning-border bg-warning-surface text-warning sm:col-span-2"><Message text="Saving access will remove existing individual permission overrides." /></Alert>}
+        {error && <Alert variant="destructive" role="alert" className="sm:col-span-2">{error}</Alert>}
+        <div className="flex justify-end gap-2 border-t pt-4 sm:col-span-2">
           <Button type="button" variant="outline" onClick={onCancel}><Message text="Cancel" /></Button>
+          <Button type="submit"><Message text={busy ? "Saving…" : "Save employee"} /></Button>
         </div>
       </fieldset>
     </form>
+    </DialogContent>
+    </Dialog>
   );
 }

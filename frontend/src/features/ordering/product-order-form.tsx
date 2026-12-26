@@ -1,5 +1,6 @@
 "use client";
 
+import { Checkbox } from "@/components/ui/checkbox";
 import { translate } from "@/features/preferences/locale";
 import { FieldSelect, SelectOption } from "@/components/field-select";
 import Image from "next/image";
@@ -118,8 +119,8 @@ function ProductEditor({ context, item, lang, store, editing }: FormProps & { st
               {group.options.map((option) => {
                 const checked = selected.includes(option.id);
                 return <label key={option.id} className="flex min-h-11 items-center gap-3 py-1 text-sm [overflow-wrap:anywhere]">
-                  <input className="size-4 shrink-0 accent-primary" type="checkbox" checked={checked} disabled={!checked && count >= group.maxSelections}
-                    onChange={(event) => setSelected((current) => event.target.checked ? [...current, option.id] : current.filter((id) => id !== option.id))} />
+                  <Checkbox className="size-4 shrink-0"  checked={checked} disabled={!checked && count >= group.maxSelections}
+                    onCheckedChange={checkedValue => setSelected((current) => (checkedValue === true) ? [...current, option.id] : current.filter((id) => id !== option.id))} />
                   <span>{localized(lang, option.name, option.nameKh)}</span>
                   {option.additionalPrice > 0 && <span className="ml-auto">+{formatMoney(option.additionalPrice, context.currency, lang)}</span>}
                 </label>;

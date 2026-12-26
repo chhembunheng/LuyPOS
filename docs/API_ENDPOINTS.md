@@ -13,10 +13,10 @@
 | PUT | /api/employees/{id} | Authorized staff profile editor or OWNER |
 | PUT | /api/employees/{id}/access | OWNER |
 | PUT | /api/employees/{id}/status | OWNER or authorized STAFF deactivator |
-| GET | /api/roles | OWNER. List built-in and custom roles with selected grants. |
+| GET | /api/roles | OWNER. List built-in and custom roles with selected grants and the protected-role flag. |
 | GET | /api/roles/catalog | OWNER. Module, submodule, page and action tree. |
 | POST | /api/roles | OWNER. Create a custom role. |
-| PUT | /api/roles/{code} | OWNER. Rename a custom role and replace its grants. |
+| PUT | /api/roles/{code} | OWNER. Rename an editable role and replace its grants. Owner and Administrator roles are protected. |
 | GET, PUT | /api/settings | setting.manage |
 | GET, POST | /api/products | product.view or product.create respectively |
 | GET, PUT, DELETE | /api/products/{id} | product.view, product.update, product.delete respectively |

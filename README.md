@@ -56,6 +56,15 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
+## Nick Restaurant demo menu
+
+The local demo loader adds the published USD menu, priced choices, and six sample tables. Run it after starting a local development API with an owner account. The loader can be rerun to resume an interrupted import. [Nick Restaurant menu](https://nickrestaurant.com/all-menu-2/)
+
+```powershell
+pwsh -File backend/scripts/seed-nick-menu.ps1 -ValidateOnly
+pwsh -File backend/scripts/seed-nick-menu.ps1
+```
+
 ## Existing installations
 
 1. Stop the old API and back up the database. Test the upgrade on a restored copy. Preserve the PostgreSQL volume.

@@ -1,3 +1,4 @@
+import { Checkbox } from "@/components/ui/checkbox";
 import { Message } from "@/features/preferences/provider";
 import type { ComponentProps, ReactNode } from "react";
 import { Input } from "@/components/ui/input";
@@ -24,7 +25,7 @@ export function StatusFields({ item }: { item?: { isActive: boolean; displayOrde
     <>
       <TextField label="Display order" name="displayOrder" type="number" required min={0} max={1000000} defaultValue={item?.displayOrder ?? 0} />
       <label className="flex items-center gap-2 self-end pb-3 text-sm">
-        <input name="isActive" type="checkbox" defaultChecked={item?.isActive ?? true} /> <Message text="Available" />
+        <Checkbox name="isActive"  defaultChecked={item?.isActive ?? true} /> <Message text="Available" />
       </label>
     </>
   );

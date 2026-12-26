@@ -1,5 +1,6 @@
 "use client";
 
+import { Checkbox } from "@/components/ui/checkbox";
 import { Message } from "@/features/preferences/provider";
 import { Users } from "lucide-react";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -162,7 +163,7 @@ function AssignmentForm({ station, value, close, saved }: { station: Station; va
     <h2 className="text-lg font-semibold"><Message text="Employees assigned to" /> {station.name}</h2>
     <fieldset className="my-4 grid max-h-64 gap-2 overflow-auto" disabled={busy}>
       {value.employees.map((employee) => <label key={employee.id} className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="employeeId" value={employee.id} defaultChecked={value.employeeIds.includes(employee.id)} />
+        <Checkbox name="employeeId" value={String(employee.id)} defaultChecked={value.employeeIds.includes(employee.id)} />
         {employee.username}{employee.enabled ? "" : " (unavailable)"}
       </label>)}
       {value.employees.length === 0 && <p className="text-sm"><Message text="There are no eligible employees." /></p>}
@@ -268,7 +269,7 @@ function ModifierFields({ item }: { item?: ModifierGroup }) {
           <TextField label="Name (Khmer)" name={prefix + "nameKh"} lang="km" maxLength={160} defaultValue={value?.nameKh ?? ""} />
           <TextField label="Additional price" name={prefix + "price"} type="number" min={0} step={0.01} required defaultValue={value?.additionalPrice ?? 0} />
           <TextField label="Display order" name={prefix + "order"} type="number" min={0} max={1000000} required defaultValue={value?.displayOrder ?? index} />
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" name={prefix + "active"}
+          <label className="flex items-center gap-2 text-sm"><Checkbox name={prefix + "active"}
             defaultChecked={value?.isActive ?? true} /> <Message text="Available" /></label>
           <div className="justify-self-end">
             <Button type="button" size="sm" variant="ghost" onClick={() => setOptions((rows) => rows.filter((row) => row.key !== key))}><Message text="Remove option" /></Button>

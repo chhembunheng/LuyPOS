@@ -42,6 +42,10 @@ test("owner configures a role and settings, and staff navigation follows the rol
   const rolePage = await api("/roles", { cookie: owner });
   assert.equal(rolePage.status, 200);
   assert.match(await rolePage.text(), /Add role/);
+  const dashboard = await api("/dashboard", { cookie: owner });
+  assert.equal(dashboard.status, 200);
+  const dashboardMarkup = await dashboard.text();
+  assert.doesNotMatch(dashboardMarkup, /dashboard-featured-title|dashboard-shortcuts|dashboard-modules/);
   const suffix = randomBytes(6).toString("hex");
   const createRole = await api("/api/restaurant/roles", {
     method: "POST", cookie: owner, body: { name: `Floor staff ${suffix}`, permissions: ["staff.view"] },
@@ -56,6 +60,10 @@ test("owner configures a role and settings, and staff navigation follows the rol
     body: { username, password, email: `${username}@example.test`, role: role.code, permissions: [] },
   });
   assert.equal(createEmployee.status, 201);
+  const employee = await createEmployee.json();
+  assert.equal(employee.role, role.code);
+  assert.deepEqual(employee.permissions, []);
+  assert.deepEqual(employee.excludedPermissions, []);
 
   const staff = await login(username, password);
   assert.equal((await api("/roles", { cookie: staff })).status, 307);

@@ -41,21 +41,19 @@ public sealed class RoleService(IRoleRepository roles, IAuthRepository auth) : I
         await using var transaction = await roles.LockAsync(ct);
         if ((await auth.GetEmployeeAsync(actor, sid, ct))?.Role != PermissionCatalog.Owner)
             throw new ForbiddenException();
+        var role = code is null ? new Role { Code = $"CUSTOM_{Guid.NewGuid():N}" }
+            : await roles.FindAsync(code, ct) ?? throw new NotFoundException("Role was not found.");
+        if (PermissionCatalog.IsProtectedRole(role.Code, role.Translations.FirstOrDefault()?.Name))
+            throw new ForbiddenException();
         if (await roles.NameIsTakenAsync(name.ToLowerInvariant(), code, ct))
             throw new ConflictException("A role with that name already exists.");
 
-        var role = code is null ? new Role { Code = $"CUSTOM_{Guid.NewGuid():N}" }
-            : await roles.FindAsync(code, ct) ?? throw new NotFoundException("Role was not found.");
-        if (role.Code is PermissionCatalog.Owner or PermissionCatalog.Staff)
-            throw new ForbiddenException();
-
-        role.Translations.SingleOrDefault()?.Name = name;
-        if (code is null)
-        {
-            roles.Add(role);
-            // The repository supplies the existing English language for this translation.
+        if (role.Translations.SingleOrDefault() is { } translation)
+            translation.Name = name;
+        else
             role.Translations.Add(new RoleTranslation { Name = name });
-        }
+        if (code is null)
+            roles.Add(role);
 
         var requested = request.Permissions.Distinct(StringComparer.Ordinal).ToArray();
         var permissions = await roles.PermissionsAsync(requested, ct);
@@ -78,5 +76,6 @@ public sealed class RoleService(IRoleRepository roles, IAuthRepository auth) : I
         role.Code is PermissionCatalog.Owner or PermissionCatalog.Staff,
         role.Code == PermissionCatalog.Owner ? PermissionCatalog.All.Order().ToArray() : role.RolePermissions
             .Where(x => x.DeletedAt == null && x.Permission.DeletedAt == null)
-            .Select(x => x.Permission.Slug).Order().ToArray());
+            .Select(x => x.Permission.Slug).Order().ToArray(),
+        PermissionCatalog.IsProtectedRole(role.Code, role.Translations.FirstOrDefault()?.Name));
 }

@@ -7,6 +7,9 @@ const queryForms = [
   ["variant product search", "app/(workspace)/variants/page.tsx", "route.page"],
   ["table filter form", "features/dining/tables-screen.tsx", "route.page"],
   ["order filter form", "features/ordering/staff-orders.tsx", "orderRoute.page"],
+  ["expense filter form", "features/finance/expenses-screen.tsx", "financeRoutes.expenses"],
+  ["shift history filter form", "features/finance/shifts-screen.tsx", "financeRoutes.shifts"],
+  ["report filter form", "app/(workspace)/reports/page.tsx", "financeRoutes.reports"],
 ];
 
 for (const [name, file, route] of queryForms) {

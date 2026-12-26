@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -31,7 +32,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <Message text="Print or save PDF" /></Link></Button>
       </div>}
     </header>
-    {chosen ? <form action={financeRoutes.reports} className="flex flex-wrap items-end gap-2">
+    {chosen ? <Form action={financeRoutes.reports} className="flex flex-wrap items-end gap-2" key={filters.toString()}>
       <label className="grid gap-1 text-sm"><Message text="Report" /><select name="kind" className={fieldClass} defaultValue={chosen[0]}>
         {options.map(([code, label]) => <option key={code} value={code}><Message text={label} /></option>)}</select></label>
       <label className="grid gap-1 text-sm"><Message text="Group sales by" /><select name="group" defaultValue={filters.get("group") ?? "day"} className={fieldClass}>
@@ -39,7 +40,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         <option value="month"><Message text="Month" /></option></select></label>
       <DateFields query={query} />
       <Button type="submit"><Message text="Run report" /></Button>
-    </form> : <p><Message text="No report types are assigned to your role." /></p>}
+    </Form> : <p><Message text="No report types are assigned to your role." /></p>}
     {invalidDates && <Alert role="alert" variant="destructive"><Message text="Choose a valid date range of up to 366 days." /></Alert>}
     {result && <ReportTable report={result} />}
   </main>;

@@ -1,5 +1,6 @@
 "use client";
 
+import { Checkbox } from "@/components/ui/checkbox";
 import { Message } from "@/features/preferences/provider";
 import { History, SlidersHorizontal } from "lucide-react";
 import { RowActions } from "@/components/row-actions";
@@ -215,11 +216,10 @@ export function StockScreen({ employee, result, query }: { employee: EmployeeSes
     {success && <Alert variant="success" role="status">{success}</Alert>}
     <div className="flex flex-wrap items-center gap-4">
       <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={lowStock}
-          onChange={(e) => {
-            const next = e.target.checked;
+          onCheckedChange={checkedValue => {
+            const next = (checkedValue === true);
             setLowStock(next);
             updateFilterUrl(next, includeInactive);
           }}
@@ -227,11 +227,10 @@ export function StockScreen({ employee, result, query }: { employee: EmployeeSes
         <Message text="Low stock only" />
       </label>
       <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={includeInactive}
-          onChange={(e) => {
-            const next = e.target.checked;
+          onCheckedChange={checkedValue => {
+            const next = (checkedValue === true);
             setIncludeInactive(next);
             updateFilterUrl(lowStock, next);
           }}

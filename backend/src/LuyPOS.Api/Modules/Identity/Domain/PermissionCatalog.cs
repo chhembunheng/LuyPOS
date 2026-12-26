@@ -50,4 +50,10 @@ public static class PermissionCatalog
     }
 
     public static bool IsCustomRole(string? code) => code?.StartsWith("CUSTOM_", StringComparison.Ordinal) == true;
+
+    public static bool IsProtectedRole(string? code, string? name) =>
+        IsProtectedRoleName(code) || IsProtectedRoleName(name);
+
+    private static bool IsProtectedRoleName(string? value) =>
+        value?.Trim().ToUpperInvariant() is "OWNER" or "ADMIN" or "ADMINISTRATOR";
 }

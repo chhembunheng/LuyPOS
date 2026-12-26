@@ -1,5 +1,6 @@
 "use client";
 
+import { Checkbox } from "@/components/ui/checkbox";
 import { Message } from "@/features/preferences/provider";
 import { Layers } from "lucide-react";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -197,7 +198,7 @@ function ProductFields({ item, options, costAccess, canViewStock }: {
     </Field> : <TextField label="Quantity on hand" name="quantityOnHand" type="number" min={0} max={2147483647} required defaultValue={item?.quantityOnHand ?? 0} />}
     <TextField label="Reorder level" name="reorderLevel" type="number" min={0} max={2147483647} required defaultValue={item?.reorderLevel ?? 0} />
     <StatusFields item={item ? { isActive: item.isActive, displayOrder: item.catalog.displayOrder } : undefined} />
-    <label className="flex items-center gap-2 text-sm"><input name="isFeatured" type="checkbox" defaultChecked={config?.isFeatured} /> <Message text="Featured" /></label>
+    <label className="flex items-center gap-2 text-sm"><Checkbox name="isFeatured"  defaultChecked={config?.isFeatured} /> <Message text="Featured" /></label>
     <ProductModifierChoices initial={config?.modifierGroupIds ?? []} options={options.modifierGroups} />
   </>;
 }

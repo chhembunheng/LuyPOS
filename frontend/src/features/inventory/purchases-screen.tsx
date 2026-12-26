@@ -1,5 +1,7 @@
 "use client";
 
+import { displayDate } from "@/lib/dates";
+
 import { Message, useMessages } from "@/features/preferences/provider";
 import { FieldSelect, SelectOption } from "@/components/field-select";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -72,6 +74,7 @@ export function PurchasesScreen({
     {
       accessorKey: "purchaseDate",
       header: ({ column }) => <DataTableColumnHeader column={column} title="Purchase date" />,
+      cell: ({ row }) => displayDate(row.original.purchaseDate),
       size: 140,
     },
     {
@@ -125,7 +128,7 @@ export function PurchasesScreen({
       number: row.number,
       supplierName: row.supplierName,
       reference: row.reference ?? "",
-      purchaseDate: row.purchaseDate,
+      purchaseDate: displayDate(row.purchaseDate),
       status: readable(row.status),
       total: row.total,
       currency: row.currency,

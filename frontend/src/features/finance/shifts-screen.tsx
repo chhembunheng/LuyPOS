@@ -1,6 +1,7 @@
 "use client";
 
 import axios from "axios";
+import Form from "next/form";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -103,8 +104,8 @@ export function ShiftsScreen({ employee, initial, history, query }: {
     {selected && <div className="space-y-2"><ShiftSummary shift={selected} />
       <Button variant="outline" onClick={() => setSelected(null)}><Message text="Close details" /></Button></div>}
     <h2 className="text-xl font-semibold"><Message text="Shift history" /></h2>
-    <form className="flex flex-wrap items-end gap-2" action={financeRoutes.shifts}><DateFields query={params} />
-      <Button type="submit" variant="outline"><Message text="Filter" /></Button></form>
+    <Form className="flex flex-wrap items-end gap-2" action={financeRoutes.shifts} key={query}><DateFields query={params} />
+      <Button type="submit" variant="outline"><Message text="Filter" /></Button></Form>
     <div className="overflow-x-auto rounded-xl border bg-card"><table className={tableClass}>
       <thead><tr>{["Cashier", "Opened", "Closed", "Actions"].map(label => <th scope="col" key={label}><Message text={label} /></th>)}</tr></thead>
       <tbody className="divide-y">{history.items.map(row => <tr key={row.id}>

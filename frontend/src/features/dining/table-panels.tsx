@@ -1,5 +1,6 @@
 "use client";
 
+import { Checkbox } from "@/components/ui/checkbox";
 import { Message } from "@/features/preferences/provider";
 import { FieldSelect, SelectOption } from "@/components/field-select";
 import Image from "next/image";
@@ -30,7 +31,7 @@ export function TableEditor({ table, areas, busy, save, close }: {
         {areas.map((area) => <SelectOption key={area.id} value={area.id}>{area.name}</SelectOption>)}
       </FieldSelect></Field>
       <TextField label="Seats" name="seatCapacity" type="number" min={1} max={50} required defaultValue={table?.seatCapacity ?? 4} />
-      <label className="flex items-center gap-2 text-sm"><input name="isActive" type="checkbox" defaultChecked={table?.isActive ?? true} /> <Message text="Active" /></label>
+      <label className="flex items-center gap-2 text-sm"><Checkbox name="isActive"  defaultChecked={table?.isActive ?? true} /> <Message text="Active" /></label>
       <div className="flex gap-2 sm:col-span-2">
         <Button type="submit"><Message text={busy ? "Saving…" : "Save table"} /></Button>
         <Button variant="outline" type="button" onClick={close}><Message text="Cancel" /></Button>

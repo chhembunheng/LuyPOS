@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DatePicker } from "@/components/date-picker";
 import { Button } from "@/components/ui/button";
 import { Message } from "@/features/preferences/provider";
 import type { FinancePage } from "./types";
@@ -9,8 +10,8 @@ export const tableClass = "w-full text-left text-sm [&_td]:p-3 [&_th]:p-3";
 
 export function DateFields({ query }: { query: URLSearchParams }) {
   return <>
-    <label className="grid gap-1 text-sm"><Message text="From" /><input type="date" name="from" defaultValue={query.get("from") ?? ""} className={fieldClass} /></label>
-    <label className="grid gap-1 text-sm"><Message text="To" /><input type="date" name="to" defaultValue={query.get("to") ?? ""} className={fieldClass} /></label>
+    <label className="grid gap-1 text-sm"><Message text="From" /><DatePicker label="From" name="from" defaultValue={query.get("from") ?? ""} /></label>
+    <label className="grid gap-1 text-sm"><Message text="To" /><DatePicker label="To" name="to" defaultValue={query.get("to") ?? ""} /></label>
   </>;
 }
 

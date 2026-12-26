@@ -1,5 +1,6 @@
 "use client";
 
+import { Checkbox } from "@/components/ui/checkbox";
 import { Message } from "@/features/preferences/provider";
 import { FieldSelect, SelectOption } from "@/components/field-select";
 import axios from "axios";
@@ -188,7 +189,7 @@ function PaymentForm({ invoice, employee, disabled, onPay }: {
       </FieldSelect></label>}
       {scope === "ITEMS" && <fieldset className="max-h-44 overflow-y-auto"><legend className="text-sm font-medium"><Message text="Items to pay" /></legend>
         {invoice.items.filter(line => line.balance > 0).map(line => <label className="my-1 flex items-center gap-2 text-sm" key={line.id}>
-          <input type="checkbox" checked={items.includes(line.id)} onChange={event => setItems(event.target.checked ? [...items, line.id] : items.filter(id => id !== line.id))} />
+          <Checkbox checked={items.includes(line.id)} onCheckedChange={checkedValue => setItems((checkedValue === true) ? [...items, line.id] : items.filter(id => id !== line.id))} />
           {line.name} · {money(line.balance, invoice.currency)}</label>)}</fieldset>}
       {scope === "EQUAL" && <label className="grid gap-1 text-sm"><Message text="Remaining shares" />
         <input type="number" className={input} required min="2" max="100" step="1" value={parts} onChange={event => setParts(event.target.value)} />
@@ -205,8 +206,8 @@ function PaymentForm({ invoice, employee, disabled, onPay }: {
       {electronic(method) && <>
         <label className="grid gap-1 text-sm"><Message text="Merchant transaction reference" />
           <input required maxLength={100} className={input} value={reference} onChange={event => setReference(event.target.value)} /></label>
-        <label className="flex items-start gap-2 text-sm"><input required className="mt-1" type="checkbox" checked={verified}
-          onChange={event => setVerified(event.target.checked)} /> <Message text="I verified the amount and reference in the merchant account." /></label>
+        <label className="flex items-start gap-2 text-sm"><Checkbox required className="mt-1"  checked={verified}
+          onCheckedChange={checkedValue => setVerified((checkedValue === true))} /> <Message text="I verified the amount and reference in the merchant account." /></label>
       </>}
       <Button className="w-full" type="submit" disabled={scope === "ITEMS" && !items.length}><Message text="Record payment" /></Button>
     </fieldset>
@@ -256,8 +257,8 @@ function RefundForm({ invoice, payment, busy, onClose, onRefund }: {
         {electronic(payment.method) && <>
           <label className="grid gap-1 text-sm"><Message text="Refund transaction reference" /><input required maxLength={100} className={input}
             value={reference} onChange={event => setReference(event.target.value)} /></label>
-          <label className="flex items-start gap-2 text-sm"><input type="checkbox" required checked={verified} className="mt-1"
-            onChange={event => setVerified(event.target.checked)} /> <Message text="I verified the returned funds in the merchant account." /></label>
+          <label className="flex items-start gap-2 text-sm"><Checkbox required checked={verified} className="mt-1"
+            onCheckedChange={checkedValue => setVerified((checkedValue === true))} /> <Message text="I verified the returned funds in the merchant account." /></label>
         </>}
       </>}
       <div className="flex gap-2">

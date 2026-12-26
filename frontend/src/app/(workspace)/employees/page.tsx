@@ -20,6 +20,7 @@ export default async function EmployeesPage({ searchParams }: {
     throw new Error("Unable to load employee data.");
   }
   const employees: EmployeePage = await employeesResponse.json();
-  const options: PermissionOptions | null = permissionResponse ? await permissionResponse.json() : null;
+  const options: PermissionOptions | null = permissionResponse
+    ? { roles: (await permissionResponse.json() as PermissionOptions).roles } : null;
   return <EmployeeManager session={session} employees={employees} search={search} options={options} />;
 }

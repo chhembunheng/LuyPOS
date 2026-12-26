@@ -80,25 +80,6 @@ export function getWorkspaceLinks(session: EmployeeSession): WorkspaceLink[] {
   return workspaces.filter(workspace => canOpenWorkspace(session, workspace)).map(({ href, label, group }) => ({ href, label, group }));
 }
 
-export function getDashboardNavigation(session: EmployeeSession) {
-  const pages = getWorkspaceLinks(session).filter(page => page.group);
-  const featured = [posRoute, diningRoutes.tables.page, orderRoute.page]
-    .map(href => pages.find(page => page.href === href))
-    .find(page => page !== undefined) ?? pages.at(0);
-  const shortcuts = [diningRoutes.tables.page, orderRoute.page, waiterRoute, invoiceRoute]
-    .flatMap(href => pages.filter(page => page.href === href && page !== featured))
-    .slice(0, 3);
-
-  return {
-    featured,
-    shortcuts,
-    groups: workspaceGroups.flatMap(group => {
-      const links = pages.filter(page => page.group === group && page !== featured && !shortcuts.includes(page));
-      return links.length ? [{ group, links }] : [];
-    }),
-  };
-}
-
 export function activeWorkspace(links: WorkspaceLink[], pathname: string) {
   return links.reduce<WorkspaceLink | undefined>((active, link) => {
     const matches = pathname === link.href || pathname.startsWith(link.href + "/");

@@ -1,5 +1,8 @@
 "use client";
 
+import { DatePicker } from "@/components/date-picker";
+import { displayDate } from "@/lib/dates";
+
 import { Message, useMessages } from "@/features/preferences/provider";
 import { FieldSelect, SelectOption } from "@/components/field-select";
 import axios from "axios";
@@ -93,7 +96,7 @@ export function PurchaseEditor({ employee, initial, initialSuppliers, initialPro
   return <section className="max-w-6xl space-y-4">
     <header className="flex flex-wrap justify-between gap-3">
       <div><h1 className="text-3xl font-semibold">{purchase?.number ?? "New purchase"}</h1>
-        {purchase && <p className="text-sm text-muted-foreground">{readable(purchase.status)} · {purchase.supplierName} · {purchase.purchaseDate}</p>}
+        {purchase && <p className="text-sm text-muted-foreground">{readable(purchase.status)} · {purchase.supplierName} · {displayDate(purchase.purchaseDate)}</p>}
       </div>
       <Button asChild variant="outline"><Link href={inventoryRoutes.purchases}><Message text="Back to purchases" /></Link></Button>
     </header>
@@ -118,8 +121,8 @@ export function PurchaseEditor({ employee, initial, initialSuppliers, initialPro
               setSuppliers(result.data.items);
             })}><Message text="Find" /></Button>
           </div>
-          <label className="grid gap-1 text-sm"><Message text="Purchase date" /><input className={inputClass} type="date" required value={date}
-            onChange={event => { setDate(event.target.value); setDirty(true); }} /></label>
+          <label className="grid gap-1 text-sm"><Message text="Purchase date" /><DatePicker label="Purchase date" required value={date}
+            onChange={value => { setDate(value); setDirty(true); }} /></label>
           <label className="grid gap-1 text-sm"><Message text="Supplier document reference" /><input className={inputClass} maxLength={100} value={reference}
             onChange={event => { setReference(event.target.value); setDirty(true); }} /></label>
         </div>

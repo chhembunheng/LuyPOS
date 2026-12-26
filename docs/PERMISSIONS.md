@@ -1,6 +1,6 @@
 # Permissions
 
-OWNER is the protected installation role. It holds all capabilities, can create roles and assign employee access, and retains at least one active holder. STAFF is the built-in starting role. Custom roles are named and edited by an owner. Each employee has one assigned business role and can have individual allow or deny overrides.
+OWNER is the protected installation role. It holds all capabilities, can create roles and assign employee access, and retains at least one active holder. Administrator and Admin roles are protected from editing. STAFF is the editable built-in starting role. An owner can also edit other custom roles. Each employee has one assigned business role. Existing individual grants remain effective until employee access is saved through the role-based workspace.
 
 ```mermaid
 flowchart LR
@@ -61,4 +61,4 @@ New Suppliers, Purchases, Cashier shifts and report export capabilities start di
 
 Owner-only actions also include role assignment, password reset, allowing a deactivated user to sign in again, legacy enrollment, and modifying owner accounts. A last-owner check protects deactivation and demotion.
 
-Cashier, Waiter, Kitchen, Bartender, Inventory Staff and Manager are preset permission collections. Owners can apply multiple presets to an employee's overrides and adjust the resulting grants. A custom role can be reused across employees, with role-level edits inherited live.
+Cashier, Waiter, Kitchen, Bartender, Inventory Staff and Manager are preset permission collections supported by the API. The employee workspace assigns one reusable role, with role-level permission edits inherited live.

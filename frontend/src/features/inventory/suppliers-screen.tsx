@@ -1,5 +1,6 @@
 "use client";
 
+import { Checkbox } from "@/components/ui/checkbox";
 import { Message } from "@/features/preferences/provider";
 import type { ColumnDef } from "@tanstack/react-table";
 import axios from "axios";
@@ -195,7 +196,7 @@ export function SuppliersScreen({ employee, result, query }: { employee: Employe
         <label className="grid gap-1 text-sm"><Message text="Email" /><input type="email" className={inputClass} name="email" maxLength={254} defaultValue={selected?.email ?? ""} /></label>
         <label className="grid gap-1 text-sm"><Message text="Phone" /><input type="tel" className={inputClass} name="phone" maxLength={40} defaultValue={selected?.phone ?? ""} /></label>
         <label className="grid gap-1 text-sm"><Message text="Address" /><input className={inputClass} name="address" maxLength={300} defaultValue={selected?.address ?? ""} /></label>
-        {selected?.isActive === false && <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="reactivate" /> <Message text="Reactivate supplier" /></label>}
+        {selected?.isActive === false && <label className="flex items-center gap-2 text-sm"><Checkbox name="reactivate" /> <Message text="Reactivate supplier" /></label>}
       </fieldset>
       <div className="flex gap-2">
         <Button type="submit" disabled={busy}><Message text="Save supplier" /></Button>

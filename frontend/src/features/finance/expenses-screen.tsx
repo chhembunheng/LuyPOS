@@ -1,6 +1,10 @@
 "use client";
 
+import { Checkbox } from "@/components/ui/checkbox";
+import { DatePicker } from "@/components/date-picker";
+import { displayDate } from "@/lib/dates";
 import axios from "axios";
+import Form from "next/form";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -65,10 +69,10 @@ export function ExpensesScreen({ employee, result, query }: {
         </select></label>
         <label className="grid gap-1 text-sm"><Message text="Amount" /><input className={fieldClass} name="amount" required type="number"
           min={currency === "USD" ? "0.01" : "1"} step={currency === "USD" ? "0.01" : "1"} /></label>
-        <label className="grid gap-1 text-sm"><Message text="Expense date" /><input className={fieldClass} type="date" name="businessDay" /></label>
+        <label className="grid gap-1 text-sm"><Message text="Expense date" /><DatePicker label="Expense date" name="businessDay" /></label>
         <label className="grid gap-1 text-sm"><Message text="Description" /><input className={fieldClass} name="description" required maxLength={300} /></label>
         <label className="grid gap-1 text-sm"><Message text="Reference" /><input className={fieldClass} name="reference" maxLength={100} /></label>
-        {can(employee, "shift.view") && <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="fromDrawer" />
+        {can(employee, "shift.view") && <label className="flex items-center gap-2 text-sm"><Checkbox name="fromDrawer" />
           <Message text="Paid from current cash drawer" /></label>}
       </fieldset>
       <Button type="submit" disabled={busy}><Message text="Save expense" /></Button>
@@ -78,18 +82,18 @@ export function ExpensesScreen({ employee, result, query }: {
       <div className="flex gap-2"><Button type="submit" variant="destructive" disabled={busy}><Message text="Void expense" /></Button>
         <Button type="button" variant="outline" disabled={busy} onClick={() => setSelected(null)}><Message text="Cancel" /></Button></div>
     </form>}
-    <form action={financeRoutes.expenses} className="flex flex-wrap items-end gap-2">
+    <Form action={financeRoutes.expenses} className="flex flex-wrap items-end gap-2" key={query}>
       <DateFields query={params} />
-      <label className="flex h-10 items-center gap-2 text-sm"><input type="checkbox" name="includeVoided" value="true" defaultChecked={params.has("includeVoided")} />
+      <label className="flex h-10 items-center gap-2 text-sm"><Checkbox name="includeVoided" value="true" defaultChecked={params.has("includeVoided")} />
         <Message text="Include voided" /></label>
       <Button type="submit" variant="outline"><Message text="Filter" /></Button>
-    </form>
+    </Form>
     <div className="overflow-x-auto rounded-xl border bg-card">
       <table className={tableClass}>
         <thead className="border-b"><tr>{["Date", "Category", "Description", "Employee", "Amount", "Status", "Actions"].map(label =>
           <th scope="col" key={label}><Message text={label} /></th>)}</tr></thead>
         <tbody className="divide-y">{result.items.map(item => <tr key={item.id}>
-          <td className="whitespace-nowrap">{item.businessDay}</td><td><Message text={readable(item.category)} /></td>
+          <td className="whitespace-nowrap">{displayDate(item.businessDay)}</td><td><Message text={readable(item.category)} /></td>
           <td>{item.description}{item.reference && <small className="block text-muted-foreground">{item.reference}</small>}</td>
           <td>{item.employee}</td><td className="whitespace-nowrap">{money(item.amount, item.currency)}</td>
           <td>{item.voidedAt ? <><Message text="Voided" /><span className="block">{item.voidReason}</span></> :

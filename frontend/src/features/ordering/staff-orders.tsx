@@ -1,5 +1,7 @@
 "use client";
 
+import { displayDateTime } from "@/lib/dates";
+
 import { Message, useMessages, usePreferences } from "@/features/preferences/provider";
 import { Check, ChevronDown, ClipboardList, Filter, History, RefreshCw, X } from "lucide-react";
 import { RowActions } from "@/components/row-actions";
@@ -49,7 +51,6 @@ export function StaffOrders({ result, session, query }: { result: OrderPage; ses
   const canConfirm = can(session, "order.confirm");
   const canReject = can(session, "order.reject");
   const canServe = can(session, "order.serve");
-  const date = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
   useWorkspaceUpdates("staff", () => router.refresh());
   useEffect(() => {
@@ -151,7 +152,7 @@ export function StaffOrders({ result, session, query }: { result: OrderPage; ses
                   <h2 className="font-semibold [overflow-wrap:anywhere]">{title}</h2>
                   <p className="text-sm text-muted-foreground"><Message text="Table" /> {order.tableNumber}</p>
                   {order.createdAt && <time className="text-xs text-muted-foreground" dateTime={order.createdAt} suppressHydrationWarning>
-                    {date.format(new Date(order.createdAt))}
+                    {displayDateTime(order.createdAt)}
                   </time>}
                 </div>
                 <div className="col-span-2 row-start-2 min-w-0 text-sm text-muted-foreground @min-[54rem]:col-auto @min-[54rem]:row-auto">
@@ -261,7 +262,7 @@ export function StaffOrders({ result, session, query }: { result: OrderPage; ses
             return <li key={index} className="space-y-0.5 py-2 text-sm">
               <p className="font-medium">{line && `${localized(locale, line.name, line.nameKh)} · `}{orderStatus(entry.status, locale)}</p>
               {entry.reason && <p>{entry.reason}</p>}
-              {entry.at && <time dateTime={entry.at} className="text-xs text-muted-foreground">{date.format(new Date(entry.at))}</time>}
+              {entry.at && <time dateTime={entry.at} className="text-xs text-muted-foreground">{displayDateTime(entry.at)}</time>}
             </li>;
           })}
         </ol>

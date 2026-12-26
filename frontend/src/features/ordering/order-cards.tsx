@@ -1,4 +1,5 @@
 import { translate } from "@/features/preferences/locale";
+import { displayDateTime } from "@/lib/dates";
 import type { ReactNode } from "react";
 import { formatMoney, localized, orderStatus, Totals } from "./guest-ui";
 import type { GuestLocale } from "./routes";
@@ -14,7 +15,7 @@ export function OrderCards({ orders, lang, action, lineAction }: {
         <div>
           <h2 className="font-semibold">{translate(lang, "Order")} {order.number}</h2>
           <p className="text-sm text-muted-foreground">{translate(lang, "Table")} {order.tableNumber}
-            {order.createdAt && <time dateTime={order.createdAt}> · {order.createdAt.replace("T", " ").slice(0, 16)} UTC</time>}</p>
+            {order.createdAt && <time dateTime={order.createdAt}> · {displayDateTime(order.createdAt, "UTC")} UTC</time>}</p>
         </div>
         <span className="rounded-full bg-accent px-3 py-1.5 text-sm font-semibold text-accent-foreground">{orderStatus(order.status, lang)}</span>
       </header>

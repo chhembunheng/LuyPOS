@@ -1,5 +1,6 @@
 "use client";
 
+import { Checkbox } from "@/components/ui/checkbox";
 import { Message, useMessages, usePreferences } from "@/features/preferences/provider";
 import { FieldSelect, SelectOption } from "@/components/field-select";
 import axios from "axios";
@@ -227,8 +228,8 @@ function LineEditor({ product, currency, onClose, onAdd }: {
       const count = group.options.filter(option => selected.includes(option.id)).length;
       return <fieldset key={group.id}><legend className="mb-1 text-sm font-semibold">{localized(locale, group.name, group.nameKh)} · {group.minSelections}–{group.maxSelections}</legend>
         <div className="flex flex-wrap gap-2">{group.options.map(option => <label key={option.id} className="flex items-center gap-2 rounded-md border px-2 py-1.5 text-sm">
-          <input type="checkbox" checked={selected.includes(option.id)} disabled={!selected.includes(option.id) && count >= group.maxSelections}
-            onChange={event => setSelected(event.target.checked ? [...selected, option.id] : selected.filter(id => id !== option.id))} />
+          <Checkbox checked={selected.includes(option.id)} disabled={!selected.includes(option.id) && count >= group.maxSelections}
+            onCheckedChange={checkedValue => setSelected((checkedValue === true) ? [...selected, option.id] : selected.filter(id => id !== option.id))} />
           {localized(locale, option.name, option.nameKh)}{option.additionalPrice > 0 && ` · +${money(option.additionalPrice, currency)}`}
         </label>)}</div>
       </fieldset>;

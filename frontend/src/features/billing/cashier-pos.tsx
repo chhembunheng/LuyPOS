@@ -1,34 +1,27 @@
 "use client";
 
 import { Message, useMessages, usePreferences } from "@/features/preferences/provider";
-import { FieldSelect, SelectOption } from "@/components/field-select";
 import axios from "axios";
-import { ArrowLeft, ArrowRight, Expand, Minimize, Plus, QrCode } from "lucide-react";
+import { Armchair, ArrowLeft, ArrowRight, Check, Expand, LayoutGrid, Minimize, Plus, QrCode, ReceiptText, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
-import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { orderingQrPermissions } from "@/features/dining/routes";
 import { OrderingQrPanel } from "@/features/dining/table-panels";
-import type { AreaOption, DiningPage, DiningTable, SessionResponse, TableState } from "@/features/dining/types";
+import type { AreaOption, DiningPage, DiningTable, SessionResponse } from "@/features/dining/types";
 import { can, orderRoute, type EmployeeSession } from "@/features/identity/access";
 import type { Menu, Order, OrderPage } from "@/features/ordering/types";
 import { formatMoney, localized, orderStatus } from "@/features/ordering/guest-ui";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { useWorkspaceUpdates } from "@/lib/use-workspace-updates";
+import { CashierTablePlan, CashierTableStatus } from "./cashier-table-plan";
 import { ManualCart } from "./manual-cart";
 import { billingApi, invoicePage, invoiceRoute, restaurantApi, waiterRoute } from "./routes";
 import { financeRoutes } from "@/features/finance/routes";
 import type { Invoice } from "./types";
 
-const tableStatus: Record<TableState, { label: string; variant: BadgeProps["variant"] }> = {
-  AVAILABLE: { label: "Available", variant: "success" },
-  OCCUPIED: { label: "Occupied", variant: "secondary" },
-  BILL_REQUESTED: { label: "Bill requested", variant: "warning" },
-  CLEANING: { label: "Cleaning", variant: "secondary" },
-  OUT_OF_SERVICE: { label: "Out of service", variant: "destructive" },
-};
 const pageSize = 48;
 const inputClass = "min-h-11 rounded-md border border-input bg-card px-3";
 
@@ -45,6 +38,8 @@ export function CashierPos({ employee, initial, areas }: {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const version = useRef(0);
+  const tableRequest = useRef(0);
+  const tableHeading = useRef<HTMLHeadingElement>(null);
   const [information, setInformation] = useState("");
   const [orderPage, setOrderPage] = useState<OrderPage | null>(null);
   const [invoice, setInvoice] = useState<Invoice | null>(null);
@@ -77,16 +72,19 @@ export function CashierPos({ employee, initial, areas }: {
   }, [hasInvoice, hasOrders]);
 
   const loadTables = useCallback(async (pageNumber: number, areaId: string) => {
+    const request = ++tableRequest.current;
     const result = await axios.get<DiningPage<DiningTable>>(restaurantApi("tables"), {
       params: { active: true, page: pageNumber, pageSize, areaId: areaId || undefined },
     });
+    if (request !== tableRequest.current) return;
     setPage(result.data);
     await loadSelected(result.data.items.find(x => x.id === currentTable.current));
   }, [loadSelected]);
 
   const refresh = useCallback(() => {
+    if (busy) return;
     void loadTables(page.page, area).catch(failure => setError(getApiErrorMessage(failure, "The table dashboard could not be refreshed.")));
-  }, [area, loadTables, page.page]);
+  }, [area, busy, loadTables, page.page]);
 
   useWorkspaceUpdates("staff", refresh);
   useEffect(() => {
@@ -138,6 +136,10 @@ export function CashierPos({ employee, initial, areas }: {
   }
 
   function select(table: DiningTable | null) {
+    if (table && table.id === currentTable.current) {
+      tableHeading.current?.focus();
+      return;
+    }
     currentTable.current = table?.id ?? null;
     setSelected(currentTable.current);
     setOrderPage(null);
@@ -156,9 +158,25 @@ export function CashierPos({ employee, initial, areas }: {
   const seating = table?.session;
   const currentMenu = menu && menu.sessionId === seating?.id && seating.status === "OPEN" ? menu.data : null;
   const productView = showMenu && currentMenu !== null;
+  const tableArea = areas.find(item => item.id === table?.diningAreaId);
+  const roomName = tableArea ? localized(locale, tableArea.name, tableArea.nameKh) : table?.areaName;
+  const canRequestBill = seating?.status === "OPEN" && can(employee, "table.bill");
+
+  useEffect(() => {
+    if (selected !== null) tableHeading.current?.focus();
+  }, [selected, productView]);
+
+  function changeArea(next: string) {
+    select(null);
+    void run(async () => {
+      await loadTables(1, next);
+      setArea(next);
+    });
+  }
 
   function openMenu() {
     if (!seating) return;
+    setQrSessionId(null);
     if (currentMenu) {
       setShowMenu(true);
       return;
@@ -189,169 +207,180 @@ export function CashierPos({ employee, initial, areas }: {
     refresh();
   }
 
-  return <section className={`@container ${fullscreen ? "fixed inset-0 z-40 overflow-auto overscroll-contain bg-background px-4 sm:px-6" : ""}`}>
-    <header className={`flex flex-wrap items-center justify-between gap-3 ${fullscreen ? "sticky top-0 z-20 bg-background py-4" : "pb-4"}`}>
-      <h1 className="text-3xl font-semibold tracking-tight"><Message text="Cashier POS" /></h1>
-      <div className="flex flex-wrap gap-2">
-        <div className="flex flex-wrap gap-2">
-          {can(employee, "shift.view") && <Button variant="outline" asChild><Link href={financeRoutes.shifts}><Message text="Cashier shifts" /></Link></Button>}
-          {hasInvoice && <Button variant="outline" asChild><Link href={invoiceRoute}><Message text="Invoice history" /></Link></Button>}
+  const recentOrders = seating && hasOrders && <section className="min-w-0 overflow-hidden rounded-xl border bg-card">
+    <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+      <h3 className="font-semibold"><Message text="Recent orders" /></h3>
+      <Button variant="ghost" size="sm" asChild>
+        <Link href={`${orderRoute.page}?sessionId=${seating.id}`}><Message text="All table orders" /><ArrowRight aria-hidden="true" /></Link>
+      </Button>
+    </header>
+    {!orderPage && <p role="status" className="p-4 text-sm text-muted-foreground"><Message text={busy ? "Loading…" : "Orders could not be loaded."} /></p>}
+    {orderPage?.items.length === 0 && <p className="p-4 text-sm text-muted-foreground"><Message text="No orders at this table yet." /></p>}
+    <ul className="divide-y">
+      {orderPage?.items.slice(0, 10).map(order => <li key={order.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+        <div className="min-w-0 flex-1 basis-40">
+          <div className="flex flex-wrap items-center gap-2">
+            <strong>{order.number}</strong>
+            <Badge variant={order.status === "PENDING" ? "warning" : undefined}>{orderStatus(order.status, locale)}</Badge>
+          </div>
+          <p className="mt-1 truncate text-muted-foreground">
+            {order.items.map(item => `${item.quantity} × ${localized(locale, item.name, item.nameKh)}`).join(" · ")}
+          </p>
         </div>
-        <Button type="button" variant="outline" aria-pressed={fullscreen} onClick={() => void toggleFullscreen()}>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-semibold tabular-nums">{formatMoney(order.amounts.total, order.currency, locale)}</span>
+          {order.status === "PENDING" && can(employee, "order.confirm") && <Button size="sm" type="button" disabled={busy}
+            onClick={() => void run(async () => {
+              await axios.post(restaurantApi(`orders/${order.id}/confirm`));
+              await loadTables(page.page, area);
+            })}><Message text="Confirm" /></Button>}
+        </div>
+      </li>)}
+    </ul>
+  </section>;
+
+  const checkout = seating && (hasInvoice || canRequestBill) && <section className="min-w-0 rounded-xl border bg-card">
+    <h3 className="flex items-center gap-2 border-b px-4 py-3 font-semibold">
+      <ReceiptText className="size-4 text-muted-foreground" aria-hidden="true" /><Message text="Checkout" />
+    </h3>
+    <div className="space-y-3 p-4">
+      {invoice ? <>
+        <p className="text-sm text-muted-foreground">{invoice.number} <Message text="· Balance" /></p>
+        <p className="text-2xl font-semibold tabular-nums">{formatMoney(invoice.balance, invoice.currency, locale)}</p>
+        <Button asChild className="min-h-11 w-full">
+          <Link href={invoicePage(invoice.id)}><Message text="Open invoice" /><ArrowRight aria-hidden="true" /></Link>
+        </Button>
+      </> : <>
+        {canRequestBill && <Button type="button" disabled={busy} variant="outline" className="min-h-11 w-full" onClick={() => void run(async () => {
+          await axios.post(restaurantApi(`table-sessions/${seating.id}/bill`));
+          setShowMenu(false);
+          await loadTables(page.page, area);
+        })}><Message text="Request bill" /></Button>}
+        {hasInvoice && can(employee, "payment.create") && <form className="space-y-3" onSubmit={issueInvoice}>
+          <p className="text-sm text-muted-foreground"><Message text="Serve or resolve all active orders before issuing the invoice." /></p>
+          {can(employee, "discount.apply") && <details className="rounded-lg border p-3">
+            <summary className="cursor-pointer text-sm font-medium"><Message text="Discount" /></summary>
+            <div className="mt-3 grid gap-2">
+              <label className="grid gap-1 text-sm"><Message text="Discount in order currency" />
+                <input type="number" min="0" step="0.01" className={inputClass} value={discount} onChange={event => setDiscount(event.target.value)} />
+              </label>
+              <label className="grid gap-1 text-sm"><Message text="Discount reason" />
+                <input className={inputClass} maxLength={300} value={discountReason} required={Number(discount) > 0}
+                  onInvalid={event => event.currentTarget.closest("details")?.setAttribute("open", "")}
+                  onChange={event => setDiscountReason(event.target.value)} />
+              </label>
+            </div>
+          </details>}
+          <Button type="submit" variant="secondary" className="min-h-11 w-full" disabled={busy}><Message text="Issue invoice" /></Button>
+        </form>}
+        {hasInvoice && !can(employee, "payment.create") && <p className="text-sm text-muted-foreground"><Message text="No invoice issued yet." /></p>}
+      </>}
+    </div>
+  </section>;
+
+  return <section className={`@container ${fullscreen ? "fixed inset-0 z-40 overflow-auto overscroll-contain bg-background px-4 sm:px-6" : ""}`}>
+    <header className={`mb-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 rounded-2xl border bg-card p-3 shadow-xs sm:flex sm:flex-wrap sm:p-4
+      ${fullscreen ? "sticky top-0 z-20" : ""}`}>
+      <div className="flex min-w-0 items-center gap-3">
+        <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand text-brand-foreground">
+          <LayoutGrid className="size-5" />
+        </span>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl"><Message text="Cashier POS" /></h1>
+      </div>
+      <div className="order-3 col-span-2 flex flex-wrap gap-2 empty:hidden sm:order-none sm:ml-auto">
+        {can(employee, "shift.view") && <Button variant="outline" asChild><Link href={financeRoutes.shifts}><Message text="Cashier shifts" /></Link></Button>}
+        {hasInvoice && <Button variant="outline" asChild><Link href={invoiceRoute}><Message text="Invoice history" /></Link></Button>}
+      </div>
+      <div className="flex items-center gap-2">
+        <Button type="button" variant="outline" size="icon" aria-label={t("Refresh")} title={t("Refresh")} disabled={busy}
+          onClick={() => void run(() => loadTables(page.page, area))}><RefreshCw aria-hidden="true" /></Button>
+        <Button type="button" variant="outline" className="w-9 px-0 sm:w-auto sm:px-4"
+          aria-label={t(fullscreen ? "Exit fullscreen" : "Fullscreen")} aria-pressed={fullscreen} onClick={() => void toggleFullscreen()}>
           {fullscreen ? <Minimize aria-hidden="true" /> : <Expand aria-hidden="true" />}
-          <Message text={fullscreen ? "Exit fullscreen" : "Fullscreen"} />
+          <span className="hidden sm:inline"><Message text={fullscreen ? "Exit fullscreen" : "Fullscreen"} /></span>
         </Button>
       </div>
     </header>
 
-    {error && <Alert variant="destructive" className="mb-4">{error}</Alert>}
-    {!table ? <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold"><Message text="Choose a table" /></h2>
-        <div className="w-full sm:w-60">
-          <FieldSelect aria-label={t("Dining area")} value={area} disabled={busy} onValueChange={next => {
-            setArea(next);
+    {error && <Alert variant="destructive" className="mb-4" role="alert">{error}</Alert>}
+    {information && <Alert variant="success" className="mb-4" role="status">{information}</Alert>}
+    {!productView && <div className="grid items-start gap-4 pb-4 @min-[57rem]:grid-cols-[minmax(0,1fr)_minmax(19rem,22rem)]">
+      <div className={table ? "hidden min-w-0 @min-[57rem]:block" : "min-w-0"}>
+        <CashierTablePlan page={page} areas={areas} area={area} selected={selected} busy={busy}
+          onArea={changeArea} onPage={next => {
             select(null);
-            void run(() => loadTables(1, next));
-          }}>
-            <SelectOption value="">{t("All dining areas")}</SelectOption>
-            {areas.map(item => <SelectOption key={item.id} value={item.id}>{localized(locale, item.name, item.nameKh)}</SelectOption>)}
-          </FieldSelect>
-        </div>
+            void run(() => loadTables(next, area));
+          }} onSelect={select} />
       </div>
-      {!page.items.length && <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-        <Message text="No tables in this area." />
-      </p>}
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,9.5rem),1fr))] gap-3">
-        {page.items.map(item => <button key={item.id} type="button" disabled={busy}
-          className="flex min-h-28 min-w-0 flex-col items-start gap-2 rounded-lg border bg-background p-3 text-left transition-colors enabled:hover:border-ring enabled:hover:bg-accent/45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
-          onClick={() => select(item)}>
-          <strong className="w-full break-words text-base">{item.number}</strong>
-          {item.displayName !== item.number && <span className="w-full break-words text-sm text-muted-foreground">{item.displayName}</span>}
-          <Badge className="mt-auto" variant={tableStatus[item.state]?.variant}>
-            <Message text={tableStatus[item.state]?.label ?? item.state} />
-          </Badge>
-        </button>)}
-      </div>
-      {(page.page > 1 || page.page * page.pageSize < page.total) && <nav className="flex justify-end gap-2" aria-label={t("Table pages")}>
-        {page.page > 1 && <Button type="button" variant="outline" disabled={busy} onClick={() => void run(() => loadTables(page.page - 1, area))}>
-          <Message text="Previous" />
-        </Button>}
-        {page.page * page.pageSize < page.total && <Button type="button" variant="outline" disabled={busy} onClick={() => void run(() => loadTables(page.page + 1, area))}>
-          <Message text="Next" />
-        </Button>}
-      </nav>}
-    </section> : <div className="space-y-4 pb-4">
-      <section className="rounded-xl border bg-card p-4">
-        <Button type="button" variant="ghost" className="-ms-2 mb-2 px-2" disabled={busy} onClick={() => select(null)}>
-          <ArrowLeft aria-hidden="true" /><Message text="Change table" />
-        </Button>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-xl font-semibold [overflow-wrap:anywhere]"><Message text="Table" /> {table.number}</h2>
-              <Badge variant={tableStatus[table.state]?.variant}><Message text={tableStatus[table.state]?.label ?? table.state} /></Badge>
-            </div>
-            <p className="mt-1 text-sm text-muted-foreground">{table.areaName}
-              {table.displayName !== table.number && ` · ${table.displayName}`}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {table.state === "AVAILABLE" && can(employee, "table.open") && <Button type="button" disabled={busy} onClick={() => void run(async () => {
-              const result = await axios.post<SessionResponse>(restaurantApi(`tables/${table.id}/sessions`), {});
-              setQrSessionId(result.data.id);
-              await loadTables(page.page, area);
-            })}><Message text="Open table" /></Button>}
-            {seating?.status === "OPEN" &&
-              orderingQrPermissions.some(permission => can(employee, permission)) &&
-              <Button type="button" variant="outline" disabled={busy} onClick={() => setQrSessionId(seating.id)}>
-                <QrCode aria-hidden="true" /><Message text="Show ordering QR" />
-              </Button>}
-            {seating?.status === "OPEN" && (canEdit || canCreate) && !productView && <Button type="button" disabled={busy} onClick={openMenu}>
-              <Plus aria-hidden="true" /><Message text="Manual order" />
-            </Button>}
-            {productView && <Button type="button" variant="outline" onClick={() => setShowMenu(false)}>
-              <ArrowLeft aria-hidden="true" /><Message text="Table overview" />
-            </Button>}
-            {can(employee, "service.view") && <Button variant="ghost" asChild><Link href={waiterRoute}><Message text="Waiter" /></Link></Button>}
-          </div>
-        </div>
-        {seating?.status === "OPEN" && seating.id === qrSessionId &&
-          <OrderingQrPanel key={seating.id} sessionId={seating.id} tableNumber={table.number} close={() => setQrSessionId(null)} />}
-      </section>
 
-      {information && <Alert role="status">{information}</Alert>}
-      {seating && currentMenu && <div hidden={!productView}>
-        <ManualCart key={seating.id} sessionId={seating.id} initial={currentMenu} canCreate={canCreate} canEdit={canEdit} onSaved={orderSaved} />
-      </div>}
-      {seating && !productView && <div className="grid items-start gap-4 @min-[52rem]:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        {hasOrders && <section className="min-w-0 overflow-hidden rounded-xl border bg-card">
-          <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
-            <h3 className="font-semibold"><Message text="Recent orders" /></h3>
-            <Button variant="ghost" size="sm" asChild>
-              <Link href={`${orderRoute.page}?sessionId=${seating.id}`}><Message text="All table orders" /><ArrowRight aria-hidden="true" /></Link>
+      <section id="cashier-table-details" aria-labelledby="cashier-table-title" className={`min-w-0 space-y-4 ${table ? "" : "hidden @min-[57rem]:block"}`}>
+        {table ? <>
+          <div className="rounded-2xl border bg-card p-4 shadow-xs">
+            <Button type="button" variant="ghost" className="-ms-2 mb-2 min-h-10 px-2 @min-[57rem]:hidden"
+              disabled={busy} onClick={() => select(null)}>
+              <ArrowLeft aria-hidden="true" /><Message text="Tables" />
             </Button>
-          </header>
-          {!orderPage && <p role="status" className="p-4 text-sm text-muted-foreground"><Message text={busy ? "Loading…" : "Orders could not be loaded."} /></p>}
-          {orderPage?.items.length === 0 && <p className="p-4 text-sm text-muted-foreground"><Message text="No orders at this table yet." /></p>}
-          <ul className="divide-y">
-            {orderPage?.items.slice(0, 10).map(order => <li key={order.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
-              <div className="min-w-0 flex-1 basis-48">
-                <div className="flex flex-wrap items-center gap-2">
-                  <strong>{order.number}</strong>
-                  <Badge variant={order.status === "PENDING" ? "warning" : undefined}>{orderStatus(order.status, locale)}</Badge>
-                </div>
-                <p className="mt-1 truncate text-muted-foreground">
-                  {order.items.map(item => `${item.quantity} × ${localized(locale, item.name, item.nameKh)}`).join(" · ")}
-                </p>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-sm text-muted-foreground">{roomName}</p>
+                <h2 id="cashier-table-title" ref={tableHeading} tabIndex={-1}
+                  className="mt-0.5 text-2xl font-bold [overflow-wrap:anywhere] focus:outline-none">
+                  {t("Table {name}", { name: table.number })}
+                </h2>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold tabular-nums">{formatMoney(order.amounts.total, order.currency, locale)}</span>
-                {order.status === "PENDING" && can(employee, "order.confirm") && <Button size="sm" type="button" disabled={busy}
-                  onClick={() => void run(async () => {
-                    await axios.post(restaurantApi(`orders/${order.id}/confirm`));
-                    await loadTables(page.page, area);
-                  })}><Message text="Confirm" /></Button>}
-              </div>
-            </li>)}
-          </ul>
-        </section>}
-
-        {(hasInvoice || (seating.status === "OPEN" && can(employee, "table.bill"))) && <section className="min-w-0 rounded-xl border bg-card">
-          <h3 className="border-b px-4 py-3 font-semibold"><Message text="Checkout" /></h3>
-          <div className="space-y-3 p-4">
-            {invoice ? <>
-              <p className="text-sm text-muted-foreground">{invoice.number} <Message text="· Balance" /></p>
-              <p className="text-2xl font-semibold tabular-nums">{formatMoney(invoice.balance, invoice.currency, locale)}</p>
-              <Button asChild><Link href={invoicePage(invoice.id)}><Message text="Open invoice" /><ArrowRight aria-hidden="true" /></Link></Button>
-            </> : <>
-              {seating.status === "OPEN" && can(employee, "table.bill") && <Button type="button" disabled={busy} variant="outline" onClick={() => void run(async () => {
-                await axios.post(restaurantApi(`table-sessions/${seating.id}/bill`));
-                setShowMenu(false);
-                await loadTables(page.page, area);
-              })}><Message text="Request bill" /></Button>}
-              {hasInvoice && can(employee, "payment.create") && <form className="space-y-3" onSubmit={issueInvoice}>
-                <p className="text-sm text-muted-foreground"><Message text="Serve or resolve all active orders before issuing the invoice." /></p>
-                {can(employee, "discount.apply") && <details className="rounded-lg border p-3">
-                  <summary className="cursor-pointer text-sm font-medium"><Message text="Discount" /></summary>
-                  <div className="mt-3 grid gap-2">
-                    <label className="grid gap-1 text-sm"><Message text="Discount in order currency" />
-                      <input type="number" min="0" step="0.01" className={inputClass} value={discount} onChange={event => setDiscount(event.target.value)} />
-                    </label>
-                    <label className="grid gap-1 text-sm"><Message text="Discount reason" />
-                      <input className={inputClass} maxLength={300} value={discountReason} required={Number(discount) > 0}
-                        onInvalid={event => event.currentTarget.closest("details")?.setAttribute("open", "")}
-                        onChange={event => setDiscountReason(event.target.value)} />
-                    </label>
-                  </div>
-                </details>}
-                <Button type="submit" variant="secondary" disabled={busy}><Message text="Issue invoice" /></Button>
-              </form>}
-              {hasInvoice && !can(employee, "payment.create") && <p className="text-sm text-muted-foreground"><Message text="No invoice issued yet." /></p>}
-            </>}
+              <CashierTableStatus state={table.state} />
+            </div>
+            <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
+              <Armchair className="size-4 shrink-0" aria-hidden="true" /> {table.seatCapacity} <Message text="seats" />
+            </p>
+            {table.displayName !== table.number && <p className="mt-1 text-sm [overflow-wrap:anywhere]">{table.displayName}</p>}
+            <div className="mt-4 grid gap-2 empty:hidden">
+              {table.state === "AVAILABLE" && can(employee, "table.open") && <Button type="button" className="min-h-11"
+                disabled={busy} onClick={() => void run(async () => {
+                  const result = await axios.post<SessionResponse>(restaurantApi(`tables/${table.id}/sessions`), {});
+                  setQrSessionId(result.data.id);
+                  await loadTables(page.page, area);
+                })}><Plus aria-hidden="true" /><Message text="Open table" /></Button>}
+              {table.state === "CLEANING" && can(employee, "table.clean") && <Button type="button" className="min-h-11"
+                disabled={busy} onClick={() => void run(async () => {
+                  await axios.post(restaurantApi(`tables/${table.id}/ready`));
+                  await loadTables(page.page, area);
+                })}><Check aria-hidden="true" /><Message text="Mark ready" /></Button>}
+              {seating?.status === "OPEN" && (canEdit || canCreate) && <Button type="button" className="min-h-11" disabled={busy} onClick={openMenu}>
+                <Plus aria-hidden="true" /><Message text="Manual order" />
+              </Button>}
+              {seating?.status === "OPEN" && orderingQrPermissions.some(permission => can(employee, permission)) &&
+                <Button type="button" variant="outline" className="min-h-11" disabled={busy}
+                  onClick={() => setQrSessionId(seating.id)}>
+                  <QrCode aria-hidden="true" /><Message text="Show ordering QR" />
+                </Button>}
+              {seating && can(employee, "service.view") &&
+                <Button variant="ghost" className="min-h-11" asChild><Link href={waiterRoute}><Message text="Waiter" /></Link></Button>}
+            </div>
+            {seating?.status === "OPEN" && seating.id === qrSessionId &&
+              <OrderingQrPanel key={seating.id} sessionId={seating.id} tableNumber={table.number} close={() => setQrSessionId(null)} />}
           </div>
-        </section>}
-      </div>}
+          {seating?.status === "BILL_REQUESTED" ? <>{checkout}{recentOrders}</> : <>{recentOrders}{checkout}</>}
+        </> : <div className="flex min-h-52 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed bg-card p-5 text-center">
+          <span className="grid size-12 place-items-center rounded-xl bg-muted text-muted-foreground" aria-hidden="true">
+            <Armchair className="size-6" />
+          </span>
+          <h2 id="cashier-table-title" className="font-semibold"><Message text="Choose a table" /></h2>
+        </div>}
+      </section>
+    </div>}
+
+    {productView && table && <header className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
+      <div className="min-w-0">
+        <p className="text-sm text-muted-foreground">{roomName} · {t("Table {name}", { name: table.number })}</p>
+        <h2 ref={tableHeading} tabIndex={-1} className="text-xl font-bold focus:outline-none"><Message text="Manual order" /></h2>
+      </div>
+      <Button type="button" variant="outline" className="min-h-11" onClick={() => setShowMenu(false)}>
+        <ArrowLeft aria-hidden="true" /><Message text="Table overview" />
+      </Button>
+    </header>}
+    {seating && currentMenu && <div hidden={!productView} className="pb-4">
+      <ManualCart key={seating.id} sessionId={seating.id} initial={currentMenu} canCreate={canCreate} canEdit={canEdit} onSaved={orderSaved} />
     </div>}
   </section>;
 }
