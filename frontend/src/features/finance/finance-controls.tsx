@@ -1,12 +1,13 @@
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import Link from "next/link";
 import { DatePicker } from "@/components/date-picker";
 import { Button } from "@/components/ui/button";
 import { Message } from "@/features/preferences/provider";
 import type { FinancePage } from "./types";
 
-export const fieldClass = "h-10 min-w-0 rounded-md border border-input bg-background px-3 text-sm";
-export const sectionClass = "space-y-3 rounded-xl border bg-card p-4";
-export const tableClass = "w-full text-left text-sm [&_td]:p-3 [&_th]:p-3";
+export const fieldClass = "h-10 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/40";
+export const sectionClass = "space-y-4 rounded-xl border bg-card p-5 shadow-xs";
+export const tableClass = "w-full text-left text-sm [&_td]:px-4 [&_td]:py-3 [&_th]:bg-muted/50 [&_th]:px-4 [&_th]:py-3 [&_th]:font-medium [&_th]:text-muted-foreground [&_tbody_tr:hover]:bg-muted/30";
 
 export function DateFields({ query }: { query: URLSearchParams }) {
   return <>
@@ -27,3 +28,16 @@ export function FinancePager({ path, page, query }: { path: string; page: Financ
   </nav>;
 }
 
+
+export function FinanceSelect({ label, name, options, defaultValue, value, onValueChange, disabled }: {
+  label: string; name?: string; options: readonly (readonly [string, string])[];
+  defaultValue?: string; value?: string; onValueChange?: (value: string) => void; disabled?: boolean;
+}) {
+  return <label className="grid min-w-0 gap-1.5 text-sm font-medium">
+    <Message text={label} />
+    <Select name={name} defaultValue={defaultValue} value={value} onValueChange={onValueChange} disabled={disabled}>
+      <SelectTrigger className="h-10 w-full min-w-0 bg-background"><SelectValue /></SelectTrigger>
+      <SelectContent>{options.map(([code, text]) => <SelectItem key={code} value={code}><Message text={text} /></SelectItem>)}</SelectContent>
+    </Select>
+  </label>;
+}

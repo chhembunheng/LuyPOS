@@ -52,6 +52,7 @@ test("owner configures catalog data, and a variant-only role sees the scoped wor
     [`/stations?search=${suffix}`, "Coffee bar"],
     [`/modifiers?search=${suffix}`, "Optional"],
     [`/products?search=${suffix}`, "កាហ្វេទឹកកក"],
+    [`/variants?search=${suffix}`, "Manage variants"],
     [`/variants?productId=${product.id}`, "Large"],
   ];
   for (const [path, expected] of screens) {
@@ -67,6 +68,9 @@ test("owner configures catalog data, and a variant-only role sees the scoped wor
     password: staffPassword, role: role.code, permissions: [],
   });
   const cookie = await login(staff.username, staffPassword);
+  const chooser = await request(`/variants?search=${suffix}`, "GET", undefined, cookie);
+  assert.equal(chooser.status, 200);
+  assert.match(await chooser.text(), new RegExp(`/variants\\?productId=${product.id}`));
   assert.equal((await request(`/variants?productId=${product.id}`, "GET", undefined, cookie)).status, 200);
   assert.equal((await request("/products", "GET", undefined, cookie)).status, 307);
   const variant = { name: "Small", sku: "SMALL", unitPrice: 2.5, displayOrder: 0 };

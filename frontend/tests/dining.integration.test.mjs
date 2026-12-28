@@ -45,6 +45,8 @@ test("a printed QR opens a public menu while the seating QR joins and expires at
   assert.equal(dashboard.status, 200);
   const markup = await dashboard.text();
   assert.match(markup, /Patio table/);
+  assert.match(markup, /Tables on this page/);
+  assert.match(markup, new RegExp(`tables-area-${area.id}`));
   assert.doesNotMatch(markup, />Open table</);
   assert.equal((await request("/dining-areas", "GET", undefined, staff)).status, 307);
   assert.equal((await request(`/api/restaurant/tables/${table.id}/sessions`, "POST", {}, staff)).status, 403);

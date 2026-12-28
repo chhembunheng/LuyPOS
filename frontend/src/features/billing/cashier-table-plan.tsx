@@ -39,7 +39,7 @@ export function CashierTablePlan({ page, areas, area, selected, busy, onArea, on
   return <section aria-labelledby="cashier-table-plan" className="min-w-0 overflow-hidden rounded-2xl border bg-card shadow-xs">
     <div className="border-b px-4 pt-4 sm:px-5 sm:pt-5">
       <h2 id="cashier-table-plan" className="text-lg font-bold"><Message text="Tables" /></h2>
-      <div role="group" aria-label={t("Dining area")} className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pt-1 pb-3 [scrollbar-width:thin] [scrollbar-color:var(--input)_transparent]">
+      <div role="group" aria-label={t("Dining area")} className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pt-1 pb-3">
         {[{ id: "", name: t("All dining areas") }, ...areas.map(item => ({
           id: String(item.id), name: areaNames.get(item.id) ?? item.name,
         }))].map(item => (

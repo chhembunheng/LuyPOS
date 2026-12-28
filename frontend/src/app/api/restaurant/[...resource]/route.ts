@@ -5,6 +5,7 @@ import { inventoryProxyAllows } from "@/features/inventory/routes";
 import { financeProxyAllows } from "@/features/finance/routes";
 import { diningProxyAllows } from "@/features/dining/routes";
 import { staffOrderingAllows } from "@/features/ordering/routes";
+import { roleProxyAllows } from "@/features/identity/role-routes";
 import {
   backendRequest, forbiddenOrigin, forwardResponse, getEmployeeToken, unavailable, validMutationOrigin,
 } from "@/lib/auth-proxy";
@@ -19,10 +20,7 @@ async function handle(request: Request, context: Context) {
     (path === "settings" && ["GET", "PUT"].includes(method)) ||
     (path === "employees" && ["GET", "POST"].includes(method)) ||
     (path === "employees/permissions" && method === "GET") ||
-    (path === "roles" && ["GET", "POST"].includes(method)) ||
-    (path === "roles/catalog" && method === "GET") ||
-    (path === "roles/catalog/enable" && method === "POST") ||
-    (/^roles\/CUSTOM_[0-9a-f]{32}$/.test(path) && method === "PUT") ||
+    roleProxyAllows(path, method) ||
     (/^employees\/[1-9][0-9]*(\/(access|status))?$/.test(path) && method === "PUT") ||
     catalogProxyAllows(path, method) || diningProxyAllows(path, method) || staffOrderingAllows(path, method) ||
     billingProxyAllows(path, method) || inventoryProxyAllows(path, method) || financeProxyAllows(path, method);

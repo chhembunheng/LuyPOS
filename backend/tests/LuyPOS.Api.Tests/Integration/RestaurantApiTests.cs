@@ -110,6 +110,40 @@ public sealed partial class RestaurantApiTests : IAsyncLifetime
     }
 
     [PostgresFact]
+    public async Task Role_deletion_requires_zero_assignments_and_preserves_protected_roles()
+    {
+        using var owner = await LoginAsync(Owner, OwnerPassword);
+        var created = await owner.PostAsJsonAsync("/api/roles", new RoleRequest("Temporary cashier", ["table.view"]));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var role = (await created.Content.ReadFromJsonAsync<RoleSummary>())!;
+        Assert.Equal(0, role.EmployeeCount);
+        var path = $"/api/roles/{role.Code}";
+        var employeeResponse = await owner.PostAsJsonAsync("/api/employees",
+            new EmployeeCreateRequest("role-deletion-user", "role-deletion@example.test", NewPassword(), role.Code, []));
+        Assert.Equal(HttpStatusCode.Created, employeeResponse.StatusCode);
+        var employee = (await employeeResponse.Content.ReadFromJsonAsync<EmployeeResponse>())!;
+        Assert.Equal(1, Assert.Single((await owner.GetFromJsonAsync<RoleSummary[]>("/api/roles"))!, item => item.Code == role.Code).EmployeeCount);
+        Assert.Equal(HttpStatusCode.Conflict, (await owner.DeleteAsync(path)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK, (await owner.PutAsJsonAsync($"/api/employees/{employee.Id}/status", new EmployeeStatusRequest(false))).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await owner.DeleteAsync(path)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await owner.PutAsJsonAsync($"/api/employees/{employee.Id}/access",
+            new EmployeeAccessRequest(null, [], "STAFF"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync(path)).StatusCode);
+        Assert.DoesNotContain((await owner.GetFromJsonAsync<RoleSummary[]>("/api/roles"))!, item => item.Code == role.Code);
+        Assert.Equal(HttpStatusCode.NotFound, (await owner.DeleteAsync(path)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PostAsJsonAsync("/api/employees",
+            new EmployeeCreateRequest("deleted-role-user", "deleted-role@example.test", NewPassword(), role.Code, []))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.DeleteAsync("/api/roles/OWNER")).StatusCode);
+
+        var admin = await owner.PostAsJsonAsync("/api/roles", new RoleRequest("Administrator", ["dashboard.view"]));
+        Assert.Equal(HttpStatusCode.Created, admin.StatusCode);
+        var adminRole = (await admin.Content.ReadFromJsonAsync<RoleSummary>())!;
+        Assert.Equal(0, adminRole.EmployeeCount);
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.DeleteAsync($"/api/roles/{adminRole.Code}")).StatusCode);
+    }
+
+    [PostgresFact]
     public async Task Settings_validate_fields_and_reject_stale_updates()
     {
         using var owner = await LoginAsync(Owner, OwnerPassword);

@@ -26,7 +26,7 @@ public static class PermissionCatalog
         "supplier.view", "supplier.create", "supplier.update", "supplier.archive",
         "purchase.view", "purchase.create", "purchase.update", "purchase.receive", "purchase.cancel",
         "expense.view", "expense.manage", "shift.view", "shift.open", "shift.cash", "shift.close", "shift.all", "report.view", "report.export",
-        "report.revenue", "report.profit", "setting.manage", "audit.view", ManageRoles
+        "report.revenue", "report.profit", "setting.manage", "audit.view", ManageRoles, "menu.view", "menu.update"
     };
     public static IReadOnlyDictionary<string, string[]> Presets { get; } = new Dictionary<string, string[]>
     {

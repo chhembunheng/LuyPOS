@@ -15,6 +15,7 @@
   --input: light-dark(#d8c5b6, #59493c);
   --ring: var(--primary);
   --guest-hero: #2c1a13;
+  --scrollbar-thumb: light-dark(#988573, #a18c79);
 }
 
 .guest-title:lang(en) {
@@ -25,11 +26,6 @@
 .guest-surface :focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 3px;
-}
-
-.guest-tabs {
-  scrollbar-width: thin;
-  scrollbar-color: var(--input) transparent;
 }
 
 .guest-nav-safe {

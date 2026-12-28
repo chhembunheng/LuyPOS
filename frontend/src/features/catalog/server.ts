@@ -13,6 +13,7 @@ export function catalogQuery(input: QueryParams) {
   if (typeof input.search === "string" && input.search.trim()) query.set("search", input.search.trim().slice(0, 100));
   if (input.active === "true" || input.active === "false") query.set("active", input.active);
   if (typeof input.page === "string" && /^[1-9]\d{0,5}$/.test(input.page)) query.set("page", input.page);
+  if (typeof input.pageSize === "string" && /^(?:[1-9]|[1-9]\d|100)$/.test(input.pageSize)) query.set("pageSize", input.pageSize);
   for (const key of ["categoryId", "stationId"] as const) {
     if (typeof input[key] === "string" && /^[1-9]\d{0,14}$/.test(input[key])) query.set(key, input[key]);
   }

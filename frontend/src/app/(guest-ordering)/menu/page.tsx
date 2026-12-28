@@ -73,7 +73,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
     </Form>
 
     {menu.categories.length > 0 && <nav className="sticky top-0 z-10 -mx-4 border-b bg-background px-4 sm:-mx-0 sm:px-0" aria-label={t("Categories")}>
-      <div className="guest-tabs flex gap-2 overflow-x-auto px-1 pt-2 pb-3">
+      <div className="flex gap-2 overflow-x-auto px-1 pt-2 pb-3">
         {[{ id: undefined, label: t("All") }, ...menu.categories.map(item => ({ id: item.id, label: localized(lang, item.name, item.nameKh) }))]
           .map(({ id, label }) => {
             const current = id === category?.id;

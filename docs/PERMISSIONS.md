@@ -2,6 +2,8 @@
 
 OWNER is the protected installation role. It holds all capabilities, can create roles and assign employee access, and retains at least one active holder. Administrator and Admin roles are protected from editing. STAFF is the editable built-in starting role. An owner can also edit other custom roles. Each employee has one assigned business role. Existing individual grants remain effective until employee access is saved through the role-based workspace.
 
+An owner can delete an unprotected role after every employee assigned to it has been reassigned. Disabled employees still count as assignments. Deleted roles are removed from the role picker while their historical records are retained.
+
 ```mermaid
 flowchart LR
     Module --> Submodule --> Page --> Action[Page action]
@@ -21,7 +23,8 @@ The four catalog levels use existing `menus` rows distinguished by `kind`. `menu
 | --- | --- |
 | Management / Dashboard | dashboard.view |
 | Management / Employees | staff.view, staff.update, staff.deactivate. staff.create is owner-only. |
-| Management / Roles | role.manage is owner-only. |
+| Administration / Roles | role.manage is owner-only. |
+| Administration / Menu Management | menu.view and menu.update are owner-only. The page edits the shared menu hierarchy and icon selection. |
 | Management / Restaurant settings | setting.manage |
 | Catalog / Products | product.view for listing and details. product.create, product.update, product.delete gate writes. product.cost.view gates reading and writing cost. |
 | Catalog / Categories | category.view, category.create, category.update, category.delete |
@@ -57,7 +60,7 @@ Preparation staff need both the relevant page or action grant and a station assi
 
 The new KHQR action starts disabled in production. Save an enabled KHQR method in **Restaurant settings** to make the action assignable. In other environments the action is assignable from startup. The restaurant's enabled methods control accepted tenders in every environment.
 
-New Suppliers, Purchases, Cashier shifts and report export capabilities start disabled in production. An owner can enable the desired capabilities in **Roles and permissions** and then assign the enabled actions to staff roles. They are available for assignment on first startup in other environments.
+New Suppliers, Purchases, Cashier shifts, report export and Menu Management capabilities start disabled in production. An owner can enable the desired capabilities in **Roles and permissions** and then assign the enabled actions to staff roles. They are available for assignment on first startup in other environments.
 
 Owner-only actions also include role assignment, password reset, allowing a deactivated user to sign in again, legacy enrollment, and modifying owner accounts. A last-owner check protects deactivation and demotion.
 

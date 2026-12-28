@@ -2066,6 +2066,10 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("CURRENT_TIMESTAMP");
 
+                    b.Property<bool>("CustomName")
+                        .HasColumnType("boolean")
+                        .HasColumnName("custom_name");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
@@ -2090,11 +2094,20 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(255)")
                         .HasColumnName("slug");
 
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at")
                         .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<string>("WorkspaceRoute")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("workspace_route");
 
                     b.HasKey("Id");
 
@@ -2107,6 +2120,11 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                     b.HasIndex("Slug")
                         .IsUnique()
                         .HasDatabaseName("slug_menus");
+
+                    b.HasIndex("WorkspaceRoute")
+                        .IsUnique()
+                        .HasDatabaseName("idx_menus_workspace_route_active")
+                        .HasFilter("deleted_at IS NULL AND workspace_route IS NOT NULL");
 
                     b.ToTable("menus", null, t =>
                         {

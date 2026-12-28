@@ -4,11 +4,12 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Message, useMessages } from "@/features/preferences/provider";
 import type { ColumnDef } from "@tanstack/react-table";
 import axios from "axios";
-import { Eye, Pencil, Plus } from "lucide-react";
+import { Eye, Pencil, Plus, Trash2 } from "lucide-react";
+import { ConfirmActionDialog, type ActionConfirmation } from "@/components/confirm-action-dialog";
 import { DataTable, type DataFetchParams } from "@/components/data-table/data-table";
 import { DataTableColumnHeader } from "@/components/data-table/column-header";
 import { RowActions } from "@/components/row-actions";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { useRouter } from "next/navigation";
 import { useCallback, useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -18,20 +19,49 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { toDataFetchResult } from "@/lib/data-table-adapter";
-import { assignablePermissions, disabledCapabilities, roleTablePage, type CapabilityNode, type Role } from "./role-types";
+import { assignablePermissions, canDeleteRole, disabledCapabilities, roleTablePage, type CapabilityNode, type Role } from "./role-types";
+import { workspaceNodeLabel } from "./access";
+import { MenuNodeIcon } from "./workspace-icon";
+import { roleApi, rolesApi } from "./role-routes";
 
 export function RoleManager({ roles, catalog }: { roles: Role[]; catalog: CapabilityNode[] }) {
   const router = useRouter();
   const t = useMessages();
   const [editor, setEditor] = useState<Role | "new" | null>(null);
   const [message, setMessage] = useState("");
+  const [confirmation, setConfirmation] = useState<ActionConfirmation | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const [version, setVersion] = useState(0);
   const disabled = disabledCapabilities(catalog);
   const [initialData] = useState(() => toDataFetchResult(roleTablePage(roles, 1, 10)));
   const fetchDataFn = useCallback(async (params: DataFetchParams) => {
-    const { data } = await axios.get<Role[]>("/api/restaurant/roles");
+    const { data } = await axios.get<Role[]>(rolesApi);
     return toDataFetchResult(roleTablePage(data, params.page, params.limit, params.search, params.sort_by, params.sort_order === "desc"));
   }, []);
+  const remove = useCallback((role: Role) => {
+    if (!canDeleteRole(role)) return;
+    setMessage("");
+    setDeleteError("");
+    setConfirmation({
+      title: t("Delete {name}?", { name: role.name }),
+      description: t("This removes the role and its grants. Only unassigned roles can be deleted."),
+      label: "Delete role",
+      confirm: () => {
+        setDeleting(true);
+        setDeleteError("");
+        void axios.delete(roleApi(role.code)).then(() => {
+          setConfirmation(null);
+          setMessage(t("Role deleted."));
+          setVersion(value => value + 1);
+          router.refresh();
+        }).catch(failure => {
+          setDeleteError(getApiErrorMessage(failure, t("Unable to delete the role.")));
+          setVersion(value => value + 1);
+        }).finally(() => setDeleting(false));
+      },
+    });
+  }, [router, t]);
   const getColumns = useCallback((): ColumnDef<Role, unknown>[] => [
     { accessorKey: "name", header: ({ column }) => <DataTableColumnHeader column={column} title="Role name" />,
       cell: ({ row }) => <span className="font-semibold">{row.original.name}</span>, size: 240 },
@@ -39,21 +69,33 @@ export function RoleManager({ roles, catalog }: { roles: Role[]; catalog: Capabi
     { accessorKey: "isBuiltIn", header: ({ column }) => <DataTableColumnHeader column={column} title="Type" />,
       cell: ({ row }) => <Badge variant={row.original.isProtected ? "warning" : "outline"}><Message text={row.original.isProtected ? "Protected" : row.original.isBuiltIn ? "Built-in" : "Custom"} /></Badge>, size: 120 },
     { id: "permissionCount", accessorFn: role => role.permissions.length, header: ({ column }) => <DataTableColumnHeader column={column} title="Permissions" />, size: 130 },
+    { accessorKey: "employeeCount", header: ({ column }) => <DataTableColumnHeader column={column} title="Employees" />, size: 105,
+      cell: ({ row }) => <Badge variant={row.original.employeeCount ? "secondary" : "outline"}>{row.original.employeeCount}</Badge> },
     { id: "actions", header: () => <div className="text-right"><Message text="Actions" /></div>, enableSorting: false, enableHiding: false, size: 90,
-      cell: ({ row: { original: role } }) => <div className="flex justify-end"><RowActions name={role.name}>
+      cell: ({ row: { original: role } }) => <div className="flex justify-end"><RowActions name={role.name} disabled={deleting}>
         <DropdownMenuItem onSelect={() => { setMessage(""); setEditor(role); }}>
           {role.isProtected ? <Eye aria-hidden="true" /> : <Pencil aria-hidden="true" />}
           <Message text={role.isProtected ? "View permissions" : "Edit permissions"} />
         </DropdownMenuItem>
+        {!role.isProtected && <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" disabled={!canDeleteRole(role)} onSelect={() => remove(role)}>
+            <Trash2 aria-hidden="true" /><Message text={role.employeeCount ? "Delete role (in use)" : "Delete role"} />
+          </DropdownMenuItem>
+        </>}
       </RowActions></div> },
-  ], []);
+  ], [deleting, remove]);
   return (
     <section className="max-w-7xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-3xl font-semibold"><Message text="Roles and permissions" /></h1>
-        <Button onClick={() => { setMessage(""); setEditor("new"); }}><Plus aria-hidden="true" /> <Message text="Add role" /></Button>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => { setMessage(""); setEditor("new"); }}><Plus aria-hidden="true" /> <Message text="Add role" /></Button>
+        </div>
       </div>
       {message && <Alert variant="success" role="status">{message}</Alert>}
+      <ConfirmActionDialog confirmation={confirmation} busy={deleting} error={deleteError}
+        onClose={() => { setConfirmation(null); setDeleteError(""); }} />
       {disabled.length > 0 && <EnableCapabilities catalog={disabled} onEnabled={() => {
         setMessage(t("Selected permissions enabled."));
         setVersion(value => value + 1);
@@ -94,8 +136,8 @@ function RoleEditor({ role, catalog, onClose, onSaved }: {
     setError("");
     const data = { name, permissions: [...selected] };
     try {
-      if (role) await axios.put(`/api/restaurant/roles/${role.code}`, data);
-      else await axios.post("/api/restaurant/roles", data);
+      if (role) await axios.put(roleApi(role.code), data);
+      else await axios.post(rolesApi, data);
       onSaved();
     } catch (failure) {
       setError(getApiErrorMessage(failure, "Unable to save the role."));
@@ -129,11 +171,11 @@ function RoleEditor({ role, catalog, onClose, onSaved }: {
       <fieldset disabled={busy || readOnly} className="my-4 grid gap-3">
         <legend className="mb-3 font-medium"><Message text="Module and page access" /></legend>
         {catalog.map((node) => (
-          <details key={node.label} className="rounded-lg border bg-background px-4 py-3">
-            <summary className="cursor-pointer font-semibold"><Message text={node.label} /></summary>
+          <details key={node.id} className="rounded-lg border bg-background px-4 py-3">
+            <summary className="cursor-pointer font-semibold"><span className="inline-flex items-center gap-2"><MenuNodeIcon node={node} className="size-4" /><Message text={workspaceNodeLabel(node)} /></span></summary>
             {!readOnly && <GroupToggle node={node} selected={selected} toggle={toggle} />}
             <ul className="mt-3 grid gap-2">
-              {node.children.map((child) => <Capability key={child.label} node={child} selected={selected} toggle={toggle} />)}
+              {node.children.map((child) => <Capability key={child.id} node={child} selected={selected} toggle={toggle} />)}
             </ul>
           </details>
         ))}
@@ -162,14 +204,14 @@ function Capability({ node, selected, toggle }: {
           <Checkbox checked={selected.has(code)} disabled={!node.canAssign}
             onCheckedChange={checkedValue => toggle([code], (checkedValue === true))} />
           <span className={node.kind === "PAGE" ? "font-medium" : "capitalize"}>
-            <Message text={node.label} />{node.kind === "PAGE" && <> · <Message text="View" /></>}
+            <MenuNodeIcon node={node} className="mr-1 inline size-4" /><Message text={workspaceNodeLabel(node)} />{node.kind === "PAGE" && <> · <Message text="View" /></>}
           </span>
           {!node.canAssign && <span className="text-xs text-muted-foreground"><Message text={node.isEnabled === false ? "Disabled" : "Owner only"} /></span>}
         </label>
       ) : <GroupToggle node={node} selected={selected} toggle={toggle} />}
       {node.children.length > 0 && (
         <ul className="my-1 border-l border-border pl-3">
-          {node.children.map((child) => <Capability key={child.label} node={child} selected={selected} toggle={toggle} />)}
+          {node.children.map((child) => <Capability key={child.id} node={child} selected={selected} toggle={toggle} />)}
         </ul>
       )}
     </li>
@@ -186,7 +228,7 @@ function EnableCapabilities({ catalog, onEnabled }: { catalog: CapabilityNode[];
     setBusy(true);
     setError("");
     try {
-      await axios.post("/api/restaurant/roles/catalog/enable", { permissions });
+      await axios.post(`${rolesApi}/catalog/enable`, { permissions });
       onEnabled();
     } catch (failure) { setError(getApiErrorMessage(failure, "The selected permissions could not be enabled.")); }
     finally { setBusy(false); }
@@ -215,7 +257,8 @@ function GroupToggle({ node, selected, toggle }: {
         <Checkbox checked={partial ? "indeterminate" : checked}
           onCheckedChange={checkedValue => toggle(permissions, (checkedValue === true))} />
       )}
-      {node.kind === "MODULE" ? t("Select all {name} permissions", { name: t(node.label) }) : t(node.label)}
+      <MenuNodeIcon node={node} className="size-4 text-muted-foreground" />
+      {node.kind === "MODULE" ? t("Select all {name} permissions", { name: t(workspaceNodeLabel(node)) }) : t(workspaceNodeLabel(node))}
     </label>
   );
 }

@@ -1,5 +1,7 @@
 import { invoiceRoute, posRoute, waiterRoute } from "../billing/routes.ts";
 import { inventoryRoutes } from "../inventory/routes.ts";
+import { menuManagementRoute } from "./role-routes.ts";
+import type { CapabilityNode } from "./role-types";
 import { financeRoutes } from "../finance/routes.ts";
 
 export type EmployeeSession = {
@@ -27,7 +29,7 @@ export const cashierWorkspace = { href: posRoute, label: "Cashier POS", permissi
   anyOf: ["order.create", "order.update", "payment.view"] } as const;
 
 export const workspaceGroups = ["Service", "Catalog", "Inventory", "Finance", "Administration"] as const;
-export type WorkspaceGroup = (typeof workspaceGroups)[number];
+export type WorkspaceGroup = string;
 
 type Workspace = {
   href: string;
@@ -43,6 +45,7 @@ export const workspaces: Workspace[] = [
   { href: dashboardRoute, label: "Dashboard", permission: "dashboard.view" },
   { href: "/employees", label: "Employees", permission: "staff.view", group: "Administration" },
   { href: "/roles", label: "Roles and permissions", permission: "role.manage", group: "Administration" },
+  { href: menuManagementRoute, label: "Menu Management", permission: "menu.view", group: "Administration" },
   ...Object.values(catalogRoutes).map(({ page, label, permission }) => ({
     href: page, label, permission: `${permission}.view`, group: "Catalog" as const,
   })),
@@ -66,15 +69,15 @@ export const workspaces: Workspace[] = [
 
 export function can(session: EmployeeSession, permission: string) {
   const requiresActiveGrant = permission.startsWith("supplier.") || permission.startsWith("purchase.") ||
-    permission.startsWith("shift.") || permission === "payment.khqr" || permission === "report.export";
+    permission.startsWith("shift.") || permission.startsWith("menu.") || permission === "payment.khqr" || permission === "report.export";
   return session.permissions.includes(permission) || (session.role === "OWNER" && !requiresActiveGrant);
 }
 
 export function canOpenWorkspace(session: EmployeeSession, workspace: Workspace) {
-  return can(session, workspace.permission) && (!workspace.anyOf || workspace.anyOf.some(permission => can(session, permission)));
+  return (workspace.href !== menuManagementRoute || session.role === "OWNER") && can(session, workspace.permission) && (!workspace.anyOf || workspace.anyOf.some(permission => can(session, permission)));
 }
 
-export type WorkspaceLink = Pick<Workspace, "href" | "label" | "group">;
+export type WorkspaceLink = Pick<Workspace, "href" | "label" | "group"> & { groupKey?: string; submenu?: string; submenuKey?: string; icon?: string | null; groupIcon?: string | null; submenuIcon?: string | null };
 
 export function getWorkspaceLinks(session: EmployeeSession): WorkspaceLink[] {
   return workspaces.filter(workspace => canOpenWorkspace(session, workspace)).map(({ href, label, group }) => ({ href, label, group }));
@@ -85,4 +88,69 @@ export function activeWorkspace(links: WorkspaceLink[], pathname: string) {
     const matches = pathname === link.href || pathname.startsWith(link.href + "/");
     return matches && (!active || link.href.length > active.href.length) ? link : active;
   }, undefined);
+}
+
+export function workspaceMenuLabel(label: string): string {
+  return label === "Management" ? "Administration" : label === "Stock" ? "Inventory" : label;
+}
+
+export function workspaceSubmenuLabel(label: string): string {
+  const labels: Record<string, string> = {
+    "Employees and access": "Team & access", Configuration: "Settings", "Menu setup": "Menu & items",
+    Preparation: "Kitchen setup", "Dining room": "Tables & orders", "Preparation stations": "Kitchen & bar",
+    "Point of sale": "Checkout", "Operating expenses": "Costs", Reporting: "Analytics",
+    "Inventory control": "Stock control", Purchasing: "Suppliers & purchases",
+  };
+  return labels[label] ?? label;
+}
+
+export function workspaceNodeLabel(node: CapabilityNode): string {
+  if (node.customName) return node.label;
+  if (node.kind === "MODULE") return workspaceMenuLabel(node.label);
+  if (node.kind === "SUBMODULE") return workspaceSubmenuLabel(node.label);
+  if (node.kind === "PAGE") return workspaceForPage(node)?.label ?? node.label;
+  const actions: Record<string, string> = { create: "Add", update: "Edit", delete: "Delete", view: "View", manage: "Manage",
+    "cost view": "View costs", "qr view": "View QR code", "qr rotate": "Rotate QR code", khqr: "KHQR payment",
+    revenue: "View revenue", profit: "View profit", all: "View all shifts", cash: "Cash movements" };
+  return actions[node.label] ?? node.label.charAt(0).toUpperCase() + node.label.slice(1);
+}
+
+export function workspaceForPage(page: CapabilityNode) {
+  if (page.route !== undefined) return workspaces.find(item => item.href === page.route);
+  const prefix = (page.permission ?? page.children.find(action => action.permission)?.permission)?.split(".")[0];
+  return page.label === "Cashier POS" ? cashierWorkspace :
+    workspaces.find(item => item.href !== posRoute && item.permission.split(".")[0] === prefix);
+}
+
+export function orderedWorkspaceLinks(session: EmployeeSession, catalog: CapabilityNode[]): WorkspaceLink[] {
+  const permitted = getWorkspaceLinks(session);
+  const links = new Map(permitted.map(link => [link.href, link]));
+  const dashboard = links.get(dashboardRoute);
+  links.delete(dashboardRoute);
+  const ordered: WorkspaceLink[] = [];
+  for (const menu of catalog) {
+    const group = workspaceNodeLabel(menu);
+    const groupKey = menu.slug ? String(menu.id) : undefined;
+    for (const submenu of menu.children) {
+      for (const page of submenu.children) {
+        const workspace = workspaceForPage(page);
+        if (workspace?.href === dashboardRoute && dashboard) {
+          dashboard.icon = page.icon;
+          dashboard.label = workspaceNodeLabel(page);
+        }
+        const link = workspace && links.get(workspace.href);
+        if (!link) continue;
+        ordered.push({ ...link, label: workspaceNodeLabel(page), group, submenu: workspaceNodeLabel(submenu),
+          ...(groupKey ? { groupKey, submenuKey: String(submenu.id) } : {}),
+          icon: page.icon, groupIcon: menu.icon, submenuIcon: submenu.icon });
+        links.delete(link.href);
+      }
+    }
+  }
+  return [...(dashboard ? [dashboard] : []), ...ordered];
+}
+
+export function orderedWorkspaceGroups(links: WorkspaceLink[]) {
+  const groups = [...new Set(links.map(link => link.groupKey ?? link.group))];
+  return links.some(link => link.submenu) ? groups : [undefined, ...workspaceGroups].filter(group => groups.includes(group));
 }

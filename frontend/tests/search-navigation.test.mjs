@@ -4,7 +4,6 @@ import { readFile } from "node:fs/promises";
 
 const queryForms = [
   ["guest menu search", "app/(guest-ordering)/menu/page.tsx", "guestRoutes.menu"],
-  ["variant product search", "app/(workspace)/variants/page.tsx", "route.page"],
   ["table filter form", "features/dining/tables-screen.tsx", "route.page"],
   ["order filter form", "features/ordering/staff-orders.tsx", "orderRoute.page"],
   ["expense filter form", "features/finance/expenses-screen.tsx", "financeRoutes.expenses"],

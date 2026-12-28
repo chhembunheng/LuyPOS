@@ -14,10 +14,10 @@ public sealed class ReportService(IReportRepository reports, IFinanceRepository 
         var dates = await PeriodAsync(query.From, query.To, ct);
         var required = query.Kind switch
         {
-            "sales" or "products" or "categories" or "employees" or "payments" or "refunds" => "report.revenue",
+            "sales" or "products" or "categories" or "employees" or "payments" or "refunds" or "payment-methods" or "order-value" => "report.revenue",
             "profit" => "report.profit",
-            "inventory" or "movements" => "inventory.view",
-            "expenses" => "expense.view",
+            "inventory" or "movements" or "low-stock" => "inventory.view",
+            "expenses" or "expense-categories" or "expense-days" => "expense.view",
             "shifts" => "shift.view",
             "cancelled" => "order.view",
             _ => throw new NotFoundException("Report was not found.")
@@ -30,18 +30,28 @@ public sealed class ReportService(IReportRepository reports, IFinanceRepository 
         switch (query.Kind)
         {
             case "sales":
+            case "payment-methods":
             case "employees":
                 var sales = await reports.TendersAsync(dates, false, ct);
                 var refunds = await reports.TendersAsync(dates, true, ct);
-                var totals = TenderTotals(sales, refunds, x => query.Kind == "sales" ? Bucket(dates.Day(x.Time), query.Group) : x.Cashier);
-                return View(query.Kind == "sales" ? "Sales by period" : "Cashier collections",
-                    [query.Kind == "sales" ? "Period starting" : "Cashier", "Currency", "Collected", "Refunded", "Net collections"],
+                var totals = TenderTotals(sales, refunds, x => query.Kind == "sales" ? Bucket(dates.Day(x.Time), query.Group) : query.Kind == "payment-methods" ? x.Method : x.Cashier);
+                return View(query.Kind == "sales" ? "Sales by period" : query.Kind == "payment-methods" ? "Payment method summary" : "Cashier collections",
+                    [query.Kind == "sales" ? "Period starting" : query.Kind == "payment-methods" ? "Method" : "Cashier", "Currency", "Collected", "Refunded", "Net collections"],
                     totals.Select(x => new object?[] { x.Key, x.Currency, x.Sales, x.Refunds, x.Sales - x.Refunds }),
                     "Collections are reported by transaction date in the invoice currency, including tax and service charges.");
+            case "order-value":
             case "products":
             case "categories":
                 var lines = await reports.SalesAsync(dates, ct);
                 const string merchandiseNote = "Merchandise sales use checked-out invoices after discounts, before tax, service charges and later refunds.";
+                if (query.Kind == "order-value")
+                    return View("Order value summary", ["Currency", "Orders", "Units", "Merchandise sales", "Average order value"],
+                        lines.GroupBy(x => x.Currency).OrderBy(x => x.Key).Select(x =>
+                        {
+                            var orders = x.Select(y => y.OrderId).Distinct().Count();
+                            return new object?[] { x.Key, orders, x.Sum(y => (long)y.Quantity), x.Sum(y => y.NetSales),
+                                decimal.Round(x.Sum(y => y.NetSales) / orders, x.Key == "KHR" ? 0 : 2, MidpointRounding.AwayFromZero) };
+                        }), merchandiseNote);
                 if (query.Kind == "products")
                     return View("Product sales", ["SKU", "Product", "Currency", "Units", "Merchandise sales"],
                         lines.GroupBy(x => (x.ProductId, x.Sku, x.Product, x.Currency)).OrderBy(x => x.Key.Currency)
@@ -60,14 +70,25 @@ public sealed class ReportService(IReportRepository reports, IFinanceRepository 
                     ["Transaction", "Invoice", "Business day", "Cashier", "Method", "Invoice currency", "Amount", "Tender currency", "Tender amount", "Reference"],
                     transactions.Select(x => new object?[] { x.Id, $"INV-{x.InvoiceId:D8}", Day(dates.Day(x.Time)), x.Cashier, x.Method,
                         x.Currency, x.Amount, x.TenderCurrency, x.TenderAmount, x.Reference }));
+            case "expense-categories":
+            case "expense-days":
+                var expenses = await reports.ExpensesAsync(dates, ct);
+                return View(query.Kind == "expense-categories" ? "Expenses by category" : "Expenses by day",
+                    [query.Kind == "expense-categories" ? "Category" : "Day", "Currency", "Records", "Amount"],
+                    expenses.GroupBy(x => (Key: query.Kind == "expense-categories" ? x.Category : Day(x.Day), x.Currency))
+                        .OrderBy(x => x.Key.Key).ThenBy(x => x.Key.Currency)
+                        .Select(x => new object?[] { x.Key.Key, x.Key.Currency, x.Count(), x.Sum(y => y.Amount) }));
             case "expenses":
                 return View("Operating expenses", ["Day", "Category", "Description", "Employee", "Currency", "Amount"],
                     (await reports.ExpensesAsync(dates, ct)).Select(x =>
                         new object?[] { Day(x.Day), x.Category, x.Description, x.Employee, x.Currency, x.Amount }));
+            case "low-stock":
             case "inventory":
                 var cost = Has(employee, "product.cost.view");
                 var (currency, stock) = await reports.InventoryAsync(cost, ct);
-                return View("Current inventory",
+                if (query.Kind == "low-stock")
+                    stock = stock.Where(x => x.Quantity <= x.ReorderLevel).ToArray();
+                return View(query.Kind == "low-stock" ? "Low stock products" : "Current inventory",
                     cost ? ["SKU", "Product", "On hand", "Reorder at", $"Unit cost ({currency})", $"Value ({currency})"]
                         : ["SKU", "Product", "On hand", "Reorder at"],
                     stock.Select(x => cost ? new object?[] { x.Sku, x.Name, x.Quantity, x.ReorderLevel, x.UnitCost, x.UnitCost * x.Quantity }
@@ -178,4 +199,3 @@ public sealed class ReportService(IReportRepository reports, IFinanceRepository 
     private static bool Has(EmployeeSession employee, string permission) => employee.Permissions.Contains(permission);
     private static string Day(DateOnly date) => date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 }
-

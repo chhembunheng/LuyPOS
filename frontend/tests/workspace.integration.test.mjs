@@ -88,4 +88,16 @@ test("owner configures a role and settings, and staff navigation follows the rol
   assert.match(await settingsPage.text(), /ហាងកាហ្វេ/);
   assert.equal((await api("/api/auth/logout", { method: "POST", cookie: staff })).status, 204);
   assert.equal((await api("/api/restaurant/settings", { cookie: staff })).status, 401);
+
+  const rolePath = `/api/restaurant/roles/${role.code}`;
+  assert.equal((await api(rolePath, { method: "DELETE", cookie: owner })).status, 409);
+  const roleList = await (await api("/api/restaurant/roles", { cookie: owner })).json();
+  assert.equal(roleList.find(item => item.code === role.code).employeeCount, 1);
+  assert.equal((await api(`/api/restaurant/employees/${employee.id}/access`, {
+    method: "PUT", cookie: owner, body: { role: "STAFF", permissions: [], excludedPermissions: [] },
+  })).status, 200);
+  assert.equal((await api(rolePath, { method: "DELETE", cookie: owner, caller: "https://foreign.example" })).status, 403);
+  assert.equal((await api(rolePath, { method: "DELETE", cookie: owner })).status, 204);
+  assert.equal((await api(rolePath, { method: "DELETE", cookie: owner })).status, 404);
+  assert.equal((await api("/api/restaurant/roles/OWNER", { method: "DELETE", cookie: owner })).status, 403);
 });
