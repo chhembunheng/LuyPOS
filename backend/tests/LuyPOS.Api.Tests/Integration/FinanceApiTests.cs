@@ -89,6 +89,21 @@ public sealed partial class RestaurantApiTests
         Assert.Equal(2, sold[3].GetInt32());
         Assert.Equal(5m, sold[4].GetDecimal());
 
+        using var methods = JsonDocument.Parse(await owner.GetStringAsync("/api/reports?kind=payment-methods"));
+        var method = Assert.Single(methods.RootElement.GetProperty("rows").EnumerateArray());
+        Assert.Equal(4m, method[4].GetDecimal());
+        using var values = JsonDocument.Parse(await owner.GetStringAsync("/api/reports?kind=order-value"));
+        var value = Assert.Single(values.RootElement.GetProperty("rows").EnumerateArray());
+        Assert.Equal(1, value[1].GetInt32());
+        Assert.Equal(5m, value[4].GetDecimal());
+        foreach (var kind in new[] { "expense-categories", "expense-days" })
+        {
+            using var summary = JsonDocument.Parse(await owner.GetStringAsync($"/api/reports?kind={kind}"));
+            var entry = Assert.Single(summary.RootElement.GetProperty("rows").EnumerateArray());
+            Assert.Equal(1, entry[2].GetInt32());
+            Assert.Equal(3m, entry[3].GetDecimal());
+        }
+
         var dashboard = (await owner.GetFromJsonAsync<DashboardMetrics>("/api/dashboard"))!;
         Assert.Equal(4m, Assert.Single(dashboard.Revenue!).Amount);
         Assert.Equal(3m, Assert.Single(dashboard.Expenses!).Amount);
@@ -114,7 +129,7 @@ public sealed partial class RestaurantApiTests
             Assert.Null((await staff.GetFromJsonAsync<DashboardMetrics>("/api/dashboard"))!.Revenue);
         }
         foreach (var kind in new[] { "sales", "products", "categories", "employees", "payments", "inventory", "movements",
-            "expenses", "profit", "cancelled", "refunds", "shifts" })
+            "expenses", "profit", "cancelled", "refunds", "shifts", "payment-methods", "order-value", "expense-categories", "expense-days", "low-stock" })
         {
             var response = await owner.GetAsync($"/api/reports?kind={kind}&group=week");
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -126,4 +141,3 @@ public sealed partial class RestaurantApiTests
         Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", workbook.Content.Headers.ContentType!.MediaType);
     }
 }
-

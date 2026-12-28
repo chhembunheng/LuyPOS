@@ -137,20 +137,23 @@ public sealed partial class RestaurantApiTests
             Assert.Equal(HttpStatusCode.Forbidden, (await owner.GetAsync("/api/shifts")).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await owner.GetAsync("/api/reports/excel")).StatusCode);
             var catalog = (await owner.GetFromJsonAsync<CapabilityNode[]>("/api/roles/catalog"))!;
-            foreach (var permission in new[] { "purchase.view", "shift.view", "report.export" })
+            foreach (var permission in new[] { "purchase.view", "shift.view", "report.export", "menu.view", "menu.update" })
             {
                 var action = Assert.Single(Nodes(catalog), x => x.Permission == permission);
                 Assert.False(action.IsEnabled);
                 Assert.True(action.CanEnable);
             }
+            var menuOrder = new MenuManagementRequest(Nodes(catalog).Select(node => node.Id).ToArray(), []);
+            Assert.Equal(HttpStatusCode.Forbidden, (await owner.PutAsJsonAsync("/api/workspace/menu", menuOrder)).StatusCode);
             Assert.Equal(HttpStatusCode.BadRequest, (await owner.PostAsJsonAsync("/api/roles/catalog/enable",
                 new EnableCapabilitiesRequest(["payment.khqr"]))).StatusCode);
             Assert.Equal(HttpStatusCode.NoContent, (await owner.PostAsJsonAsync("/api/roles/catalog/enable",
-                new EnableCapabilitiesRequest(["supplier.view", "purchase.view", "shift.view", "report.export"]))).StatusCode);
+                new EnableCapabilitiesRequest(["supplier.view", "purchase.view", "shift.view", "report.export", "menu.view", "menu.update"]))).StatusCode);
             Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync("/api/purchases")).StatusCode);
             Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync("/api/suppliers")).StatusCode);
             Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync("/api/shifts")).StatusCode);
             Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync("/api/reports/excel")).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await owner.PutAsJsonAsync("/api/workspace/menu", menuOrder)).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await owner.PostAsJsonAsync("/api/suppliers",
                 new SupplierRequest("X7", "Supplier", null, null, null, null))).StatusCode);
             await application.StopAsync();

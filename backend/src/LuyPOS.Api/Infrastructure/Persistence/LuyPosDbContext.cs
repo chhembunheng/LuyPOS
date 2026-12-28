@@ -223,6 +223,8 @@ public sealed class LuyPosDbContext(DbContextOptions<LuyPosDbContext> options) :
                 "kind IN ('MODULE','SUBMODULE','PAGE','PAGE_ACTION')"));
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Kind).HasMaxLength(16);
+            entity.Property(x => x.WorkspaceRoute).HasMaxLength(255);
+            entity.HasIndex(x => x.WorkspaceRoute).IsUnique().HasFilter("deleted_at IS NULL AND workspace_route IS NOT NULL").HasDatabaseName("idx_menus_workspace_route_active");
             entity.Property(x => x.Icon).HasMaxLength(255);
             entity.Property(x => x.Slug).HasMaxLength(255).IsRequired();
             ConfigureSoftDeleteTimestamps(entity);

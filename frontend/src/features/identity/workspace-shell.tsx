@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { sidebarCookie, sidebarGroupsCookie } from "@/features/preferences/locale";
 import { PreferencesMenu } from "@/features/preferences/preferences-menu";
 import { savePreference, useMessages } from "@/features/preferences/provider";
-import { activeWorkspace, dashboardRoute, workspaceGroups, type WorkspaceGroup, type WorkspaceLink } from "./access";
+import { activeWorkspace, dashboardRoute, orderedWorkspaceGroups, type WorkspaceGroup, type WorkspaceLink } from "./access";
 import { WorkspaceAccount } from "./workspace-account";
 import { WorkspaceIcon } from "./workspace-icon";
 import { WorkspaceSidebar, WorkspaceSidebarDrawer } from "./workspace-sidebar";
@@ -27,13 +27,14 @@ export function WorkspaceShell({ links, username, initialSidebarCollapsed, initi
   const t = useMessages();
   const active = activeWorkspace(links, pathname);
   const atDashboard = pathname === dashboardRoute;
-  const dashboardLabel = links.some(link => link.href === dashboardRoute) ? "Dashboard" : "Your workspace";
+  const dashboardLabel = links.find(link => link.href === dashboardRoute)?.label ?? "Your workspace";
   const [collapsed, setCollapsed] = useState(initialSidebarCollapsed);
+  const activeGroup = active?.groupKey ?? active?.group;
   const [sidebarSelection, setSidebarSelection] = useState(() => {
     const fallback = initialOpenGroup === undefined
-      ? workspaceGroups.find(group => links.some(link => link.group === group)) ?? null
+      ? orderedWorkspaceGroups(links).find(group => group !== undefined) ?? null
       : initialOpenGroup;
-    return { pathname, group: active?.group ?? fallback };
+    return { pathname, activeGroup, group: activeGroup ?? fallback };
   });
   const [mobileOpen, setMobileOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -43,8 +44,8 @@ export function WorkspaceShell({ links, username, initialSidebarCollapsed, initi
   const matching = links.filter(({ label }) => [label, t(label)].some(name => name.toLowerCase().includes(searchTerm)));
 
   // Reselect on navigation so manual toggles still work while staying on a page.
-  if (sidebarSelection.pathname !== pathname) {
-    setSidebarSelection({ pathname, group: active?.group ?? sidebarSelection.group });
+  if (sidebarSelection.pathname !== pathname || sidebarSelection.activeGroup !== activeGroup) {
+    setSidebarSelection({ pathname, activeGroup, group: activeGroup ?? sidebarSelection.group });
   }
 
   useEffect(() => {
@@ -76,7 +77,7 @@ export function WorkspaceShell({ links, username, initialSidebarCollapsed, initi
   }
 
   function changeOpenGroup(group: WorkspaceGroup | null) {
-    setSidebarSelection({ pathname, group });
+    setSidebarSelection({ pathname, activeGroup, group });
     savePreference(sidebarGroupsCookie, group ?? "");
   }
 
@@ -85,7 +86,11 @@ export function WorkspaceShell({ links, username, initialSidebarCollapsed, initi
   const sidebar = { links, active: active?.href, openGroup: sidebarSelection.group, onOpenGroupChange: changeOpenGroup };
 
   return <div className="flex min-h-dvh bg-background text-foreground">
-    <WorkspaceSidebar {...sidebar} collapsed={collapsed} />
+    <WorkspaceSidebar {...sidebar} collapsed={collapsed} onExpandGroup={group => {
+      setCollapsed(false);
+      savePreference(sidebarCookie, "expanded");
+      changeOpenGroup(group);
+    }} />
     <div className="min-w-0 flex-1">
       <header className="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur-sm">
         <div className="mx-auto flex min-h-[72px] w-full max-w-[96rem] items-center justify-between gap-3 px-4 sm:px-7 lg:px-8">
@@ -144,11 +149,11 @@ export function WorkspaceShell({ links, username, initialSidebarCollapsed, initi
                       placeholder={t("Search workspace pages")} />
                     <CommandList className="p-2">
                       <CommandEmpty>{t("No matching pages.")}</CommandEmpty>
-                      {matching.map(({ href, label, group }) => (
+                      {matching.map(({ href, label, group, icon }) => (
                         <CommandItem key={href} value={href}
                           onSelect={() => { setSearchOpen(false); router.push(href); }}
                           className="cursor-pointer rounded-lg px-2.5 py-2.5">
-                          <WorkspaceIcon href={href} className="size-4 text-muted-foreground" />
+                          <WorkspaceIcon href={href} icon={icon} className="size-4 text-muted-foreground" />
                           <span className="min-w-0 flex-1">{t(label)}</span>
                           {group && <span className="text-xs text-muted-foreground">{t(group)}</span>}
                         </CommandItem>

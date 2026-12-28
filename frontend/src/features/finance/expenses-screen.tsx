@@ -13,7 +13,7 @@ import { money, readable } from "@/features/billing/display";
 import { restaurantApi } from "@/features/billing/routes";
 import { can, type EmployeeSession } from "@/features/identity/access";
 import { Message } from "@/features/preferences/provider";
-import { DateFields, FinancePager, fieldClass, sectionClass, tableClass } from "./finance-controls";
+import { DateFields, FinancePager, FinanceSelect, fieldClass, sectionClass, tableClass } from "./finance-controls";
 import { financeRoutes } from "./routes";
 import type { Expense, FinancePage } from "./types";
 import { useFinanceAction } from "./use-finance-action";
@@ -53,7 +53,7 @@ export function ExpensesScreen({ employee, result, query }: {
     });
   }
 
-  return <section className="max-w-6xl space-y-4">
+  return <section className="w-full min-w-0 space-y-5">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-3xl font-semibold"><Message text="Operating expenses" /></h1>
       {canManage && <Button onClick={() => { setEditor(!editor); setSelected(null); }}><Message text="Record expense" /></Button>}
@@ -61,12 +61,8 @@ export function ExpensesScreen({ employee, result, query }: {
     {error && <Alert role="alert" variant="destructive">{error}</Alert>}
     {editor && <form onSubmit={create} className={sectionClass}>
       <fieldset className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" disabled={busy}>
-        <label className="grid gap-1 text-sm"><Message text="Category" /><select name="category" className={fieldClass}>
-          {categories.map(category => <option value={category} key={category}><Message text={readable(category)} /></option>)}
-        </select></label>
-        <label className="grid gap-1 text-sm"><Message text="Currency" /><select className={fieldClass} value={currency} onChange={event => setCurrency(event.target.value)}>
-          <option>USD</option><option>KHR</option>
-        </select></label>
+        <FinanceSelect label="Category" name="category" defaultValue={categories[0]} options={categories.map(category => [category, readable(category)] as const)} disabled={busy} />
+        <FinanceSelect label="Currency" value={currency} onValueChange={setCurrency} options={[["USD", "USD"], ["KHR", "KHR"]]} disabled={busy} />
         <label className="grid gap-1 text-sm"><Message text="Amount" /><input className={fieldClass} name="amount" required type="number"
           min={currency === "USD" ? "0.01" : "1"} step={currency === "USD" ? "0.01" : "1"} /></label>
         <label className="grid gap-1 text-sm"><Message text="Expense date" /><DatePicker label="Expense date" name="businessDay" /></label>
@@ -82,7 +78,7 @@ export function ExpensesScreen({ employee, result, query }: {
       <div className="flex gap-2"><Button type="submit" variant="destructive" disabled={busy}><Message text="Void expense" /></Button>
         <Button type="button" variant="outline" disabled={busy} onClick={() => setSelected(null)}><Message text="Cancel" /></Button></div>
     </form>}
-    <Form action={financeRoutes.expenses} className="flex flex-wrap items-end gap-2" key={query}>
+    <Form action={financeRoutes.expenses} className="grid items-end gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_auto_auto]" key={query}>
       <DateFields query={params} />
       <label className="flex h-10 items-center gap-2 text-sm"><Checkbox name="includeVoided" value="true" defaultChecked={params.has("includeVoided")} />
         <Message text="Include voided" /></label>
@@ -108,4 +104,3 @@ export function ExpensesScreen({ employee, result, query }: {
     <FinancePager path={financeRoutes.expenses} page={result} query={params} />
   </section>;
 }
-

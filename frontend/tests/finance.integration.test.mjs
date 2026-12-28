@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import ExcelJS from "exceljs";
 import { can } from "../src/features/identity/access.ts";
-import { financeProxyAllows } from "../src/features/finance/routes.ts";
+import { financeProxyAllows, reportOptions } from "../src/features/finance/routes.ts";
 
 test("finance routes and inactive production grants preserve workspace access boundaries", () => {
   const owner = { id: 1, role: "OWNER", username: "owner", permissions: [] };
@@ -14,6 +14,16 @@ test("finance routes and inactive production grants preserve workspace access bo
   assert.equal(financeProxyAllows("shifts/7/close", "POST"), true);
   assert.equal(financeProxyAllows("shifts/7/close", "GET"), false);
   assert.equal(financeProxyAllows("expenses/7/void", "DELETE"), false);
+});
+
+test("expanded reports advertise their underlying capabilities", () => {
+  const permissions = Object.fromEntries(reportOptions.map(([kind, , permission]) => [kind, permission]));
+  assert.equal(new Set(reportOptions.map(([kind]) => kind)).size, reportOptions.length);
+  assert.equal(permissions["payment-methods"], "report.revenue");
+  assert.equal(permissions["order-value"], "report.revenue");
+  assert.equal(permissions["expense-categories"], "expense.view");
+  assert.equal(permissions["expense-days"], "expense.view");
+  assert.equal(permissions["low-stock"], "inventory.view");
 });
 
 const origin = process.env.LUYPOS_FRONTEND_TEST_ORIGIN;

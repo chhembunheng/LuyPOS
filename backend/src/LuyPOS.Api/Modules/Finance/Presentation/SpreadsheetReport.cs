@@ -45,14 +45,25 @@ public static partial class SpreadsheetReport
             writer.WriteStartElement("sheetData", SheetNamespace);
             var rowNumber = 1;
             WriteRow(writer, rowNumber++, [report.Title]);
-            WriteRow(writer, rowNumber++, [$"{report.From:yyyy-MM-dd} – {report.To:yyyy-MM-dd} · {report.TimeZone}"]);
+            var from = report.From.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture);
+            var to = report.To.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture);
+            WriteRow(writer, rowNumber++, [$"{from} – {to} · {report.TimeZone}"]);
             if (report.Note is not null) WriteRow(writer, rowNumber++, [report.Note]);
             WriteRow(writer, rowNumber++, report.Columns);
-            foreach (var row in report.Rows) WriteRow(writer, rowNumber++, row);
+            foreach (var row in report.Rows)
+                WriteRow(writer, rowNumber++, row.Select((value, index) => FormatReportValue(report.Columns.ElementAtOrDefault(index), value)));
             writer.WriteEndElement();
             writer.WriteEndElement();
         }
         return buffer.ToArray();
+    }
+
+    private static object? FormatReportValue(string? column, object? value)
+    {
+        if (column is "Day" or "Business day" or "Period starting" or "Opened" &&
+            value is string text && DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+            return date.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture);
+        return value;
     }
 
     private static void WriteRow(XmlWriter writer, int rowNumber, IEnumerable<object?> row)

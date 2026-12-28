@@ -14,9 +14,13 @@
 | PUT | /api/employees/{id}/access | OWNER |
 | PUT | /api/employees/{id}/status | OWNER or authorized STAFF deactivator |
 | GET | /api/roles | OWNER. List built-in and custom roles with selected grants and the protected-role flag. |
-| GET | /api/roles/catalog | OWNER. Module, submodule, page and action tree. |
+| GET | /api/roles/catalog | OWNER. Ordered menu, submenu, page and action tree. |
+| PUT | /api/roles/catalog/order | OWNER. Saves sibling ordering from the complete ordered menu ID list. |
+| GET | /api/workspace/menu | Authenticated employee. Ordered hierarchy and icon keys for workspace navigation. |
+| PUT | /api/workspace/menu | OWNER with `menu.view` and `menu.update`. Saves the full ordered ID list and selected icon changes atomically. |
 | POST | /api/roles | OWNER. Create a custom role. |
 | PUT | /api/roles/{code} | OWNER. Rename an editable role and replace its grants. Owner and Administrator roles are protected. |
+| DELETE | /api/roles/{code} | OWNER. Delete an unprotected role only when it has no employee assignments (including disabled employees). Returns 409 if assigned. |
 | GET, PUT | /api/settings | setting.manage |
 | GET, POST | /api/products | product.view or product.create respectively |
 | GET, PUT, DELETE | /api/products/{id} | product.view, product.update, product.delete respectively |
@@ -153,7 +157,7 @@ Inventory, movements, suppliers and purchases support `page` and `pageSize`. Pur
 | POST | `/api/shifts/{id}/close` | `shift.view` and `shift.close`. Takes the actual USD and KHR cash counts and an optional note. |
 | GET | `/api/reports`, `/api/reports/excel` | `report.view` plus the selected report's grants. Excel also requires `report.export`. |
 
-Expenses and shifts support `from`, `to` and `page`. Expenses accept `includeVoided=true` to include voids. Reports accept inclusive ISO dates `from` and `to` in the restaurant timezone, with a maximum range of 366 days. The `kind` values are `sales`, `products`, `categories`, `employees`, `payments`, `inventory`, `movements`, `expenses`, `profit`, `cancelled`, `refunds` and `shifts`. Sales accept `group=day|week|month`.
+Expenses and shifts support `from`, `to` and `page`. Expenses accept `includeVoided=true` to include voids. Reports accept inclusive ISO dates `from` and `to` in the restaurant timezone, with a maximum range of 366 days. The `kind` values are `sales`, `products`, `categories`, `employees`, `payments`, `inventory`, `movements`, `expenses`, `profit`, `cancelled`, `refunds`, `shifts`, `payment-methods`, `order-value`, `expense-categories`, `expense-days` and `low-stock`. Sales accept `group=day|week|month`.
 
 The finance screens are `/expenses`, `/shifts` and `/reports`. Authorized staff can also open `/reports/print` for printing or saving to PDF.
 

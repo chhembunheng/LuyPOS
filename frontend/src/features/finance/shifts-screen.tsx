@@ -10,7 +10,7 @@ import { money, readable, receiptDate } from "@/features/billing/display";
 import { restaurantApi } from "@/features/billing/routes";
 import { can, type EmployeeSession } from "@/features/identity/access";
 import { Message } from "@/features/preferences/provider";
-import { DateFields, FinancePager, fieldClass, sectionClass, tableClass } from "./finance-controls";
+import { DateFields, FinancePager, FinanceSelect, fieldClass, sectionClass, tableClass } from "./finance-controls";
 import { financeRoutes } from "./routes";
 import type { FinancePage, Shift, ShiftRow } from "./types";
 import { useFinanceAction } from "./use-finance-action";
@@ -22,6 +22,7 @@ export function ShiftsScreen({ employee, initial, history, query }: {
   const [active, setActive] = useState(initial);
   const [selected, setSelected] = useState<Shift | null>(null);
   const [currency, setCurrency] = useState("USD");
+  const [movement, setMovement] = useState("IN");
   const { busy, error, requestKey, run } = useFinanceAction();
   const params = new URLSearchParams(query);
 
@@ -47,6 +48,7 @@ export function ShiftsScreen({ employee, initial, history, query }: {
       const result = await axios.post<Shift>(restaurantApi(`shifts/${id}/cash`), { ...body, requestKey: requestKey(body) });
       setActive(result.data);
       form.reset();
+      setMovement("IN");
     });
   }
 
@@ -65,7 +67,7 @@ export function ShiftsScreen({ employee, initial, history, query }: {
     });
   }
 
-  return <section className="max-w-6xl space-y-4">
+  return <section className="w-full min-w-0 space-y-5">
     <header className="flex flex-wrap justify-between gap-2"><h1 className="text-3xl font-semibold"><Message text="Cashier shifts" /></h1>
       {active && <Button variant="outline" disabled={busy} onClick={() => void run(async () => {
         const result = await axios.get<Shift | null>(restaurantApi("shifts/current"));
@@ -83,10 +85,8 @@ export function ShiftsScreen({ employee, initial, history, query }: {
         {can(employee, "shift.cash") && <form className={sectionClass} onSubmit={cash}>
           <h2 className="font-semibold"><Message text="Cash movement" /></h2>
           <div className="grid gap-2 sm:grid-cols-2">
-            <label className="grid gap-1 text-sm"><Message text="Movement" /><select className={fieldClass} name="kind">
-              <option value="IN"><Message text="Cash in" /></option><option value="OUT"><Message text="Cash out" /></option></select></label>
-            <label className="grid gap-1 text-sm"><Message text="Currency" /><select className={fieldClass} value={currency} onChange={event => setCurrency(event.target.value)}>
-              <option>USD</option><option>KHR</option></select></label>
+            <FinanceSelect label="Movement" name="kind" value={movement} onValueChange={setMovement} options={[["IN", "Cash in"], ["OUT", "Cash out"]]} disabled={busy} />
+            <FinanceSelect label="Currency" value={currency} onValueChange={setCurrency} options={[["USD", "USD"], ["KHR", "KHR"]]} disabled={busy} />
             <label className="grid gap-1 text-sm"><Message text="Amount" /><input className={fieldClass} required name="amount" type="number"
               min={currency === "USD" ? "0.01" : "1"} step={currency === "USD" ? "0.01" : "1"} /></label>
             <label className="grid gap-1 text-sm"><Message text="Reason" /><input className={fieldClass} required name="reason" maxLength={300} /></label>
@@ -104,7 +104,7 @@ export function ShiftsScreen({ employee, initial, history, query }: {
     {selected && <div className="space-y-2"><ShiftSummary shift={selected} />
       <Button variant="outline" onClick={() => setSelected(null)}><Message text="Close details" /></Button></div>}
     <h2 className="text-xl font-semibold"><Message text="Shift history" /></h2>
-    <Form className="flex flex-wrap items-end gap-2" action={financeRoutes.shifts} key={query}><DateFields query={params} />
+    <Form className="grid items-end gap-3 rounded-xl border bg-card p-4 sm:grid-cols-[1fr_1fr_auto]" action={financeRoutes.shifts} key={query}><DateFields query={params} />
       <Button type="submit" variant="outline"><Message text="Filter" /></Button></Form>
     <div className="overflow-x-auto rounded-xl border bg-card"><table className={tableClass}>
       <thead><tr>{["Cashier", "Opened", "Closed", "Actions"].map(label => <th scope="col" key={label}><Message text={label} /></th>)}</tr></thead>
@@ -152,4 +152,3 @@ function ShiftSummary({ shift }: { shift: Shift }) {
       </tr>)}</tbody></table></div>}
   </section>;
 }
-

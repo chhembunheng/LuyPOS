@@ -214,7 +214,7 @@ function EmployeeEditor({ editor, options, busy, error, onCancel, onSave }: {
 }) {
   const t = useMessages();
   const employee = editor.mode === "create" ? null : editor.employee;
-  const [role, setRole] = useState(employee?.role ?? "STAFF");
+  const [role, setRole] = useState(employee?.role ?? (options?.roles.some(option => option.code === "STAFF") ? "STAFF" : ""));
   const profileFields = editor.mode !== "access";
   const passwordField = editor.mode !== "profile";
   const title = editor.mode === "create" ? t("Add employee")
@@ -223,6 +223,7 @@ function EmployeeEditor({ editor, options, busy, error, onCancel, onSave }: {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (passwordField && !role) return;
     const form = new FormData(event.currentTarget);
     const profile = { username: form.get("username"), email: form.get("email") };
     const password = form.get("password") || null;
@@ -256,6 +257,7 @@ function EmployeeEditor({ editor, options, busy, error, onCancel, onSave }: {
           <label className="grid gap-1 text-sm"><Message text="Role" />
             <FieldSelect value={role} aria-label={t("Role")} required
               onValueChange={selectedValue => setRole(selectedValue)}>
+              <SelectOption value=""><Message text="Choose a role" /></SelectOption>
               {options.roles.map((option) => <SelectOption key={option.code} value={option.code}>{option.name}</SelectOption>)}
             </FieldSelect>
           </label>
@@ -270,7 +272,7 @@ function EmployeeEditor({ editor, options, busy, error, onCancel, onSave }: {
         {error && <Alert variant="destructive" role="alert" className="sm:col-span-2">{error}</Alert>}
         <div className="flex justify-end gap-2 border-t pt-4 sm:col-span-2">
           <Button type="button" variant="outline" onClick={onCancel}><Message text="Cancel" /></Button>
-          <Button type="submit"><Message text={busy ? "Saving…" : "Save employee"} /></Button>
+          <Button type="submit" disabled={passwordField && !role}><Message text={busy ? "Saving…" : "Save employee"} /></Button>
         </div>
       </fieldset>
     </form>

@@ -19,7 +19,7 @@ internal static class CapabilityCatalogSeeder
         {
             var moduleNode = Node(null, "MODULE", module);
             var areaNode = Node(moduleNode, "SUBMODULE", area);
-            var pageNode = Node(areaNode, "PAGE", page);
+            var pageNode = Node(areaNode, "PAGE", page, WorkspaceRouteCatalog.ForPrefix(prefix));
             foreach (var slug in PermissionCatalog.All.Where(x => x.StartsWith(prefix + ".", StringComparison.Ordinal)).Order())
             {
                 var action = slug[(prefix.Length + 1)..];
@@ -30,15 +30,21 @@ internal static class CapabilityCatalogSeeder
             }
         }
 
+        Node(Node(Node(null, "MODULE", "Finance"), "SUBMODULE", "Point of sale"), "PAGE", "Cashier POS", "/pos");
+
         await db.SaveChangesAsync(ct);
 
-        Menu Node(Menu? parent, string kind, string label)
+        Menu Node(Menu? parent, string kind, string label, string? route = null)
         {
             var slug = (parent?.Slug ?? "access-catalog") + "." + label.ToLowerInvariant().Replace(' ', '-');
             if (existing.TryGetValue(slug, out var node))
+            {
+                if (node.WorkspaceRoute is null && !node.CustomName && node.DeletedAt is null)
+                    node.WorkspaceRoute = route;
                 return node;
+            }
 
-            node = new Menu { Slug = slug, Kind = kind, Parent = parent,
+            node = new Menu { Slug = slug, Kind = kind, Parent = parent, WorkspaceRoute = route, DeletedAt = parent?.DeletedAt,
                 Translations = [new MenuTranslation { LanguageId = english.Id, Name = label }] };
             db.Menus.Add(node);
             existing.Add(slug, node);
@@ -47,6 +53,7 @@ internal static class CapabilityCatalogSeeder
 
         static void Grant(Menu menu, Permission permission)
         {
+            if (menu.CustomName || menu.DeletedAt is not null) return;
             if (!menu.MenuPermissions.Any(x => x.PermissionId == permission.Id))
                 menu.MenuPermissions.Add(new MenuPermission { PermissionId = permission.Id });
         }

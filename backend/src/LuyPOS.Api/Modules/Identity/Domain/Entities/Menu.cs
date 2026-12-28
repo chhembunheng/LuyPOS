@@ -7,6 +7,9 @@ public sealed class Menu
     public string? Icon { get; set; }
     public string Slug { get; set; } = string.Empty;
     public string? Kind { get; set; }
+    public int SortOrder { get; set; }
+    public string? WorkspaceRoute { get; set; }
+    public bool CustomName { get; set; }
     public DateTime? CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
     public DateTime? DeletedAt { get; set; }
