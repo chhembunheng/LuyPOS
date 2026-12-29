@@ -8,6 +8,7 @@ import { staffOrderingAllows } from "@/features/ordering/routes";
 import { roleProxyAllows } from "@/features/identity/role-routes";
 import {
   backendRequest, forbiddenOrigin, forwardResponse, getEmployeeToken, unavailable, validMutationOrigin,
+  branchHeader,
 } from "@/lib/auth-proxy";
 
 type Context = { params: Promise<{ resource: string[] }> };
@@ -20,6 +21,10 @@ async function handle(request: Request, context: Context) {
     (path === "settings" && ["GET", "PUT"].includes(method)) ||
     (path === "employees" && ["GET", "POST"].includes(method)) ||
     (path === "employees/permissions" && method === "GET") ||
+    (path === "branches" && ["GET", "POST"].includes(method)) ||
+    (path === "branches/options" && method === "GET") ||
+    (/^branches\/[1-9][0-9]*$/.test(path) && method === "PUT") ||
+    (/^branches\/[1-9][0-9]*\/employees$/.test(path) && ["GET", "PUT"].includes(method)) ||
     roleProxyAllows(path, method) ||
     (/^employees\/[1-9][0-9]*(\/(access|status))?$/.test(path) && method === "PUT") ||
     catalogProxyAllows(path, method) || diningProxyAllows(path, method) || staffOrderingAllows(path, method) ||
@@ -35,6 +40,12 @@ async function handle(request: Request, context: Context) {
     if (method === "POST" || method === "PUT") {
       init.headers = { "Content-Type": "application/json" };
       init.body = await request.text();
+    }
+    const displayedBranch = request.headers.get(branchHeader);
+    if (displayedBranch && /^[1-9]\d{0,14}$/.test(displayedBranch)) {
+      const headers = new Headers(init.headers);
+      headers.set(branchHeader, displayedBranch);
+      init.headers = headers;
     }
     return forwardResponse(await backendRequest(`/api/${path}${query}`, init, token));
   } catch {

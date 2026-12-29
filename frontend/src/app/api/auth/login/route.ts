@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import {
-  backendRequest, cookieOptions, employeeCookie, forbiddenOrigin, forwardResponse, unavailable, validMutationOrigin,
+  backendRequest, branchCookie, cookieOptions, employeeCookie, forbiddenOrigin, forwardResponse, unavailable, validMutationOrigin,
 } from "@/lib/auth-proxy";
 
 export async function POST(request: Request) {
@@ -17,6 +17,7 @@ export async function POST(request: Request) {
 
     const result = NextResponse.json({ success: true }, { headers: { "Cache-Control": "no-store" } });
     result.cookies.set(employeeCookie, token, cookieOptions(request, expiresIn));
+    result.cookies.set(branchCookie, "", cookieOptions(request, 0));
     return result;
   } catch {
     return unavailable();

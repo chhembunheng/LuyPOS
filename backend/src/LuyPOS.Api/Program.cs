@@ -60,8 +60,12 @@ public partial class Program
         builder.Services.AddScoped<IRoleRepository, RoleRepository>();
         builder.Services.AddScoped<IProductService, ProductService>();
         builder.Services.AddScoped<IAuthService, AuthService>();
+        builder.Services.AddScoped<AccountService>();
+        builder.Services.AddSingleton<AvatarStorage>();
         builder.Services.AddScoped<IEmployeeService, EmployeeService>();
         builder.Services.AddScoped<ISettingsService, SettingsService>();
+        builder.Services.AddScoped<BranchScope>();
+        builder.Services.AddScoped<BranchService>();
         builder.Services.AddScoped<IRoleService, RoleService>();
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<IDiningCredentials, DiningCredentials>();
@@ -100,7 +104,7 @@ public partial class Program
         builder.Services.AddScoped<ISessionServiceRequests>(services => services.GetRequiredService<ServiceDeskRepository>());
         builder.Services.AddScoped<ServiceDeskService>();
         builder.Services.AddSingleton<WorkspaceSubscriptions>();
-        builder.Services.AddSingleton<IWorkspaceUpdates, WorkspaceUpdates>();
+        builder.Services.AddScoped<IWorkspaceUpdates, WorkspaceUpdates>();
         builder.Services.AddSignalR();
 
         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
@@ -134,7 +138,21 @@ public partial class Program
                     if (employee is null)
                         context.Fail("Invalid employee session.");
                     else
-                        context.Principal = EmployeePrincipal.Create(sid!, employee, context.SecurityToken.ValidTo);
+                    {
+                        var branches = context.HttpContext.RequestServices.GetRequiredService<BranchScope>();
+                        var selected = context.HttpContext.Request.Headers[BranchScope.Header].ToString();
+                        if (!context.HttpContext.Request.Path.Equals("/api/auth/logout") &&
+                            !await branches.SelectEmployeeAsync(employee, selected, context.HttpContext.RequestAborted))
+                        {
+                            context.HttpContext.Items["branch-access-denied"] = true;
+                            context.Fail("The selected branch is unavailable.");
+                        }
+                        else
+                        {
+                            var db = context.HttpContext.RequestServices.GetRequiredService<LuyPosDbContext>();
+                            context.Principal = EmployeePrincipal.Create(sid!, employee, context.SecurityToken.ValidTo, db.ActiveBranchId);
+                        }
+                    }
                 }
             };
         }).AddScheme<AuthenticationSchemeOptions, GuestAuthenticationHandler>(GuestAuthenticationHandler.SchemeName, _ => { });
@@ -184,7 +202,24 @@ public partial class Program
 
         app.UseHttpsRedirection();
         app.UseRateLimiter();
+        app.Use(async (context, next) =>
+        {
+            if (context.Request.Path.StartsWithSegments("/api/guest", out var remainder))
+            {
+                var parts = remainder.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries);
+                if (parts is { Length: >= 2 } && parts[0] is "tables" or "seatings" &&
+                    parts[1].Length == 32 && parts[1].All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))
+                    await context.RequestServices.GetRequiredService<BranchScope>().ScopeQrAsync(parts[0], parts[1], context.RequestAborted);
+            }
+            await next(context);
+        });
         app.UseAuthentication();
+        app.Use(async (context, next) =>
+        {
+            if (context.Items.ContainsKey("branch-access-denied"))
+                throw new ForbiddenException();
+            await next(context);
+        });
         app.UseAuthorization();
         app.MapControllers();
         app.MapHub<WorkspaceHub>("/hubs/staff", ConfigureHub)

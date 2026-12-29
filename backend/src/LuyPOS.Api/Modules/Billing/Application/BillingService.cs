@@ -31,9 +31,11 @@ public sealed class BillingService(IBillingRepository repository, IDiningReposit
     public async Task<InvoiceView> IssueAsync(long sessionId, IssueInvoiceRequest request, EmployeeSession employee, CancellationToken ct)
     {
         var reason = Optional(request.DiscountReason);
-        if (request.Discount != 0 && !employee.Permissions.Contains("discount.apply"))
+        if (request.DiscountPercent is < 0 or > 100 || (request.DiscountPercent.HasValue && request.Discount != 0))
+            throw new RequestValidationException(["Choose a fixed discount or a percentage from 0 to 100."]);
+        if ((request.Discount != 0 || request.DiscountPercent > 0) && !employee.Permissions.Contains("discount.apply"))
             throw new ForbiddenException();
-        if (request.Discount > 0 && reason is null)
+        if ((request.Discount > 0 || request.DiscountPercent > 0) && reason is null)
             throw new RequestValidationException(["Enter a reason for the discount."]);
 
         var (invoice, created) = await dining.WriteAsync(async () =>
@@ -41,7 +43,8 @@ public sealed class BillingService(IBillingRepository repository, IDiningReposit
             var existing = await repository.ForSessionAsync(sessionId, true, ct);
             if (existing is not null)
             {
-                if (request.Discount != existing.Discount || (request.Discount > 0 && reason != existing.DiscountReason))
+                var requested = DiscountAmount(request, existing.Subtotal, existing.Currency);
+                if (requested != existing.Discount || (requested > 0 && reason != existing.DiscountReason))
                     throw new ConflictException("An invoice already exists with different pricing for this table.");
                 return (existing, false);
             }
@@ -57,7 +60,8 @@ public sealed class BillingService(IBillingRepository repository, IDiningReposit
             var terms = orders[0];
             if (!CheckoutMoney.Valid(totalSubtotal, terms.Currency))
                 throw new ConflictException("The invoice subtotal exceeds the supported amount.");
-            if (!CheckoutMoney.Valid(request.Discount, terms.Currency) || request.Discount > totalSubtotal)
+            var discount = DiscountAmount(request, totalSubtotal, terms.Currency);
+            if (!CheckoutMoney.Valid(discount, terms.Currency) || discount > totalSubtotal)
                 throw new RequestValidationException(["Enter a valid discount within the subtotal using the invoice currency."]);
             var draft = new Invoice
             {
@@ -65,7 +69,7 @@ public sealed class BillingService(IBillingRepository repository, IDiningReposit
                 TableNumber = session.Number, Currency = terms.Currency, UsdToKhrRate = terms.UsdToKhrRate,
                 Brand = new ReceiptBrand(settings.NameEn, settings.NameKh, settings.LogoUrl, settings.Address,
                     settings.Phone, settings.ReceiptHeader, settings.ReceiptFooter, settings.TimeZone),
-                Discount = request.Discount, DiscountReason = request.Discount == 0 ? null : reason
+                Discount = discount, DiscountReason = discount == 0 ? null : reason
             };
             Snapshot(draft, orders);
             if (!CheckoutMoney.Valid(draft.Total, draft.Currency))
@@ -82,6 +86,11 @@ public sealed class BillingService(IBillingRepository repository, IDiningReposit
         if (created) await PublishAsync(invoice);
         return await ViewAsync(invoice, ct);
     }
+
+    private static decimal DiscountAmount(IssueInvoiceRequest request, decimal subtotal, string currency) =>
+        request.DiscountPercent is { } percent
+            ? new PricingTerms(currency, 1, 0, 0).Round(subtotal * percent / 100)
+            : request.Discount;
 
     public async Task<PaymentResult> PayAsync(long id, RecordPaymentRequest request, EmployeeSession employee, CancellationToken ct)
     {
@@ -138,6 +147,8 @@ public sealed class BillingService(IBillingRepository repository, IDiningReposit
             await dining.SaveAsync(ct);
             if (cash) await journal.RecordAsync(employee.Id, tender, due, entry.Id, null, ct);
             dining.Audit(employee.Id, "payment.record", "payment_id", entry.Id);
+            if (bill.Balance == 0 && employee.Permissions.Contains("table.close"))
+                await CompleteCheckoutAsync(bill, employee.Id, ct);
             await dining.SaveAsync(ct);
             return (bill, entry, false);
         }, ct);
@@ -228,30 +239,35 @@ public sealed class BillingService(IBillingRepository repository, IDiningReposit
         {
             var bill = await FindAsync(id, true, ct);
             if (bill.CheckedOutAt.HasValue) return bill;
-            var session = await FindSessionAsync(bill.TableSessionId, ct);
-            if (!session.IsActive || bill.Balance != 0)
-                throw new ConflictException("Settle the outstanding balance before checking out this table.");
-            var orders = await repository.OrdersAsync(session.Id, true, ct);
-            EnsureServed(orders);
-            if (!orders.Select(o => o.Id).ToHashSet().SetEquals(bill.Items.Select(i => i.OrderId)))
-                throw new ConflictException("The invoice does not match the served orders at this table.");
-            foreach (var order in orders)
-            {
-                order.Status = OrderStatus.COMPLETED;
-                order.Record(OrderStatus.COMPLETED, employee.Id);
-            }
-            var now = clock.GetUtcNow().UtcDateTime;
-            bill.CheckedOutAt = now;
-            bill.CheckedOutByUserId = employee.Id;
-            await serviceRequests.CloseAsync(session.Id, employee.Id, ct);
-            session.Finish(TableSessionStatus.CLOSED, now, employee.Id);
-            if (session.Table is not null) session.Table.IdleState = IdleTableState.AVAILABLE;
-            dining.Audit(employee.Id, "invoice.checkout", "invoice_id", bill.Id);
+            await CompleteCheckoutAsync(bill, employee.Id, ct);
             await dining.SaveAsync(ct);
             return bill;
         }, ct);
         await PublishAsync(invoice);
         return await ViewAsync(invoice, ct);
+    }
+
+    private async Task CompleteCheckoutAsync(Invoice bill, long actorId, CancellationToken ct)
+    {
+        var session = await FindSessionAsync(bill.TableSessionId, ct);
+        if (!session.IsActive || bill.Balance != 0)
+            throw new ConflictException("Settle the outstanding balance before checking out this table.");
+        var orders = await repository.OrdersAsync(session.Id, true, ct);
+        EnsureServed(orders);
+        if (!orders.Select(o => o.Id).ToHashSet().SetEquals(bill.Items.Select(i => i.OrderId)))
+            throw new ConflictException("The invoice does not match the served orders at this table.");
+        foreach (var order in orders)
+        {
+            order.Status = OrderStatus.COMPLETED;
+            order.Record(OrderStatus.COMPLETED, actorId);
+        }
+        var now = clock.GetUtcNow().UtcDateTime;
+        bill.CheckedOutAt = now;
+        bill.CheckedOutByUserId = actorId;
+        await serviceRequests.CloseAsync(session.Id, actorId, ct);
+        session.Finish(TableSessionStatus.CLOSED, now, actorId);
+        if (session.Table is not null) session.Table.IdleState = IdleTableState.AVAILABLE;
+        dining.Audit(actorId, "invoice.checkout", "invoice_id", bill.Id);
     }
 
     private static void Snapshot(Invoice bill, GuestOrder[] orders)

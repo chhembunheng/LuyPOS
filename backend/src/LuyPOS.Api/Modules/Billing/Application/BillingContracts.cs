@@ -5,7 +5,8 @@ using LuyPOS.Api.Modules.Billing.Domain;
 namespace LuyPOS.Api.Modules.Billing.Application;
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record IssueInvoiceRequest(decimal Discount, [StringLength(300)] string? DiscountReason);
+public sealed record IssueInvoiceRequest(decimal Discount, [StringLength(300)] string? DiscountReason,
+    decimal? DiscountPercent = null);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record RecordPaymentRequest(Guid RequestKey, [Required, StringLength(16)] string Method,

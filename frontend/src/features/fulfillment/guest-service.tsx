@@ -22,7 +22,7 @@ const requestOptions = [
   { kind: "UTENSILS", icon: Utensils },
 ];
 
-export function GuestService({ initial, lang }: { initial: RequestEntry[]; lang: GuestLocale }) {
+export function GuestService({ initial, lang, compact = false }: { initial: RequestEntry[]; lang: GuestLocale; compact?: boolean }) {
   const api = "/api/guest/service-requests";
   const { data, replace } = useGuestData(api, initial);
   const [note, setNote] = useState("");
@@ -47,27 +47,27 @@ export function GuestService({ initial, lang }: { initial: RequestEntry[]; lang:
   }
 
   return <section>
-    <h1 className="guest-title mb-5 text-4xl font-semibold sm:text-5xl">{translate(lang, "Table service")}</h1>
+    {!compact && <h1 className="mb-4 text-2xl font-semibold">{translate(lang, "Table service")}</h1>}
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-      {requestOptions.map(({ kind, icon: Icon }) => <Button key={kind} type="button"
+      {requestOptions.filter(({ kind }) => !compact || ["CALL_WAITER", "WATER", "UTENSILS"].includes(kind)).map(({ kind, icon: Icon }) => <Button key={kind} type="button"
         className="h-auto min-h-22 flex-col gap-2 whitespace-normal rounded-2xl p-3 text-center" variant="outline"
-        disabled={busy} onClick={() => void send(kind)}>
+        disabled={busy || data.some(request => request.kind === kind && ["PENDING", "ACKNOWLEDGED"].includes(request.status))} onClick={() => void send(kind)}>
         <Icon className="size-5 text-accent-foreground" aria-hidden="true" />{label(kind)}
       </Button>)}
-      <Button asChild variant="outline" className="h-auto min-h-22 whitespace-normal rounded-2xl p-3 text-center">
+      {!compact && <Button asChild variant="outline" className="h-auto min-h-22 whitespace-normal rounded-2xl p-3 text-center">
         <Link href={guestHref(guestRoutes.bill, lang)} className="flex flex-col gap-2">
           <ReceiptText className="size-5 text-accent-foreground" aria-hidden="true" />{label("BILL")}
         </Link>
-      </Button>
+      </Button>}
     </div>
-    <form className="my-5 grid gap-3 rounded-3xl border bg-card p-4 sm:p-5"
+    {!compact && <form className="my-5 grid gap-3 rounded-3xl border bg-card p-4 sm:p-5"
       onSubmit={(event) => { event.preventDefault(); void send("OTHER"); }}>
       <label className="grid gap-1 text-sm font-medium">{label("OTHER")}
         <textarea className="min-h-20 rounded-xl border border-input bg-background p-3 text-base" value={note} onChange={(event) => setNote(event.target.value)}
           maxLength={200} required />
       </label>
       <Button disabled={busy || !note.trim()} type="submit" className="min-h-11 justify-self-start rounded-xl">{translate(lang, "Send request")}</Button>
-    </form>
+    </form>}
     {feedback && <Alert variant="destructive" role="alert">{feedback.text}</Alert>}
     <ul className="mt-5 divide-y rounded-2xl bg-card empty:hidden">
       {data.map((request) => <li key={request.id} className="flex justify-between gap-2 p-3 text-sm">

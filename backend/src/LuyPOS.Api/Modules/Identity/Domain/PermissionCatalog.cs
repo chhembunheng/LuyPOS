@@ -10,6 +10,7 @@ public static class PermissionCatalog
     public static IReadOnlySet<string> All { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
         "dashboard.view", "staff.view", "staff.create", "staff.update", "staff.deactivate",
+        "branch.view", "branch.create", "branch.update", "branch.assign",
         "category.view", "category.create", "category.update", "category.delete",
         "product.view", "product.create", "product.update", "product.delete", "product.cost.view",
         "modifier.view", "modifier.create", "modifier.update", "modifier.delete",
@@ -30,7 +31,7 @@ public static class PermissionCatalog
     };
     public static IReadOnlyDictionary<string, string[]> Presets { get; } = new Dictionary<string, string[]>
     {
-        ["Cashier"] = ["dashboard.view", "product.view", "table.view", "table.open", "table.close", "table.bill", "table.pin", "table.qr.view", "table.clean", "order.view", "order.create", "order.update", "order.confirm", "payment.view", "payment.create", ManualKhqr,
+        ["Cashier"] = ["dashboard.view", "product.view", "table.view", "table.open", "table.close", "table.bill", "table.pin", "table.qr.view", "table.clean", "order.view", "order.create", "order.update", "order.confirm", "order.serve", "payment.view", "payment.create", ManualKhqr,
             "shift.view", "shift.open", "shift.cash", "shift.close"],
         ["Waiter"] = ["dashboard.view", "product.view", "table.view", "table.open", "table.transfer", "table.pin", "table.qr.view", "table.clean", "order.view", "order.create", "order.confirm", "order.serve", "service.view", "service.acknowledge", "service.complete"],
         ["Kitchen"] = ["kitchen.view", "kitchen.prepare", "kitchen.ready"],

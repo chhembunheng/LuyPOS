@@ -258,6 +258,7 @@ public sealed class GuestOrderingService(IDiningRepository dining, IOrderReposit
         {
             var guest = await RequireGuestAsync(guestId, ct);
             var bill = await BillForAsync(guest, ct);
+            if (bill.Balance.HasValue) throw new ConflictException("An invoice has already been issued.");
             if (bill.OrderCount == 0)
                 throw new ConflictException("Place an order before requesting the bill.");
             guest.Session.Status = TableSessionStatus.BILL_REQUESTED;
@@ -266,6 +267,23 @@ public sealed class GuestOrderingService(IDiningRepository dining, IOrderReposit
             return (bill with { Status = guest.Session.Status.ToString() }, guest.TableSessionId);
         }, ct);
         await updates.PublishAsync(new WorkspaceChange(sessionId, Service: true, Tables: true));
+        return bill;
+    }
+
+    public async Task<SharedBill> CancelBillAsync(long guestId, CancellationToken ct)
+    {
+        var (bill, sessionId) = await dining.WriteAsync(async () =>
+        {
+            var guest = await RequireGuestAsync(guestId, ct);
+            var bill = await BillForAsync(guest, ct);
+            if (bill.Balance.HasValue)
+                throw new ConflictException("An invoice has already been issued. Ask the cashier for help.");
+            await requests.CancelBillAsync(guest.TableSessionId, ct);
+            guest.Session.Status = TableSessionStatus.OPEN;
+            await repository.SaveAsync(ct);
+            return (bill with { Status = guest.Session.Status.ToString() }, guest.TableSessionId);
+        }, ct);
+        await updates.PublishAsync(new WorkspaceChange(sessionId, Service: true, Tables: true, Orders: true));
         return bill;
     }
 

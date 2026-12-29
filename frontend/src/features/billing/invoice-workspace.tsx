@@ -4,7 +4,6 @@ import { toast } from "sonner";
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { Message, useMessages } from "@/features/preferences/provider";
-import { FieldSelect, SelectOption } from "@/components/field-select";
 import axios from "axios";
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -18,9 +17,9 @@ import { money, orderNumber, readable, receiptDate, tenderNames } from "./displa
 import { billingApi, invoiceRoute, receiptPage, restaurantApi } from "./routes";
 import type { Invoice, Payment, PaymentResult, RefundResult } from "./types";
 import { useFinancialCommand } from "./use-financial-command";
+import { requiredTender } from "./payment-math";
 
 const input = "min-h-11 w-full rounded-md border border-input bg-card px-3";
-type PayScope = "TABLE" | "ITEMS" | "ORDER" | "EQUAL";
 type RefundQuote = { amount: number; tenderAmount: number; tenderCurrency: string };
 const electronic = (method: string) => method === "KHQR" || method === "BANK_TRANSFER";
 
@@ -57,6 +56,8 @@ export function InvoiceWorkspace({ initial, employee }: { initial: Invoice; empl
       toast.success(result.payment.change > 0
         ? t("Payment recorded. Change due {amount}.", { amount: money(result.payment.change, result.payment.tenderCurrency) })
         : t("Payment recorded."), result.payment.change > 0 ? { duration: Infinity, closeButton: true } : undefined);
+      if (result.invoice.checkedOutAt && !invoice.checkedOutAt)
+        toast.success(t("Checkout complete."));
     } else {
       toast.success(t("Refund recorded."));
       setRefunding(null);
@@ -64,10 +65,10 @@ export function InvoiceWorkspace({ initial, employee }: { initial: Invoice; empl
   }
 
   const checkout = () => void run(async () => {
-    if (!window.confirm("Close this table and end guest access?")) return;
+    if (!window.confirm(t("Close this table and end guest access?"))) return;
     const response = await axios.post<Invoice>(restaurantApi(billingApi.checkout(id)));
     setInvoice(response.data);
-    toast.success(t("Checkout complete. The table is available."));
+    toast.success(t("Checkout complete."));
   });
 
   return <section className="max-w-7xl space-y-4">
@@ -153,69 +154,72 @@ function PaymentForm({ invoice, employee, disabled, onPay }: {
   invoice: Invoice; employee: EmployeeSession; disabled: boolean;
   onPay: (body: { requestKey: string } & Record<string, unknown>) => void;
 }) {
+  const t = useMessages();
   const methods = invoice.paymentMethods.filter(method => method !== "KHQR" || employee.permissions.includes("payment.khqr"));
   const [method, setMethod] = useState(methods[0] ?? "");
-  const [scope, setScope] = useState<PayScope>("TABLE");
-  const [order, setOrder] = useState("");
-  const [items, setItems] = useState<number[]>([]);
-  const [parts, setParts] = useState("2");
+  const [partial, setPartial] = useState(false);
   const [amount, setAmount] = useState("");
   const [received, setReceived] = useState("");
   const [reference, setReference] = useState("");
   const [verified, setVerified] = useState(false);
   const cash = method === "CASH_USD" || method === "CASH_KHR";
   const tender = cash ? method.slice(5) : invoice.currency;
-  const orders = [...new Set(invoice.items.filter(x => x.balance > 0).map(x => x.orderId))];
+  const due = partial ? Number(amount) : invoice.balance;
+  const unit = tender === "KHR" ? 1 : 0.01;
+  const required = requiredTender(due, invoice.currency, tender, invoice.usdToKhrRate);
+  const cashReceived = received === "" ? required : Number(received);
+  const change = Math.max(0, cashReceived - required);
+  const quick = (tender === "KHR" ? [5000, 10000, 20000, 50000, 100000] : [5, 10, 15, 20, 50, 100]).filter(value => value > required).slice(0, 3);
+  const valid = due > 0 && due <= invoice.balance && (!cash || required > 0 && cashReceived >= required && cashReceived <= 9_000_000_000_000) && (!electronic(method) || verified && reference.trim());
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    onPay({
-      requestKey: crypto.randomUUID(), method, scope: scope === "EQUAL" ? "TABLE" : scope,
-      orderId: scope === "ORDER" ? Number(order) : null, itemIds: scope === "ITEMS" ? items : [],
-      equalParts: scope === "EQUAL" ? Number(parts) : null, amount: amount ? Number(amount) : null,
-      received: cash ? Number(received) : null, reference: electronic(method) ? reference : null, verified,
-    });
+    if (!valid || disabled) return;
+    onPay({ requestKey: crypto.randomUUID(), method, scope: "TABLE", amount: due,
+      received: cash ? cashReceived : null, reference: electronic(method) ? reference : null, verified });
   }
-  return <form className="space-y-3 rounded-xl border bg-card p-4" onSubmit={submit}>
+
+  return <form className="space-y-4 rounded-xl border bg-card p-4" onSubmit={submit}>
     <h2 className="text-lg font-semibold"><Message text="Take payment" /></h2>
     {!methods.length && <p className="text-sm"><Message text="No payment methods are available for your role." /></p>}
-    <fieldset disabled={disabled || !methods.length} className="space-y-3">
-      <label className="grid gap-1 text-sm"><Message text="Apply payment to" /><FieldSelect value={scope} onValueChange={selectedValue => {
-        setScope(selectedValue as PayScope); setAmount(""); setReceived("");
-      }}>
-        <SelectOption value="TABLE"><Message text="Table balance" /></SelectOption><SelectOption value="ITEMS"><Message text="Selected items" /></SelectOption>
-        <SelectOption value="ORDER"><Message text="One order" /></SelectOption><SelectOption value="EQUAL"><Message text="Equal share" /></SelectOption>
-      </FieldSelect></label>
-      {scope === "ORDER" && <label className="grid gap-1 text-sm"><Message text="Order" /><FieldSelect required value={order} onValueChange={selectedValue => setOrder(selectedValue)}>
-        <SelectOption value=""><Message text="Choose an order" /></SelectOption>{orders.map(id => <SelectOption key={id} value={id}>{orderNumber(id)}</SelectOption>)}
-      </FieldSelect></label>}
-      {scope === "ITEMS" && <fieldset className="max-h-44 overflow-y-auto"><legend className="text-sm font-medium"><Message text="Items to pay" /></legend>
-        {invoice.items.filter(line => line.balance > 0).map(line => <label className="my-1 flex items-center gap-2 text-sm" key={line.id}>
-          <Checkbox checked={items.includes(line.id)} onCheckedChange={checkedValue => setItems((checkedValue === true) ? [...items, line.id] : items.filter(id => id !== line.id))} />
-          {line.name} · {money(line.balance, invoice.currency)}</label>)}</fieldset>}
-      {scope === "EQUAL" && <label className="grid gap-1 text-sm"><Message text="Remaining shares" />
-        <input type="number" className={input} required min="2" max="100" step="1" value={parts} onChange={event => setParts(event.target.value)} />
-      </label>}
-      <label className="grid gap-1 text-sm"><Message text="Amount in" /> {invoice.currency} <input type="number" className={input} min={invoice.currency === "KHR" ? 1 : 0.01}
-        required={electronic(method)} step={invoice.currency === "KHR" ? 1 : 0.01}
-        placeholder={electronic(method) ? "Enter the verified amount" : scope === "EQUAL" ? "Full share" : "Full selected balance"}
-        value={amount} onChange={event => setAmount(event.target.value)} /></label>
-      <label className="grid gap-1 text-sm"><Message text="Method" /><FieldSelect value={method} onValueChange={selectedValue => {
-        setMethod(selectedValue); setReceived(""); setReference(""); setVerified(false);
-      }}>{methods.map(name => <SelectOption value={name} key={name}>{tenderNames[name]}</SelectOption>)}</FieldSelect></label>
-      {cash && <label className="grid gap-1 text-sm"><Message text="Cash received in" /> {tender}<input required type="number" className={input}
-        min={tender === "KHR" ? 1 : 0.01} step={tender === "KHR" ? 1 : 0.01} value={received} onChange={event => setReceived(event.target.value)} /></label>}
+    <fieldset disabled={disabled || !methods.length} className="space-y-4">
+      <div className="grid grid-cols-2 gap-2">
+        {[false, true].map(value => <Button key={String(value)} type="button" variant={partial === value ? "default" : "outline"}
+          className="min-h-12" onClick={() => { setPartial(value); setAmount(""); setReceived(""); setVerified(false); }}>
+          <Message text={value ? "Partial payment" : "Full payment"} />
+        </Button>)}
+      </div>
+      <label className="grid gap-1 text-sm"><Message text="Payment amount" /> ({invoice.currency})
+        <input type="number" required={partial} readOnly={!partial} className={input} min={invoice.currency === "KHR" ? 1 : .01}
+          max={invoice.balance} step={invoice.currency === "KHR" ? 1 : .01} value={partial ? amount : invoice.balance}
+          onChange={event => { setAmount(event.target.value); setReceived(""); setVerified(false); }} />
+      </label>
+      <div className="space-y-2"><p className="text-sm font-medium"><Message text="Payment method" /></p>
+        <div className="grid grid-cols-2 gap-2">{methods.map(name => <Button type="button" key={name}
+          variant={method === name ? "default" : "outline"} className="min-h-11 whitespace-normal"
+          onClick={() => { setMethod(name); setReceived(""); setReference(""); setVerified(false); }}>{t(tenderNames[name] ?? name)}</Button>)}</div>
+      </div>
+      {cash && <>
+        <label className="grid gap-1 text-sm"><Message text="Cash received in" /> {tender}
+          <input required type="number" className={input} min={required} step={unit}
+            value={received === "" ? required.toFixed(tender === "KHR" ? 0 : 2) : received} onChange={event => setReceived(event.target.value)} />
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="secondary" onClick={() => setReceived("")}><Message text="Exact" /></Button>
+          {quick.map(value => <Button key={value} type="button" variant="outline" onClick={() => setReceived(String(value))}>{money(value, tender)}</Button>)}
+        </div>
+        <div className="flex items-center justify-between rounded-lg bg-muted p-3"><Message text="Cash change" /><strong className="text-lg tabular-nums">{money(change, tender)}</strong></div>
+      </>}
       {electronic(method) && <>
         <label className="grid gap-1 text-sm"><Message text="Merchant transaction reference" />
-          <input required maxLength={100} className={input} value={reference} onChange={event => setReference(event.target.value)} /></label>
-        <label className="flex items-start gap-2 text-sm"><Checkbox required className="mt-1"  checked={verified}
-          onCheckedChange={checkedValue => setVerified((checkedValue === true))} /> <Message text="I verified the amount and reference in the merchant account." /></label>
+          <input required maxLength={100} className={input} value={reference} onChange={event => { setReference(event.target.value); setVerified(false); }} /></label>
+        <label className="flex items-start gap-2 text-sm"><Checkbox required className="mt-1" checked={verified}
+          onCheckedChange={checked => setVerified(checked === true)} /> <Message text="I verified the amount and reference in the merchant account." /></label>
       </>}
-      <Button className="w-full" type="submit" disabled={scope === "ITEMS" && !items.length}><Message text="Record payment" /></Button>
+      <Button className="min-h-12 w-full" type="submit" disabled={!valid}><Message text="Confirm payment" /> · {money(due, invoice.currency)}</Button>
     </fieldset>
   </form>;
 }
-
 function RefundForm({ invoice, payment, busy, onClose, onRefund }: {
   invoice: Invoice; payment: Payment; busy: boolean; onClose: () => void;
   onRefund: (body: { requestKey: string } & Record<string, unknown>) => void;

@@ -21,9 +21,9 @@ export function GuestFrame({ context, lang, page, active = page, query, children
   const tableLabel = <><MapPin className="size-3.5 shrink-0" aria-hidden="true" /> {table}</>;
   const tableClass = "inline-flex max-w-full items-center gap-1 rounded-full bg-accent px-2 py-1 text-xs font-semibold text-accent-foreground [overflow-wrap:anywhere]";
 
-  return <main lang={lang} className={`guest-surface min-h-dvh bg-background text-foreground ${joined ? "pb-28" : "pb-12"}`}>
+  return <main lang={lang} className={`guest-surface min-h-dvh bg-background text-foreground ${joined ? "pb-44" : "pb-12"}`}>
     <header className="border-b bg-card">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-4 sm:px-8">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 sm:px-8">
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <div className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-2xl bg-accent text-accent-foreground sm:size-12">
             {context.logoUrl ? <Image width={48} height={48} alt="" src={context.logoUrl} unoptimized
@@ -44,7 +44,7 @@ export function GuestFrame({ context, lang, page, active = page, query, children
       </div>
     </header>
     <div className={`mx-auto w-full px-4 pt-5 sm:px-8 sm:pt-8 ${active === guestRoutes.menu ? "max-w-6xl" : "max-w-3xl"}`}>{children}</div>
-    {joined && <GuestNav cartKey={context.cartKey} lang={lang} active={active} tableQr={tableQr} />}
+    {joined && <GuestNav cartKey={context.cartKey} lang={lang} active={active} tableQr={tableQr} currency={context.currency} />}
   </main>;
 }
 

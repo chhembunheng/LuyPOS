@@ -10,12 +10,16 @@ using LuyPOS.Api.Modules.Identity.Domain.Entities;
 using LuyPOS.Api.Modules.RestaurantSettings.Domain;
 using LuyPOS.Api.Modules.RestaurantSettings.Infrastructure;
 using System.Text;
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 
 namespace LuyPOS.Api.Infrastructure.Persistence;
 
 public sealed class LuyPosDbContext(DbContextOptions<LuyPosDbContext> options) : DbContext(options)
 {
+    public long ActiveBranchId { get; set; } = Branch.MainId;
+    public DbSet<Branch> Branches => Set<Branch>();
+    public DbSet<EmployeeBranch> EmployeeBranches => Set<EmployeeBranch>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<RestaurantSetting> RestaurantSettings => Set<RestaurantSetting>();
     public DbSet<User> Users => Set<User>();
@@ -58,18 +62,21 @@ public sealed class LuyPosDbContext(DbContextOptions<LuyPosDbContext> options) :
         ConfigureAccessControl(modelBuilder);
         ConfigureSessionsAndSecurity(modelBuilder);
         ConfigureAudit(modelBuilder);
+        ConfigureBranches(modelBuilder);
 
         UseSnakeCaseColumnNames(modelBuilder);
     }
 
     public override int SaveChanges()
     {
+        StampBranches();
         StampTimestamps();
         return base.SaveChanges();
     }
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
+        StampBranches();
         StampTimestamps();
         return base.SaveChangesAsync(cancellationToken);
     }
@@ -92,11 +99,58 @@ public sealed class LuyPosDbContext(DbContextOptions<LuyPosDbContext> options) :
             entity.Property(product => product.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(product => product.UpdatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.HasIndex(product => product.FrontendGuid).IsUnique().HasDatabaseName("idx_products_guid");
-            entity.HasIndex(product => product.Sku).IsUnique().HasFilter("deleted_at IS NULL").HasDatabaseName("idx_products_sku_active");
+            entity.Property<long>("BranchId");
+            entity.HasIndex("BranchId", nameof(Product.Sku)).IsUnique().HasFilter("deleted_at IS NULL").HasDatabaseName("idx_products_sku_active");
             entity.HasIndex(product => product.Name).HasDatabaseName("idx_products_name");
             entity.HasIndex(product => product.IsActive).HasDatabaseName("idx_products_is_active");
             entity.HasIndex(product => product.DeletedAt).HasDatabaseName("idx_products_deleted_at");
         });
+    }
+
+    private void ConfigureBranches(ModelBuilder modelBuilder)
+    {
+        var branch = modelBuilder.Entity<Branch>();
+        branch.ToTable("branches");
+        branch.Property(x => x.Code).HasMaxLength(32);
+        branch.Property(x => x.Name).HasMaxLength(120);
+        branch.Property(x => x.Address).HasMaxLength(255);
+        branch.HasIndex(x => x.Code).IsUnique();
+        branch.HasData(new Branch { Id = Branch.MainId, Code = "MAIN", Name = "Main branch", IsActive = true });
+        var membership = modelBuilder.Entity<EmployeeBranch>();
+        membership.ToTable("employee_branches");
+        membership.HasKey(x => new { x.UserId, x.BranchId });
+        membership.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+        membership.HasOne(x => x.Branch).WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+
+        var modules = new[] { "Catalog", "Dining", "Ordering", "Billing", "Inventory", "Finance", "ServiceDesk" };
+        var namespaces = modules.Select(module => $"LuyPOS.Api.Modules.{module}.Domain").ToHashSet();
+        foreach (var entity in modelBuilder.Model.GetEntityTypes().Where(x => x.BaseType == null &&
+                     typeof(LuyPOS.Api.Shared.Domain.AuditableEntity).IsAssignableFrom(x.ClrType) &&
+                     namespaces.Contains(x.ClrType.Namespace ?? "")).ToArray())
+        {
+            var scoped = modelBuilder.Entity(entity.ClrType);
+            scoped.Property<long>("BranchId").HasDefaultValue(Branch.MainId);
+            scoped.HasOne(typeof(Branch)).WithMany().HasForeignKey("BranchId").OnDelete(DeleteBehavior.Restrict);
+            scoped.HasIndex("BranchId");
+            var row = Expression.Parameter(entity.ClrType, "row");
+            var branchId = Expression.Call(typeof(EF), nameof(EF.Property), [typeof(long)], row, Expression.Constant("BranchId"));
+            var active = Expression.Property(Expression.Constant(this), nameof(ActiveBranchId));
+            scoped.HasQueryFilter(Expression.Lambda(Expression.Equal(branchId, active), row));
+        }
+    }
+
+    private void StampBranches()
+    {
+        foreach (var entry in ChangeTracker.Entries().Where(x => x.Metadata.FindProperty("BranchId") is not null &&
+                     x.Entity is not EmployeeBranch))
+        {
+            var branch = entry.Property("BranchId");
+            if (entry.State == EntityState.Added)
+                branch.CurrentValue = ActiveBranchId;
+            else if (entry.State is EntityState.Modified or EntityState.Deleted &&
+                ((long)branch.OriginalValue! != ActiveBranchId || (long)branch.CurrentValue! != ActiveBranchId))
+                throw new InvalidOperationException("Cross-branch data changes are forbidden.");
+        }
     }
 
     private static void ConfigureUsers(ModelBuilder modelBuilder)

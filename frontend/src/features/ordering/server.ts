@@ -1,11 +1,9 @@
 import "server-only";
 import { chooseLocale } from "@/features/preferences/locale";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { pageResponse } from "@/features/errors/server";
-import { guestSessionPage, publicMenuPath, qrTokenPattern } from "@/features/dining/routes";
+import { guestCookie, guestSessionPage, publicMenuPath, qrTokenPattern } from "@/features/dining/routes";
 import { cookies } from "next/headers";
-import { guestCookie } from "@/features/dining/routes";
-import { notFound } from "next/navigation";
 import { guestApi } from "@/features/dining/server";
 import type { GuestLocale } from "./routes";
 import type { MenuContext, OrderingContext, PublicMenu, Query } from "./types";

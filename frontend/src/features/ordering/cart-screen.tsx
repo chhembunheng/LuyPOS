@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import Link from "next/link";
 import { ShoppingBag } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Image from "next/image";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { getApiErrorMessage } from "@/lib/api-error";
@@ -22,6 +23,7 @@ export function CartScreen({ context, lang }: { context: OrderingContext; lang: 
   const [review, setReview] = useState<{ draft: string; quote: Quote }>();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [quoteRetry, setQuoteRetry] = useState(0);
   const router = useRouter();
   const payload = cartPayload(cart.items);
   const draft = JSON.stringify(payload);
@@ -30,19 +32,20 @@ export function CartScreen({ context, lang }: { context: OrderingContext; lang: 
   const accepting = context.sessionStatus === "OPEN";
   const orderPath = `/api/guest/${guestOrderPath(context.tableQr)}`;
 
-  async function reviewPrices() {
-    setNotice("");
-    setBusy(true);
-    setReview(undefined);
-    try {
-      const { data } = await axios.post<Quote>(`${orderPath}/quote`, { items: payload });
-      setReview({ draft, quote: data });
-    } catch (error) {
-      setNotice(getApiErrorMessage(error, "Unable to review this cart."));
-    } finally {
-      setBusy(false);
-    }
-  }
+  useEffect(() => {
+    if (!accepting || hold || draft === "[]") return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setNotice("");
+      try {
+        const { data } = await axios.post<Quote>(`${orderPath}/quote`, { items: JSON.parse(draft) }, { signal: controller.signal });
+        if (!controller.signal.aborted) setReview({ draft, quote: data });
+      } catch (error) {
+        if (!controller.signal.aborted) setNotice(getApiErrorMessage(error, translate(lang, "Unable to review this cart.")));
+      }
+    }, 250);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [accepting, hold, draft, orderPath, quoteRetry, lang]);
 
   async function send(attempt: Attempt) {
     setNotice("");
@@ -83,7 +86,7 @@ export function CartScreen({ context, lang }: { context: OrderingContext; lang: 
   }
 
   return <section>
-    <h1 className="guest-title text-4xl font-semibold sm:text-5xl">{translate(lang, "Your cart")}</h1>
+    <h1 className="text-2xl font-semibold">{translate(lang, "Your cart")}</h1>
     {cart.items.length === 0 && <div className="mt-5 rounded-3xl border bg-card p-8 text-center">
       <ShoppingBag className="mx-auto mb-3 size-7 text-accent-foreground" aria-hidden="true" />
       <p className="text-sm text-muted-foreground">{translate(lang, "Your cart is empty.")}</p>
@@ -91,7 +94,8 @@ export function CartScreen({ context, lang }: { context: OrderingContext; lang: 
     <div className="my-5 grid gap-3">
       {cart.items.map((item, index) => <article className="rounded-2xl border bg-card p-4 sm:p-5" key={item.key}>
         <div className="flex items-start justify-between gap-3">
-          <div>
+          {item.imageUrl && <Image src={item.imageUrl} alt="" unoptimized width={64} height={64} className="size-16 rounded-lg object-cover" />}
+          <div className="min-w-0 flex-1">
             <h2 className="font-semibold">{localized(lang, item.name, item.nameKh)}</h2>
             {item.variantName && <p className="text-sm">{localized(lang, item.variantName, item.variantNameKh)}</p>}
             {item.options.length > 0 && <p className="text-sm text-muted-foreground">
@@ -123,13 +127,14 @@ export function CartScreen({ context, lang }: { context: OrderingContext; lang: 
     </div>
     {quote && <div className="mb-4 rounded-2xl border bg-card p-5"><Totals amounts={quote.amounts} currency={quote.currency} lang={lang} /></div>}
     {notice && <Alert className="mb-4" variant="destructive" role="alert">{notice}</Alert>}
-    {!accepting && !hold && <p className="mb-4 text-sm">{translate(lang, "This table is no longer accepting orders.")}</p>}
-    <div className="flex flex-wrap gap-2">
+    {!accepting && !hold && <Alert className="mb-4" role="status">{translate(lang, context.sessionStatus === "BILL_REQUESTED" ? "The bill has been requested for this table." : "This table is no longer accepting orders.")}{!context.tableQr && context.sessionStatus === "BILL_REQUESTED" && <Link className="ml-2 underline" href={guestHref(guestRoutes.orders, lang)}>{translate(lang, "View bill")}</Link>}</Alert>}
+    <div className="sticky bottom-36 z-10 grid gap-2 rounded-xl border bg-card p-3 shadow-sm">
       {cart.attempt ? <Button type="button" className="min-h-12 rounded-xl" disabled={busy} onClick={() => void send(cart.attempt!)}>
         {translate(lang, "Retry submission")}
       </Button> : cart.items.length > 0 && accepting && (quote ?
-        <Button type="button" className="min-h-12 rounded-xl" disabled={busy} onClick={place}>{translate(lang, "Place order")}</Button> :
-        <Button type="button" className="min-h-12 rounded-xl" disabled={busy} onClick={() => void reviewPrices()}>{translate(lang, "Review prices")}</Button>)}
+        <Button type="button" className="min-h-12 rounded-xl" disabled={busy} onClick={place}>{translate(lang, "Place order")} · {formatMoney(quote.amounts.total, quote.currency, lang)}</Button> :
+        notice ? <Button type="button" className="min-h-12" onClick={() => setQuoteRetry(value => value + 1)}>{translate(lang, "Try again")}</Button> :
+        <Button type="button" className="min-h-12" disabled>{translate(lang, "Calculating total…")}</Button>)}
       <Button asChild variant={cart.items.length ? "outline" : "default"} className="min-h-12 rounded-xl"><Link href={guestHref(guestRoutes.menu, lang, tableQuery(context.tableQr))}>{translate(lang, "Browse menu")}</Link></Button>
     </div>
   </section>;

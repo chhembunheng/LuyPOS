@@ -5,7 +5,7 @@ public static class WorkspaceRouteCatalog
     public static IReadOnlyDictionary<string, string> Routes { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["/dashboard"] = "dashboard.view", ["/employees"] = "staff.view", ["/roles"] = "role.manage",
-        ["/menu-management"] = "menu.view", ["/settings"] = "setting.manage",
+        ["/menu-management"] = "menu.view", ["/settings"] = "setting.manage", ["/branches"] = "branch.view",
         ["/categories"] = "category.view", ["/products"] = "product.view", ["/modifiers"] = "modifier.view",
         ["/variants"] = "variant.view", ["/stations"] = "station.view", ["/dining-areas"] = "area.view",
         ["/tables"] = "table.view", ["/orders"] = "order.view", ["/pos"] = "table.view", ["/invoices"] = "payment.view",

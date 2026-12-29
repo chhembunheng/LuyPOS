@@ -5,7 +5,7 @@
 1. The operator configures a JWT signing key and first-owner credentials through deployment secrets. An upgrade can explicitly identify an existing account and replace its password during owner adoption.
 2. The owner signs in at `/login`, opens `/settings`, and saves restaurant, billing and ordering preferences.
 3. At `/roles`, the owner creates a named role and checks the permissions the role should have by module, submodule, page and action.
-4. At `/employees`, the owner creates or enrolls an employee, assigns the role, and optionally configures individual allows and denies.
+4. At `/employees`, the owner creates or enrolls an employee, assigns their roles, and optionally configures individual allows and denies through the API. Under **Branches**, assign employees to their locations.
 5. A staff member signs in and sees permitted pages. Role edits apply to active staff sessions. Deactivation and password replacement revoke sessions.
 
 ## Phase 2 catalog setup
@@ -20,14 +20,14 @@
 ## Phase 3 opening and closing a table
 
 1. Set up active dining areas and numbers in **Dining areas** and **Tables**.
-2. In **Tables**, print the **Menu QR** and place it at the physical table. Guests can browse the menu at any time while the table is active.
-3. Open an available table from **Tables** or **Cashier POS** and show or print the **Ordering QR** for that seating. Guests scan it to order without an account.
+2. In **Tables**, print the **Table QR** and place it at the physical table. Guests can browse the menu and add items to the cart.
+3. Place the first order to open the table automatically. The cart calculates its server quote automatically. Other guests at the same table can submit additional orders without an account.
 4. Staff may transfer the session to an available table or merge it into a different open session. Current guest credentials follow the session. The vacated table goes to cleaning.
-5. Request the bill, close or cancel the session, and mark the table ready after cleaning. Closing expires this seating’s ordering QR and guest access. The printed menu QR works for the next group.
+5. Request the bill and check out after payment. The table becomes available and guest access for the previous session expires. The printed Table QR works for the next group.
 
 ## Phase 4 from menu to table bill
 
-1. Scan the seating’s ordering QR. Browse the menu in an enabled language, filter by category or search by name.
+1. Scan the printed Table QR. Browse the menu in an enabled language, filter by category or search by name.
 2. Choose a product, variant and modifiers. Set quantity and instructions, then add it to your cart. Review or edit the cart and request current prices.
 3. Submit the reviewed order. If the connection is interrupted, retry the saved submission to recover the same order.
 4. View its status under **My orders**. Open **Table bill** to see the shared total. Any guest at the table can request the bill when the group is done.
@@ -47,10 +47,9 @@ sequenceDiagram
     participant Guest
     participant API
     participant Station
-    Staff->>API: Open physical table
-    Guest->>API: Scan the seating ordering QR
-    API-->>Guest: Session-bound credential
+    Guest->>API: Scan the table QR and review cart
     Guest->>API: Submit cart with idempotency key
+    API-->>Guest: Open or join table and issue guest credential
     Staff->>API: Confirm order
     API-->>Station: Invalidate station queue after commit
     Station->>API: Prepare and mark items ready
@@ -61,7 +60,7 @@ sequenceDiagram
 
 ## Phase 6 cashier and checkout
 
-1. In **Cashier POS**, select an open table or open an available table. Use **Manual order** to select products, variants, modifiers and quantities. Review the quote and place the order. Pending manual orders can be loaded by order number and replaced.
+1. In **Cashier POS**, select an open table or open an available table. Choose **New takeaway** for a counter order. Use **Manual order** to select products, variants, modifiers and quantities. Review the quote and place the order. Pending manual orders can be loaded by order number and replaced.
 2. Confirm the order and complete preparation and service. Kitchen and Bar can print active station tickets from their queues.
 3. In **Cashier POS**, issue the invoice. An employee with the discount action can enter a fixed discount and reason.
 4. Open the invoice. Choose a table balance, specific items, an individual order or an equal share. Repeat with another tender to split or finish the invoice.

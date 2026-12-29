@@ -17,7 +17,7 @@ public sealed class AuthService(IAuthRepository repository, IConfiguration confi
     {
         await using var transaction = await repository.LockAsync(shared: true, ct);
         var user = await repository.FindLoginAsync(request.Username.Trim().ToLowerInvariant(), ct);
-        if (user is null || !user.Enabled || EmployeeAccess.RoleOf(user) is not { } role ||
+        if (user is null || !user.Enabled || EmployeeAccess.RoleOf(user) is null ||
             passwordHasher.VerifyHashedPassword(user, user.Password, request.Password) == PasswordVerificationResult.Failed)
             throw new UnauthorizedAccessException();
 
@@ -35,7 +35,7 @@ public sealed class AuthService(IAuthRepository repository, IConfiguration confi
         return new UserLoginRespone("Login successful.", true, user.Name)
         {
             Token = serialized,
-            Roles = [role]
+            Roles = EmployeeAccess.RolesOf(user)
         };
     }
 

@@ -14,6 +14,8 @@ public sealed class DiningRepository(LuyPosDbContext db) : IDiningRepository
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         // Serialize edits that affect seating and session membership.
         await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(241017, 3)", ct);
+        if (db.ActiveBranchId > 0 && !await db.Branches.AnyAsync(x => x.Id == db.ActiveBranchId && x.IsActive, ct))
+            throw new LuyPOS.Api.Shared.Domain.ConflictException("This branch is unavailable.");
         var result = await operation();
         await transaction.CommitAsync(ct);
         return result;

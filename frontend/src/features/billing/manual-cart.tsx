@@ -6,7 +6,7 @@ import { FieldSelect, SelectOption } from "@/components/field-select";
 import axios from "axios";
 import { Search, ShoppingBasket } from "lucide-react";
 import Image from "next/image";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -36,6 +36,19 @@ export function ManualCart({ sessionId, initial, canCreate, canEdit, onSaved }: 
   const [uncertain, setUncertain] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    if (!cart.length || uncertain) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const { data } = await axios.post<Quote>(restaurantApi(billingApi.quote(sessionId)),
+          { items: cart.map(x => x.line), replaceOrderId }, { signal: controller.signal });
+        if (!controller.signal.aborted) setQuote(data);
+      } catch { /* Submit rechecks pricing and displays errors. */ }
+    }, 250);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [cart, replaceOrderId, sessionId, uncertain]);
+
   function edited(entries: Entry[]) {
     setCart(entries);
     setQuote(null);
@@ -62,16 +75,29 @@ export function ManualCart({ sessionId, initial, canCreate, canEdit, onSaved }: 
   async function openProduct(id: number) {
     await run(async () => {
       const result = await axios.get<MenuProduct>(restaurantApi(billingApi.product(id)));
-      setProduct(result.data);
+      const detail = result.data;
+      if (!detail.variants.length && !detail.groups.length && !detail.product.soldOut) {
+        const existing = cart.findIndex(entry => entry.line.productId === id && !entry.line.variantId &&
+          !entry.line.modifierIds.length && !entry.line.instructions && entry.line.quantity < 50);
+        if (existing >= 0) edited(cart.map((entry, index) => index === existing ? { ...entry, line: { ...entry.line, quantity: entry.line.quantity + 1 } } : entry));
+        else edited([...cart, { line: { productId: id, quantity: 1, variantId: null, modifierIds: [], instructions: null },
+          label: localized(locale, detail.product.name, detail.product.nameKh) }]);
+      } else setProduct(detail);
     });
   }
 
   async function submitOrder() {
-    if (!quote || busy) return;
+    if (!cart.length || busy) return;
     await run(async () => {
+      const orderQuote = quote ?? (await axios.post<Quote>(restaurantApi(billingApi.quote(sessionId)), {
+        items: cart.map(x => x.line), replaceOrderId,
+      })).data;
+      const orderKey = key || crypto.randomUUID();
+      setQuote(orderQuote);
+      setKey(orderKey);
       try {
         const result = await axios.post<Order>(restaurantApi(billingApi.order(sessionId)), {
-          idempotencyKey: key, quoteVersion: quote.version, items: cart.map(x => x.line), replaceOrderId,
+          idempotencyKey: orderKey, quoteVersion: orderQuote.version, items: cart.map(x => x.line), replaceOrderId,
         });
         setUncertain(false);
         edited([]);
@@ -141,27 +167,29 @@ export function ManualCart({ sessionId, initial, canCreate, canEdit, onSaved }: 
         }} />
       </details>}
       {!cart.length && <p className="text-sm text-muted-foreground"><Message text="Choose products to build the order." /></p>}
-      {cart.map((entry, index) => <div className="grid grid-cols-[1fr_4rem] items-center gap-2 border-b pb-2" key={index}>
+      {cart.map((entry, index) => <div className="grid grid-cols-[1fr_auto] items-center gap-2 border-b pb-2" key={index}>
         <span className="text-sm font-medium">{quote?.items[index]?.name ?? entry.label}</span>
-        <input type="number" min="1" max="50" value={entry.line.quantity} disabled={busy || uncertain}
-          aria-label={t("Quantity for {name}", { name: entry.label })} className="w-16 rounded border p-1" onChange={event => {
-            const quantity = Number(event.target.value);
-            if (Number.isInteger(quantity) && quantity >= 1 && quantity <= 50)
-              edited(cart.map((item, position) => position === index ? { ...item, line: { ...item.line, quantity } } : item));
-          }} />
+        <div className="flex items-center gap-1">
+          <Button type="button" size="icon" variant="outline" disabled={busy || uncertain || entry.line.quantity <= 1}
+            aria-label={t("Decrease quantity")} onClick={() => edited(cart.map((item, position) => position === index ? { ...item, line: { ...item.line, quantity: item.line.quantity - 1 } } : item))}>−</Button>
+          <span className="w-5 text-center tabular-nums">{entry.line.quantity}</span>
+          <Button type="button" size="icon" variant="outline" disabled={busy || uncertain || entry.line.quantity >= 50}
+            aria-label={t("Increase quantity")} onClick={() => edited(cart.map((item, position) => position === index ? { ...item, line: { ...item.line, quantity: item.line.quantity + 1 } } : item))}>+</Button>
+        </div>
         {quote && <small>{money(quote.items[index].lineTotal, quote.currency)}</small>}
         <button type="button" disabled={busy || uncertain} className="col-start-2 text-sm underline" onClick={() => edited(cart.filter((_, position) => index !== position))}><Message text="Remove" /></button>
+        <details className="col-span-2 text-sm text-muted-foreground">
+          <summary className="cursor-pointer"><Message text="Preparation notes" /></summary>
+          <input className="mt-1 w-full rounded border bg-background p-2" maxLength={300} disabled={busy || uncertain}
+            aria-label={t("Preparation notes")} value={entry.line.instructions ?? ""}
+            onChange={event => edited(cart.map((item, position) => position === index
+              ? { ...item, line: { ...item.line, instructions: event.target.value || null } } : item))} />
+        </details>
       </div>)}
       {quote && <p className="flex justify-between gap-2 text-lg font-semibold"><Message text="Total" /> {money(quote.amounts.total, quote.currency)}</p>}
       {uncertain && <p className="text-sm" role="status"><Message text="The result is unknown. Retry the same order to recover it." /></p>}
       <div className="flex flex-wrap gap-2">
-        {!!cart.length && !uncertain && <Button type="button" variant={quote ? "outline" : "default"} disabled={busy} onClick={() => void run(async () => {
-          const result = await axios.post<Quote>(restaurantApi(billingApi.quote(sessionId)), { items: cart.map(x => x.line), replaceOrderId });
-          setQuote(result.data);
-          setKey(crypto.randomUUID());
-          setProduct(null);
-        })}><Message text="Review total" /></Button>}
-        {quote && <Button type="button" disabled={busy} onClick={() => void submitOrder()}>
+        {cart.length > 0 && <Button type="button" className="min-h-12 w-full" disabled={busy} onClick={() => void submitOrder()}>
           <Message text={uncertain ? "Retry order" : replaceOrderId ? "Save replacement" : "Place order"} />
         </Button>}
         {replaceOrderId !== null && !uncertain && <Button type="button" variant="ghost" disabled={busy} onClick={() => { edited([]); setReplaceOrderId(null); }}><Message text="Discard draft" /></Button>}
@@ -234,8 +262,11 @@ function LineEditor({ product, currency, onClose, onAdd }: {
         </label>)}</div>
       </fieldset>;
     })}
-    <label className="grid gap-1 text-sm"><Message text="Quantity" /><input type="number" required min="1" max="50" className={inputClass}
-      value={quantity} onChange={event => setQuantity(event.target.value)} /></label>
+    <div className="flex items-center gap-3"><Message text="Quantity" />
+      <Button type="button" size="icon" variant="outline" disabled={Number(quantity) <= 1} onClick={() => setQuantity(String(Number(quantity) - 1))}>−</Button>
+      <span className="min-w-8 text-center">{quantity}</span>
+      <Button type="button" size="icon" variant="outline" disabled={Number(quantity) >= 50} onClick={() => setQuantity(String(Number(quantity) + 1))}>+</Button>
+    </div>
     <label className="grid gap-1 text-sm"><Message text="Preparation notes" /><input className={inputClass} maxLength={300} value={notes}
       onChange={event => setNotes(event.target.value)} /></label>
     <div className="flex gap-2">

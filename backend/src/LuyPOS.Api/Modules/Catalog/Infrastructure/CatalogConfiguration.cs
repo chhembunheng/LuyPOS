@@ -15,7 +15,8 @@ internal static class CatalogConfiguration
         Localized(categories);
         categories.Property(x => x.Description).HasMaxLength(500);
         categories.Property(x => x.NormalizedName).HasMaxLength(320);
-        categories.HasIndex(x => x.NormalizedName).IsUnique().HasFilter("deleted_at IS NULL");
+        categories.Property<long>("BranchId");
+        categories.HasIndex("BranchId", nameof(ProductCategory.NormalizedName)).IsUnique().HasFilter("deleted_at IS NULL");
 
         var stations = model.Entity<PreparationStation>();
         stations.ToTable("preparation_stations", table =>
@@ -23,11 +24,12 @@ internal static class CatalogConfiguration
         Localized(stations);
         stations.Property(x => x.Code).HasMaxLength(32);
         stations.Property(x => x.Kind).HasConversion<string>().HasMaxLength(16);
-        stations.HasIndex(x => x.Code).IsUnique().HasFilter("deleted_at IS NULL");
+        stations.Property<long>("BranchId");
+        stations.HasIndex("BranchId", nameof(PreparationStation.Code)).IsUnique().HasFilter("deleted_at IS NULL");
         stations.HasData(
-            new PreparationStation { Id = 1, Name = "Kitchen", NameKh = "ផ្ទះបាយ", Code = "KITCHEN", Kind = StationKind.KITCHEN },
-            new PreparationStation { Id = 2, Name = "Bar", NameKh = "បារ", Code = "BAR", Kind = StationKind.BAR, DisplayOrder = 1 },
-            new PreparationStation { Id = 3, Name = "Dessert", NameKh = "បង្អែម", Code = "DESSERT", Kind = StationKind.DESSERT, DisplayOrder = 2 });
+            new { Id = 1L, BranchId = 1L, Name = "Kitchen", NameKh = "ផ្ទះបាយ", Code = "KITCHEN", Kind = StationKind.KITCHEN, DisplayOrder = 0, IsActive = true },
+            new { Id = 2L, BranchId = 1L, Name = "Bar", NameKh = "បារ", Code = "BAR", Kind = StationKind.BAR, DisplayOrder = 1, IsActive = true },
+            new { Id = 3L, BranchId = 1L, Name = "Dessert", NameKh = "បង្អែម", Code = "DESSERT", Kind = StationKind.DESSERT, DisplayOrder = 2, IsActive = true });
 
         var staff = model.Entity<StaffStation>();
         staff.ToTable("staff_stations");
@@ -41,7 +43,8 @@ internal static class CatalogConfiguration
             table.HasCheckConstraint("check_modifier_group_selections", "min_selections >= 0 AND max_selections BETWEEN 1 AND 50 AND min_selections <= max_selections"));
         Localized(groups);
         groups.Property(x => x.NormalizedName).HasMaxLength(320);
-        groups.HasIndex(x => x.NormalizedName).IsUnique().HasFilter("deleted_at IS NULL");
+        groups.Property<long>("BranchId");
+        groups.HasIndex("BranchId", nameof(ModifierGroup.NormalizedName)).IsUnique().HasFilter("deleted_at IS NULL");
 
         var modifiers = model.Entity<Modifier>();
         modifiers.ToTable("modifiers", table => table.HasCheckConstraint("check_modifier_price", "additional_price >= 0"));

@@ -3,6 +3,8 @@ import type { LineInput } from "./types";
 export type CartItem = LineInput & {
   key: string; name: string; nameKh: string | null; variantName: string | null; variantNameKh: string | null;
   options: { name: string; nameKh: string | null }[];
+  imageUrl?: string | null;
+  unitPrice?: number;
 };
 export type Attempt = { idempotencyKey: string; quoteVersion: string; items: LineInput[]; credential?: string };
 export type Cart = { items: CartItem[]; attempt: Attempt | null };

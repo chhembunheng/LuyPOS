@@ -22,6 +22,7 @@ export function useGuestData<T>(path: string, initial: T) {
   useWorkspaceUpdates("guest", () => void refresh());
   useEffect(() => {
     const controller = new AbortController();
+    void refresh(controller.signal);
     const id = window.setInterval(() => void refresh(controller.signal), 12000);
     return () => { controller.abort(); window.clearInterval(id); };
   }, [refresh]);

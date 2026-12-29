@@ -60,6 +60,10 @@ public sealed partial class RestaurantApiTests
             var access = (await login.Content.ReadFromJsonAsync<UserLoginRespone>())!;
             owner.DefaultRequestHeaders.Authorization = new("Bearer", access.Token);
             Assert.DoesNotContain("payment.khqr", (await owner.GetFromJsonAsync<EmployeeSession>("/api/auth/me"))!.Permissions);
+            Assert.Equal(HttpStatusCode.Forbidden, (await owner.GetAsync("/api/branches")).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await owner.PostAsJsonAsync("/api/roles/catalog/enable",
+                new EnableCapabilitiesRequest(["branch.view"]))).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync("/api/branches")).StatusCode);
             var settings = (await owner.GetFromJsonAsync<SettingsRequest>("/api/settings"))!;
             var enabled = await owner.PutAsJsonAsync("/api/settings", settings with { PaymentMethods = ["CASH_USD", "KHQR"] });
             Assert.Equal(HttpStatusCode.OK, enabled.StatusCode);
@@ -154,6 +158,8 @@ public sealed partial class RestaurantApiTests
         var last = (await (await owner.PostAsJsonAsync(invoicePath + "/payments", remaining)).Content.ReadFromJsonAsync<PaymentResult>())!;
         Assert.Equal("PAID", last.Invoice.State);
         Assert.Equal(0m, last.Invoice.Balance);
+        Assert.NotNull(last.Invoice.CheckedOutAt);
+        Assert.Equal("AVAILABLE", (await owner.GetFromJsonAsync<TableResponse>($"/api/tables/{table.Id}"))!.State);
         Assert.Equal(4, last.Invoice.Payments.Length);
         var checkout = await owner.PostAsync(invoicePath + "/checkout", null);
         Assert.Equal(HttpStatusCode.OK, checkout.StatusCode);

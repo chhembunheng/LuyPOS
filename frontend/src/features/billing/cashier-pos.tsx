@@ -6,10 +6,12 @@ import { Message, useMessages, usePreferences } from "@/features/preferences/pro
 import axios from "axios";
 import { Armchair, ArrowLeft, ArrowRight, Check, Expand, LayoutGrid, Minimize, Plus, QrCode, ReceiptText, RefreshCw } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { orderingQrPermissions } from "@/features/dining/routes";
 import { OrderingQrPanel, QrPanel } from "@/features/dining/table-panels";
 import type { AreaOption, DiningPage, DiningTable, QrInfo, SessionResponse, TakeawaySession } from "@/features/dining/types";
@@ -56,7 +58,9 @@ export function CashierPos({ employee, initial, areas }: {
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [menu, setMenu] = useState<{ sessionId: number; data: Menu } | null>(null);
   const [discount, setDiscount] = useState("");
+  const [discountMode, setDiscountMode] = useState<"fixed" | "percent">("fixed");
   const [discountReason, setDiscountReason] = useState("");
+  const router = useRouter();
   const [showMenu, setShowMenu] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const ownsFullscreen = useRef(false);
@@ -238,18 +242,30 @@ export function CashierPos({ employee, initial, areas }: {
     if (!seating) return;
     void run(async () => {
       const result = await axios.post<Invoice>(restaurantApi(billingApi.session(seating.id)), {
-        discount: discount ? Number(discount) : 0, discountReason: discountReason.trim() || null,
+        discount: discountMode === "fixed" ? Number(discount || 0) : 0,
+        discountPercent: discountMode === "percent" ? Number(discount || 0) : null,
+        discountReason: discountReason.trim() || null,
       });
       setInvoice(result.data);
       setShowMenu(false);
       toast.success(t("Invoice issued."));
       await loadTables(page.page, area);
+      router.push(invoicePage(result.data.id));
     });
   }
 
   function orderSaved(order: Order) {
-    toast.success(t("Order {number} placed. Confirm it to send the items to preparation.", { number: order.number }));
-    refresh();
+    if (order.status === "PENDING" && can(employee, "order.confirm")) {
+      void run(async () => {
+        try {
+          await axios.post(restaurantApi(`orders/${order.id}/confirm`));
+          toast.success(t("Order {number} confirmed.", { number: order.number }));
+        } finally { await loadTables(page.page, area); }
+      });
+    } else {
+      toast.success(t("Order {number} placed. Confirm it to send the items to preparation.", { number: order.number }));
+      refresh();
+    }
   }
 
   const recentOrders = seating && hasOrders && <section className="min-w-0 overflow-hidden rounded-xl border bg-card">
@@ -280,11 +296,28 @@ export function CashierPos({ employee, initial, areas }: {
               toast.success(t("Order {number} confirmed.", { number: order.number }));
               await loadTables(page.page, area);
             })}><Message text="Confirm" /></Button>}
+          {takeaway && order.status === "READY" && can(employee, "order.serve") && <Button size="sm" type="button" disabled={busy}
+            onClick={() => void run(async () => {
+              for (const line of order.items.filter(item => item.status === "READY"))
+                await axios.post(restaurantApi(`orders/${order.id}/items/${line.id}/serve`));
+              toast.success(t("Takeaway collected."));
+              await loadTables(page.page, area);
+            })}><Message text="Mark collected" /></Button>}
         </div>
       </li>)}
     </ul>
   </section>;
 
+  const chargeable = orderPage?.items.filter(order => !["CANCELLED", "REJECTED"].includes(order.status)) ?? [];
+  const subtotal = chargeable.reduce((sum, order) => sum + order.amounts.subtotal, 0);
+  const orderTotal = chargeable.reduce((sum, order) => sum + order.amounts.total, 0);
+  const orderCurrency = chargeable[0]?.currency;
+  const completeOrderList = orderPage != null && orderPage.items.length === orderPage.total;
+  const discountValue = Number(discount || 0);
+  const estimatedDiscount = discountMode === "percent" ? subtotal * discountValue / 100 : discountValue;
+  const estimatedTotal = subtotal > 0 ? Math.max(0, orderTotal * (1 - estimatedDiscount / subtotal)) : 0;
+  const invalidDiscount = !Number.isFinite(discountValue) || discountValue < 0 ||
+    (discountMode === "percent" ? discountValue > 100 : completeOrderList && discountValue > subtotal);
   const checkout = seating && (hasInvoice || canRequestBill) && <section className="min-w-0 rounded-xl border bg-card">
     <h3 className="flex items-center gap-2 border-b px-4 py-3 font-semibold">
       <ReceiptText className="size-4 text-muted-foreground" aria-hidden="true" /><Message text="Checkout" />
@@ -294,7 +327,7 @@ export function CashierPos({ employee, initial, areas }: {
         <p className="text-sm text-muted-foreground">{invoice.number} <Message text="· Balance" /></p>
         <p className="text-2xl font-semibold tabular-nums">{formatMoney(invoice.balance, invoice.currency, locale)}</p>
         <Button asChild className="min-h-11 w-full">
-          <Link href={invoicePage(invoice.id)}><Message text="Open invoice" /><ArrowRight aria-hidden="true" /></Link>
+          <Link href={invoicePage(invoice.id)}><Message text="Take payment" /><ArrowRight aria-hidden="true" /></Link>
         </Button>
       </> : <>
         {canRequestBill && <Button type="button" disabled={busy} variant="outline" className="min-h-11 w-full" onClick={() => void run(async () => {
@@ -305,20 +338,40 @@ export function CashierPos({ employee, initial, areas }: {
         })}><Message text="Request bill" /></Button>}
         {hasInvoice && can(employee, "payment.create") && <form className="space-y-3" onSubmit={issueInvoice}>
           <p className="text-sm text-muted-foreground"><Message text="Serve or resolve all active orders before issuing the invoice." /></p>
-          {can(employee, "discount.apply") && <details className="rounded-lg border p-3">
-            <summary className="cursor-pointer text-sm font-medium"><Message text="Discount" /></summary>
-            <div className="mt-3 grid gap-2">
-              <label className="grid gap-1 text-sm"><Message text="Discount in order currency" />
-                <input type="number" min="0" step="0.01" className={inputClass} value={discount} onChange={event => setDiscount(event.target.value)} />
+          {can(employee, "discount.apply") && <Dialog>
+            <DialogTrigger asChild><Button type="button" variant="outline" className="min-h-11 w-full"><Message text="Apply discount" />{Number(discount) > 0 ? ` · ${discount}${discountMode === "percent" ? "%" : ""}` : ""}</Button></DialogTrigger>
+            <DialogContent className="max-h-[85dvh] overflow-auto">
+            <DialogTitle><Message text="Apply discount" /></DialogTitle>
+            <div className="grid gap-3">
+              {completeOrderList && orderCurrency && <div className="space-y-1 rounded-lg bg-muted p-3 text-sm">
+                <div className="flex justify-between"><Message text="Subtotal" /><strong>{formatMoney(subtotal, orderCurrency, locale)}</strong></div>
+                <div className="flex justify-between"><Message text="Estimated total" /><strong>{formatMoney(estimatedTotal, orderCurrency, locale)}</strong></div>
+              </div>}
+              <div className="grid grid-cols-2 gap-2">
+                <Button type="button" variant={discountMode === "fixed" ? "secondary" : "outline"} onClick={() => { setDiscountMode("fixed"); setDiscount(""); }}><Message text="Fixed amount" /></Button>
+                <Button type="button" variant={discountMode === "percent" ? "secondary" : "outline"} onClick={() => { setDiscountMode("percent"); setDiscount(""); }}><Message text="Percentage" /></Button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {(discountMode === "percent" ? [5, 10, 15, 20] : orderPage?.items[0]?.currency === "KHR" ? [1000, 2000, 5000] : [1, 2, 5]).map(value =>
+                  <Button key={value} type="button" variant={Number(discount) === value ? "secondary" : "outline"} onClick={() => setDiscount(String(value))}>{value}{discountMode === "percent" ? "%" : ""}</Button>)}
+                <Button type="button" variant="ghost" onClick={() => { setDiscount(""); setDiscountReason(""); }}><Message text="Clear" /></Button>
+              </div>
+              <label className="grid gap-1 text-sm"><Message text={discountMode === "percent" ? "Percentage" : "Discount in order currency"} />
+                <input type="number" min="0" max={discountMode === "percent" ? 100 : undefined} step={discountMode === "fixed" && orderPage?.items[0]?.currency === "KHR" ? 1 : 0.01} className={inputClass} value={discount} onChange={event => setDiscount(event.target.value)} />
               </label>
+              {Number(discount) > 0 && <div className="flex flex-wrap gap-2">
+                {["Promotion", "Regular customer", "Staff discount", "Manager approval", "Service issue"].map(reason =>
+                  <Button type="button" size="sm" key={reason} variant={discountReason === reason ? "secondary" : "outline"} onClick={() => setDiscountReason(reason)}><Message text={reason} /></Button>)}
+              </div>}
               <label className="grid gap-1 text-sm"><Message text="Discount reason" />
                 <input className={inputClass} maxLength={300} value={discountReason} required={Number(discount) > 0}
-                  onInvalid={event => event.currentTarget.closest("details")?.setAttribute("open", "")}
                   onChange={event => setDiscountReason(event.target.value)} />
               </label>
+              <DialogClose asChild><Button type="button" disabled={invalidDiscount || (discountValue > 0 && !discountReason.trim())}><Message text="Apply discount" /></Button></DialogClose>
             </div>
-          </details>}
-          <Button type="submit" variant="secondary" className="min-h-11 w-full" disabled={busy}><Message text="Issue invoice" /></Button>
+            </DialogContent>
+          </Dialog>}
+          <Button type="submit" className="min-h-12 w-full" disabled={busy || invalidDiscount || (discountValue > 0 && !discountReason.trim())}><Message text="Take payment" /></Button>
         </form>}
         {hasInvoice && !can(employee, "payment.create") && <p className="text-sm text-muted-foreground"><Message text="No invoice issued yet." /></p>}
       </>}

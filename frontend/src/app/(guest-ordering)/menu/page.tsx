@@ -11,6 +11,7 @@ import { GuestFrame, ProductPhotoCredits, formatMoney, localized, restaurantCove
 import { guestHref, guestRoutes } from "@/features/ordering/routes";
 import { guestLanguage, orderQuery, readGuestOrdering, readPublicMenu, readOrderingContext } from "@/features/ordering/server";
 import type { Menu, Query } from "@/features/ordering/types";
+import { QuickAdd } from "@/features/ordering/quick-add";
 
 export default async function MenuPage({ searchParams }: { searchParams: Promise<Query> }) {
   const input = await searchParams;
@@ -45,15 +46,15 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
   if (tableQr) resetQuery.set("tableQr", tableQr);
 
   return <GuestFrame context={menu} lang={lang} page={guestRoutes.menu} query={query}>
-    {showCover ? <div className="relative isolate flex min-h-48 items-end overflow-hidden rounded-[1.65rem] bg-[var(--guest-hero)] sm:min-h-72 sm:items-center">
+    {showCover ? <div className="relative isolate flex min-h-24 items-end overflow-hidden rounded-2xl bg-[var(--guest-hero)] sm:min-h-32 sm:items-center">
       <Image src={restaurantCover} alt="" fill preload unoptimized sizes="(min-width: 1152px) 1088px, 100vw"
         className="pointer-events-none -z-20 object-cover object-[50%_35%] sm:object-[50%_43%]" />
       <div className="guest-cover-shade pointer-events-none absolute inset-0 -z-10" aria-hidden="true" />
       <div className="p-6 text-[#fff5e8] sm:p-10 lg:p-12">
         <span aria-hidden="true" className="mb-3 block h-0.75 w-9 rounded-full bg-[#ffae7b]" />
-        <h1 className="guest-title text-5xl font-semibold leading-tight sm:text-7xl">{t("Menu")}</h1>
+        <h1 className="text-2xl font-semibold leading-tight sm:text-3xl">{t("Menu")}</h1>
       </div>
-    </div> : <h1 className="guest-title text-4xl font-semibold sm:text-5xl">{t("Menu")}</h1>}
+    </div> : <h1 className="text-2xl font-semibold">{t("Menu")}</h1>}
 
     {(billRequested || menu.sessionStatus !== "OPEN") && <div role="status"
       className="mt-4 flex items-center gap-3 rounded-2xl border bg-card px-4 py-3 text-sm text-muted-foreground">
@@ -87,7 +88,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
     </nav>}
 
     <section className="mt-5 sm:mt-7" aria-labelledby="menu-items-title">
-      <h2 id="menu-items-title" className="guest-title mb-4 text-3xl font-semibold sm:text-4xl">
+      <h2 id="menu-items-title" className="mb-3 text-xl font-semibold">
         {search ? t("Search results") : category ? localized(lang, category.name, category.nameKh) : t("Browse menu")}
       </h2>
       {menu.products.length === 0 ? <div className="rounded-3xl border bg-card p-6 text-center sm:p-10">
@@ -123,8 +124,10 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
               </div>
             </div>
           </>;
-          return <Link key={item.id} href={guestHref(`${guestRoutes.menu}/${item.id}`, lang, resetQuery)}
-              className={`${card} transition-colors hover:border-primary`}>{content}</Link>;
+          return <article key={item.id} className={card}>
+            <Link href={guestHref(`${guestRoutes.menu}/${item.id}`, lang, resetQuery)} className="flex flex-1 flex-col">{content}</Link>
+            <div className="px-3 pb-3 sm:px-4"><QuickAdd item={item} context={{ cartKey: menu.cartKey, sessionStatus: menu.sessionStatus, tableQr: menu.tableQr }} lang={lang} /></div>
+          </article>;
         })}
       </div>}
     </section>

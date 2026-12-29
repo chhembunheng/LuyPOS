@@ -1,12 +1,13 @@
 using LuyPOS.Api.Modules.Dining.Application;
 using LuyPOS.Api.Modules.Dining.Domain;
 using LuyPOS.Api.Modules.ServiceDesk.Domain;
+using LuyPOS.Api.Modules.Ordering.Application;
 using LuyPOS.Api.Shared.Application;
 using LuyPOS.Api.Shared.Domain;
 
 namespace LuyPOS.Api.Modules.ServiceDesk.Application;
 
-public sealed class ServiceDeskService(IDiningRepository dining, IServiceDeskRepository repository, IWorkspaceUpdates updates, TimeProvider clock)
+public sealed class ServiceDeskService(IDiningRepository dining, IServiceDeskRepository repository, IWorkspaceUpdates updates, TimeProvider clock, ITableSettlement settlement)
 {
     public Task<ServiceView[]> QueueAsync(CancellationToken ct) => repository.ListAsync(null, null, ct);
 
@@ -41,18 +42,26 @@ public sealed class ServiceDeskService(IDiningRepository dining, IServiceDeskRep
         var sessionId = await dining.WriteAsync(async () =>
         {
             var request = await repository.FindAsync(id, ct) ?? throw new NotFoundException("Service request was not found.");
+            if (request.Status == status && status != ServiceStatus.ACKNOWLEDGED) return request.TableSessionId;
             if (status == ServiceStatus.ACKNOWLEDGED) request.Acknowledge(actor, Now);
             else
             {
                 if (status == ServiceStatus.COMPLETED && !isOwner && request.AcknowledgedByUserId != actor)
                     throw new ForbiddenException();
                 request.Finish(status, actor, Now, isOwner);
+                if (status == ServiceStatus.CANCELLED && request.Kind == ServiceKind.BILL &&
+                    await settlement.SummaryAsync(request.TableSessionId, ct) is null)
+                {
+                    var session = await dining.SessionAsync(request.TableSessionId, Now, ct);
+                    if (session?.Status == TableSessionStatus.BILL_REQUESTED)
+                        session.Status = TableSessionStatus.OPEN;
+                }
             }
 
             await repository.SaveAsync(ct);
             return request.TableSessionId;
         }, ct);
-        await updates.PublishAsync(new WorkspaceChange(sessionId, Service: true));
+        await updates.PublishAsync(new WorkspaceChange(sessionId, Service: true, Tables: true));
     }
 
     private async Task<TableSessionGuest> RequireGuestAsync(long guestId, CancellationToken ct) =>

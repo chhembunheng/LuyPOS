@@ -27,7 +27,7 @@ const pageKeys: Record<string, string> = {
   [catalogRoutes.variants.page]: "boxes", [catalogRoutes.stations.page]: "chef-hat", [inventoryRoutes.stock]: "warehouse",
   [inventoryRoutes.suppliers]: "truck", [inventoryRoutes.purchases]: "shopping-cart", [financeRoutes.expenses]: "receipt",
   [financeRoutes.shifts]: "wallet", [financeRoutes.reports]: "chart", "/kitchen": "chef-hat", "/bar": "martini",
-  "/employees": "users", "/roles": "shield-check", "/settings": "settings", [menuManagementRoute]: "list-tree",
+  "/employees": "users", "/roles": "shield-check", "/settings": "settings", "/branches": "warehouse", [menuManagementRoute]: "list-tree",
 };
 const actionKeys: Record<string, string> = { create: "plus", update: "pencil", delete: "trash", view: "eye", export: "download", print: "printer", confirm: "check", approve: "check", manage: "settings", close: "lock" };
 

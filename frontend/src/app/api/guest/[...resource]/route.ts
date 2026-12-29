@@ -20,6 +20,9 @@ export async function GET(request: Request, context: Context) {
       return forwardResponse(await guestApi(`tables/${parts[1]}`));
     if (parts.length === 3 && parts[0] === "tables" && parts[2] === "menu" && qrTokenPattern.test(parts[1]))
       return forwardResponse(await guestApi(`${publicMenuPath(parts[1])}${new URL(request.url).search}`));
+    if (parts.length === 5 && parts[0] === "tables" && qrTokenPattern.test(parts[1]) && parts[2] === "menu" &&
+        parts[3] === "products" && /^[1-9]\d*$/.test(parts[4]))
+      return forwardResponse(await guestApi(path));
     return new NextResponse(null, { status: 404 });
   } catch {
     return unavailable();
@@ -49,7 +52,7 @@ export async function POST(request: Request, context: Context) {
     }
     if (guestOrderingAllows(path, "POST")) {
       const init: RequestInit = { method: "POST" };
-      if (path !== "bill/request") {
+      if (path !== "bill/request" && path !== "bill/cancel") {
         const body = await request.text();
         if (new TextEncoder().encode(body).length > 524288)
           return NextResponse.json({ title: "This order request is too large." }, { status: 413 });

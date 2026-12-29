@@ -20,7 +20,8 @@ internal static class FinanceConfiguration
         shift.Property(x => x.ExpectedUsd).HasPrecision(18, 2);
         shift.Property(x => x.ExpectedKhr).HasPrecision(18, 2);
         shift.Property(x => x.ClosingNote).HasMaxLength(300);
-        shift.HasIndex(x => x.EmployeeId).IsUnique().HasFilter("closed_at IS NULL");
+        shift.Property<long>("BranchId");
+        shift.HasIndex("BranchId", nameof(CashierShift.EmployeeId)).IsUnique().HasFilter("closed_at IS NULL");
         shift.HasIndex(x => new { x.EmployeeId, x.RequestKey }).IsUnique();
         shift.HasIndex(x => x.OpenedAt);
         shift.HasOne<User>().WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);

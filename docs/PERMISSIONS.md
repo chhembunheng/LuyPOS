@@ -1,6 +1,6 @@
 # Permissions
 
-OWNER is the protected installation role. It holds all capabilities, can create roles and assign employee access, and retains at least one active holder. Administrator and Admin roles are protected from editing. STAFF is the editable built-in starting role. An owner can also edit other custom roles. Each employee has one assigned business role. Existing individual grants remain effective until employee access is saved through the role-based workspace.
+OWNER is the protected installation role. It holds all capabilities, can create roles and assign employee access, and retains at least one active holder. Administrator and Admin roles are protected from editing. STAFF is the editable built-in starting role. An owner can also edit other custom roles. Employees can have several business roles and inherit the union of those grants. Owners can access every active branch. Other employees access only their assigned branches. Existing individual grants remain effective until employee access is saved through the role-based workspace.
 
 An owner can delete an unprotected role after every employee assigned to it has been reassigned. Disabled employees still count as assignments. Deleted roles are removed from the role picker while their historical records are retained.
 
@@ -25,6 +25,7 @@ The four catalog levels use existing `menus` rows distinguished by `kind`. `menu
 | Management / Employees | staff.view, staff.update, staff.deactivate. staff.create is owner-only. |
 | Administration / Roles | role.manage is owner-only. |
 | Administration / Menu Management | menu.view and menu.update are owner-only. The page creates, renames, moves, reorders and deletes shared navigation items and edits icons. Pages can link to existing workspace routes, and page actions can link to registered permissions. Removing navigation items retains existing role grants. Dashboard, Roles and Menu Management are protected navigation destinations. |
+| Administration / Branches | branch.view, branch.create, branch.update and branch.assign are owner-only. New production permissions must be enabled by the owner. |
 | Management / Restaurant settings | setting.manage |
 | Catalog / Products | product.view for listing and details. product.create, product.update, product.delete gate writes. product.cost.view gates reading and writing cost. |
 | Catalog / Categories | category.view, category.create, category.update, category.delete |
