@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+
 import { DatePicker } from "@/components/date-picker";
 import { displayDate } from "@/lib/dates";
 
@@ -15,6 +17,7 @@ import { money, readable, receiptDate } from "@/features/billing/display";
 import { restaurantApi } from "@/features/billing/routes";
 import { can, type EmployeeSession } from "@/features/identity/access";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { recordNumber } from "@/lib/record-number";
 import { InventoryNav, cardClass, inputClass, tableClass } from "./navigation";
 import { inventoryRoutes, purchasePage } from "./routes";
 import type { Page, ProductOption, ProductOptions, Purchase, SupplierOption } from "./types";
@@ -42,7 +45,6 @@ export function PurchaseEditor({ employee, initial, initialSuppliers, initialPro
   })) ?? []);
   const [dirty, setDirty] = useState(!initial);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
   const [cancelReason, setCancelReason] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const submission = useRef<{ details: string; key: string } | null>(null);
@@ -55,7 +57,6 @@ export function PurchaseEditor({ employee, initial, initialSuppliers, initialPro
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setError("");
-    setMessage("");
     try { await action(); }
     catch (failure) { setError(getApiErrorMessage(failure, "The purchase could not be updated.")); }
     finally { setBusy(false); }
@@ -77,7 +78,7 @@ export function PurchaseEditor({ employee, initial, initialSuppliers, initialPro
       setPurchase(response.data);
       setDirty(false);
       if (!purchase) router.replace(purchasePage(response.data.id));
-      setMessage("Draft saved.");
+      toast.success(t("Draft saved."));
     });
   }
 
@@ -89,7 +90,7 @@ export function PurchaseEditor({ employee, initial, initialSuppliers, initialPro
         { revision: purchase.revision, reason: kind === "cancel" ? cancelReason : null });
       setPurchase(response.data);
       setCancelReason(null);
-      setMessage(kind === "receive" ? "Purchase received into inventory." : "Draft purchase cancelled.");
+      toast.success(t(kind === "receive" ? "Purchase received into inventory." : "Draft purchase cancelled."));
     });
   }
 
@@ -102,7 +103,6 @@ export function PurchaseEditor({ employee, initial, initialSuppliers, initialPro
     </header>
     <InventoryNav employee={employee} current={inventoryRoutes.purchases} />
     {error && <Alert variant="destructive" role="alert">{error}</Alert>}
-    {message && <Alert variant="success" role="status">{message}</Alert>}
     {edit && <form onSubmit={save} className="space-y-4 rounded-lg border bg-card p-4">
       <fieldset disabled={busy} className="space-y-4">
         <div className="grid gap-3 md:grid-cols-2">
@@ -157,8 +157,8 @@ export function PurchaseEditor({ employee, initial, initialSuppliers, initialPro
     </form>}
     {purchase && <>
       <div className={cardClass}><table className={tableClass}>
-        <thead className="bg-muted"><tr>{["Saved lines", "Quantity", "Unit cost", "Line total"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
-        <tbody className="divide-y">{purchase.items.map(line => <tr key={line.id}><th scope="row">{line.productName} · {line.sku}</th>
+        <thead className="bg-muted"><tr>{["#", "Saved lines", "Quantity", "Unit cost", "Line total"].map(label => <th key={label} scope="col"><Message text={label} /></th>)}</tr></thead>
+        <tbody className="divide-y">{purchase.items.map((line, index) => <tr key={line.id}><td className="w-14 tabular-nums">{recordNumber(index)}</td><th scope="row">{line.productName} · {line.sku}</th>
           <td>{line.quantity}</td><td>{money(line.unitCost, currency)}</td><td>{money(line.total, currency)}</td></tr>)}</tbody>
       </table><p className="border-t p-3 font-semibold"><Message text="Total" /> {money(purchase.total, currency)}</p></div>
       {purchase.reference && <p><Message text="Supplier reference" /> {purchase.reference}</p>}

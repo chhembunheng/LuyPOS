@@ -1,7 +1,9 @@
 "use client";
 
+import { toast } from "sonner";
+
 import { Checkbox } from "@/components/ui/checkbox";
-import { Message } from "@/features/preferences/provider";
+import { Message, useMessages } from "@/features/preferences/provider";
 import { History, SlidersHorizontal } from "lucide-react";
 import { RowActions } from "@/components/row-actions";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -27,10 +29,10 @@ import { inventoryRoutes, movementPage } from "./routes";
 import type { StockPage, StockRow } from "./types";
 
 export function StockScreen({ employee, result, query }: { employee: EmployeeSession; result: StockPage; query: string }) {
+  const t = useMessages();
   const router = useRouter();
   const params = useMemo(() => new URLSearchParams(query), [query]);
   const [selected, setSelected] = useState<StockRow | null>(null);
-  const [success, setSuccess] = useState("");
   const [lowStock, setLowStock] = useState(params.get("lowStock") === "true");
   const [includeInactive, setIncludeInactive] = useState(params.get("includeInactive") === "true");
   const [mutationVersion, setMutationVersion] = useState(0);
@@ -140,7 +142,7 @@ export function StockScreen({ employee, result, query }: { employee: EmployeeSes
         <div className="flex justify-end">
           <RowActions name={row.original.name}>
             <DropdownMenuItem asChild><Link href={movementPage(row.original.id)}><History aria-hidden="true" /> <Message text="History" /></Link></DropdownMenuItem>
-            {canManage && <DropdownMenuItem onSelect={() => { setSuccess(""); setSelected(row.original); }}>
+            {canManage && <DropdownMenuItem onSelect={() => { setSelected(row.original); }}>
               <SlidersHorizontal aria-hidden="true" /> <Message text="Adjust stock" />
             </DropdownMenuItem>}
           </RowActions>
@@ -213,7 +215,6 @@ export function StockScreen({ employee, result, query }: { employee: EmployeeSes
         {!!result.uncostedCount && <p className="text-sm">{result.uncostedCount} <Message text="stocked products have no known cost." /></p>}
       </div>}
     </div>
-    {success && <Alert variant="success" role="status">{success}</Alert>}
     <div className="flex flex-wrap items-center gap-4">
       <label className="flex items-center gap-2 text-sm">
         <Checkbox
@@ -240,7 +241,7 @@ export function StockScreen({ employee, result, query }: { employee: EmployeeSes
     </div>
     {selected && <AdjustmentForm key={selected.id} product={result.items.find(item => item.id === selected.id) ?? selected}
       onClose={() => setSelected(null)} onSaved={() => {
-        setSuccess(`Stock movement recorded for ${selected.name}.`);
+        toast.success(t("Stock movement recorded for {name}.", { name: selected.name }));
         setSelected(null);
         setMutationVersion((v) => v + 1);
         router.refresh();

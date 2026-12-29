@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+
 import { Checkbox } from "@/components/ui/checkbox";
 import { Message, useMessages } from "@/features/preferences/provider";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -28,7 +30,6 @@ export function RoleManager({ roles, catalog }: { roles: Role[]; catalog: Capabi
   const router = useRouter();
   const t = useMessages();
   const [editor, setEditor] = useState<Role | "new" | null>(null);
-  const [message, setMessage] = useState("");
   const [confirmation, setConfirmation] = useState<ActionConfirmation | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
@@ -41,7 +42,6 @@ export function RoleManager({ roles, catalog }: { roles: Role[]; catalog: Capabi
   }, []);
   const remove = useCallback((role: Role) => {
     if (!canDeleteRole(role)) return;
-    setMessage("");
     setDeleteError("");
     setConfirmation({
       title: t("Delete {name}?", { name: role.name }),
@@ -52,7 +52,7 @@ export function RoleManager({ roles, catalog }: { roles: Role[]; catalog: Capabi
         setDeleteError("");
         void axios.delete(roleApi(role.code)).then(() => {
           setConfirmation(null);
-          setMessage(t("Role deleted."));
+          toast.success(t("Role deleted."));
           setVersion(value => value + 1);
           router.refresh();
         }).catch(failure => {
@@ -73,7 +73,7 @@ export function RoleManager({ roles, catalog }: { roles: Role[]; catalog: Capabi
       cell: ({ row }) => <Badge variant={row.original.employeeCount ? "secondary" : "outline"}>{row.original.employeeCount}</Badge> },
     { id: "actions", header: () => <div className="text-right"><Message text="Actions" /></div>, enableSorting: false, enableHiding: false, size: 90,
       cell: ({ row: { original: role } }) => <div className="flex justify-end"><RowActions name={role.name} disabled={deleting}>
-        <DropdownMenuItem onSelect={() => { setMessage(""); setEditor(role); }}>
+        <DropdownMenuItem onSelect={() => { setEditor(role); }}>
           {role.isProtected ? <Eye aria-hidden="true" /> : <Pencil aria-hidden="true" />}
           <Message text={role.isProtected ? "View permissions" : "Edit permissions"} />
         </DropdownMenuItem>
@@ -90,14 +90,13 @@ export function RoleManager({ roles, catalog }: { roles: Role[]; catalog: Capabi
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-3xl font-semibold"><Message text="Roles and permissions" /></h1>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => { setMessage(""); setEditor("new"); }}><Plus aria-hidden="true" /> <Message text="Add role" /></Button>
+          <Button onClick={() => { setEditor("new"); }}><Plus aria-hidden="true" /> <Message text="Add role" /></Button>
         </div>
       </div>
-      {message && <Alert variant="success" role="status">{message}</Alert>}
       <ConfirmActionDialog confirmation={confirmation} busy={deleting} error={deleteError}
         onClose={() => { setConfirmation(null); setDeleteError(""); }} />
       {disabled.length > 0 && <EnableCapabilities catalog={disabled} onEnabled={() => {
-        setMessage(t("Selected permissions enabled."));
+        toast.success(t("Selected permissions enabled."));
         setVersion(value => value + 1);
         router.refresh();
       }} />}
@@ -110,7 +109,7 @@ export function RoleManager({ roles, catalog }: { roles: Role[]; catalog: Capabi
         <RoleEditor key={editor === "new" ? editor : editor.code} role={editor === "new" ? null : editor}
           catalog={catalog} onClose={() => setEditor(null)} onSaved={() => {
             setEditor(null);
-            setMessage(t("Role saved."));
+            toast.success(t("Role saved."));
             setVersion(value => value + 1);
             router.refresh();
           }} />

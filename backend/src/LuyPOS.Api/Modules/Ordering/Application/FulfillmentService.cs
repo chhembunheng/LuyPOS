@@ -22,6 +22,13 @@ public sealed class FulfillmentService(IDiningRepository dining, IOrderRepositor
             throw new ConflictException("Only pending orders can be confirmed.");
         await stock.LockAsync(ct);
         await operations.RouteAsync(order, ct);
+        await ConfirmRoutedAsync(order, actor, ct);
+        return true;
+    }, ct);
+
+    // The caller owns the dining and stock locks and has validated the routing.
+    internal async Task ConfirmRoutedAsync(GuestOrder order, long? actor, CancellationToken ct)
+    {
         var lines = order.Items.Where(x => x.StockMode == StockTrackingMode.DIRECT && x.Status == OrderStatus.PENDING)
             .GroupBy(x => x.ProductId).ToArray();
         var products = await stock.ProductsAsync(lines.Select(x => x.Key).ToArray(), ct);
@@ -31,12 +38,11 @@ public sealed class FulfillmentService(IDiningRepository dining, IOrderRepositor
             if (!products.TryGetValue(group.Key, out var product))
                 throw new ConflictException("A product on this order no longer has a stock record.");
             var movement = StockMovement.Apply(product, StockMovementKind.SALE, -quantity, actor);
-            movement.OrderId = id;
+            movement.OrderId = order.Id;
             stock.Add(movement);
         }
         order.Confirm(actor, Now);
-        return true;
-    }, ct);
+    }
 
     public Task<OrderSummary> CancelAsync(long id, long? itemId, string reason, long actor, CancellationToken ct) =>
         ChangeAsync(id, async order =>
@@ -138,7 +144,8 @@ public sealed class FulfillmentService(IDiningRepository dining, IOrderRepositor
         Inventory: order.Items.Any(x => x.StockMode == StockTrackingMode.DIRECT));
 
     private Task<QueueStation[]> StationsAsync(EmployeeSession employee, bool bar, CancellationToken ct) =>
-        operations.StationsAsync(employee.Role == PermissionCatalog.Owner ? null : employee.Id, bar, ct);
+        operations.StationsAsync(employee.Role == PermissionCatalog.Owner || employee.Permissions.Contains("station.assign")
+            ? null : employee.Id, bar, ct);
 
     private async Task EnsureStationAsync(long id, bool bar, string action, EmployeeSession employee, CancellationToken ct)
     {

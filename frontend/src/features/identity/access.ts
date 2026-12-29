@@ -94,6 +94,11 @@ export function workspaceMenuLabel(label: string): string {
   return label === "Management" ? "Administration" : label === "Stock" ? "Inventory" : label;
 }
 
+export function workspaceMenuDefaultIcon(node: CapabilityNode): string | undefined {
+  const defaults: Record<string, string> = { management: "shield-check", service: "utensils", catalog: "layout-grid", finance: "wallet", stock: "package" };
+  return node.slug?.startsWith("access-catalog.") ? defaults[node.slug.split(".")[1]] : undefined;
+}
+
 export function workspaceSubmenuLabel(label: string): string {
   const labels: Record<string, string> = {
     "Employees and access": "Team & access", Configuration: "Settings", "Menu setup": "Menu & items",
@@ -142,7 +147,7 @@ export function orderedWorkspaceLinks(session: EmployeeSession, catalog: Capabil
         if (!link) continue;
         ordered.push({ ...link, label: workspaceNodeLabel(page), group, submenu: workspaceNodeLabel(submenu),
           ...(groupKey ? { groupKey, submenuKey: String(submenu.id) } : {}),
-          icon: page.icon, groupIcon: menu.icon, submenuIcon: submenu.icon });
+          icon: page.icon, groupIcon: menu.icon ?? workspaceMenuDefaultIcon(menu), submenuIcon: submenu.icon });
         links.delete(link.href);
       }
     }

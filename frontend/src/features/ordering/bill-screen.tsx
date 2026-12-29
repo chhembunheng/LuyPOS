@@ -2,6 +2,7 @@
 
 import { translate } from "@/features/preferences/locale";
 import axios from "axios";
+import { toast } from "sonner";
 import { ReceiptText } from "lucide-react";
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -27,6 +28,7 @@ export function BillScreen({ initial, lang }: { initial: SharedBill; lang: Guest
       const { data } = await axios.post<SharedBill>("/api/guest/bill/request");
       replace(data);
       setRequested(true);
+      toast.success(translate(lang, "Bill requested. Your server can see the request."));
     } catch (failure) {
       setError(getApiErrorMessage(failure, "Unable to request the bill."));
     } finally {

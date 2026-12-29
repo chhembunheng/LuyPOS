@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+
 import axios from "axios";
 import Form from "next/form";
 import { useRouter } from "next/navigation";
@@ -9,8 +11,9 @@ import { Button } from "@/components/ui/button";
 import { money, readable, receiptDate } from "@/features/billing/display";
 import { restaurantApi } from "@/features/billing/routes";
 import { can, type EmployeeSession } from "@/features/identity/access";
-import { Message } from "@/features/preferences/provider";
-import { DateFields, FinancePager, FinanceSelect, fieldClass, sectionClass, tableClass } from "./finance-controls";
+import { Message, useMessages } from "@/features/preferences/provider";
+import { recordNumber } from "@/lib/record-number";
+import { DateFields, FinancePager, FinanceSelect, fieldClass, financePageSize, sectionClass, tableClass } from "./finance-controls";
 import { financeRoutes } from "./routes";
 import type { FinancePage, Shift, ShiftRow } from "./types";
 import { useFinanceAction } from "./use-finance-action";
@@ -19,6 +22,7 @@ export function ShiftsScreen({ employee, initial, history, query }: {
   employee: EmployeeSession; initial: Shift | null; history: FinancePage<ShiftRow>; query: string;
 }) {
   const router = useRouter();
+  const t = useMessages();
   const [active, setActive] = useState(initial);
   const [selected, setSelected] = useState<Shift | null>(null);
   const [currency, setCurrency] = useState("USD");
@@ -32,6 +36,7 @@ export function ShiftsScreen({ employee, initial, history, query }: {
     const body = { openingUsd: Number(data.get("usd")), openingKhr: Number(data.get("khr")) };
     void run(async () => {
       const result = await axios.post<Shift>(restaurantApi("shifts"), { ...body, requestKey: requestKey(body) });
+      toast.success(t("Shift opened."));
       setActive(result.data);
       router.refresh();
     });
@@ -46,6 +51,7 @@ export function ShiftsScreen({ employee, initial, history, query }: {
     const form = event.currentTarget;
     void run(async () => {
       const result = await axios.post<Shift>(restaurantApi(`shifts/${id}/cash`), { ...body, requestKey: requestKey(body) });
+      toast.success(t("Cash movement recorded."));
       setActive(result.data);
       form.reset();
       setMovement("IN");
@@ -63,6 +69,7 @@ export function ShiftsScreen({ employee, initial, history, query }: {
       });
       setActive(null);
       setSelected(result.data);
+      toast.success(t("Shift closed."));
       router.refresh();
     });
   }
@@ -107,8 +114,9 @@ export function ShiftsScreen({ employee, initial, history, query }: {
     <Form className="grid items-end gap-3 rounded-xl border bg-card p-4 sm:grid-cols-[1fr_1fr_auto]" action={financeRoutes.shifts} key={query}><DateFields query={params} />
       <Button type="submit" variant="outline"><Message text="Filter" /></Button></Form>
     <div className="overflow-x-auto rounded-xl border bg-card"><table className={tableClass}>
-      <thead><tr>{["Cashier", "Opened", "Closed", "Actions"].map(label => <th scope="col" key={label}><Message text={label} /></th>)}</tr></thead>
-      <tbody className="divide-y">{history.items.map(row => <tr key={row.id}>
+      <thead><tr>{["#", "Cashier", "Opened", "Closed", "Actions"].map(label => <th scope="col" key={label}><Message text={label} /></th>)}</tr></thead>
+      <tbody className="divide-y">{history.items.map((row, index) => <tr key={row.id}>
+        <td className="w-14 tabular-nums">{recordNumber(index, history.page, financePageSize)}</td>
         <td>{row.cashier}</td><td>{receiptDate(row.openedAt)}</td><td>{row.closedAt ? receiptDate(row.closedAt) : "—"}</td>
         <td><Button size="sm" variant="outline" disabled={busy} onClick={() => void run(async () => {
           const result = await axios.get<Shift>(restaurantApi(`shifts/${row.id}`));
@@ -144,8 +152,9 @@ function ShiftSummary({ shift }: { shift: Shift }) {
       </div>)}</div>
     {shift.closingNote && <p className="text-sm">{shift.closingNote}</p>}
     {!!shift.entries.length && <div className="overflow-x-auto"><table className={tableClass}>
-      <thead><tr>{["Movement", "Amount", "Reference", "Reason", "Date"].map(label => <th key={label} scope="col"><Message text={label} /></th>)}</tr></thead>
-      <tbody className="divide-y">{shift.entries.map(row => <tr key={row.id}>
+      <thead><tr>{["#", "Movement", "Amount", "Reference", "Reason", "Date"].map(label => <th key={label} scope="col"><Message text={label} /></th>)}</tr></thead>
+      <tbody className="divide-y">{shift.entries.map((row, index) => <tr key={row.id}>
+        <td className="w-14 tabular-nums">{recordNumber(index)}</td>
         <td><Message text={readable(row.kind)} /></td><td>{money(row.amount, row.currency)}</td>
         <td>{row.paymentId ? `PAY-${row.paymentId}` : row.refundId ? `REF-${row.refundId}` : row.expenseId ? `EXP-${row.expenseId}` : "—"}</td>
         <td>{row.reason ?? "—"}</td><td>{receiptDate(row.createdAt)}</td>

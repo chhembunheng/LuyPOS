@@ -8,6 +8,28 @@ namespace LuyPOS.Api.Modules.Dining.Application;
 public sealed class TableSessionService(IDiningRepository repository, IDiningCredentials credentials, ITableOrders orders,
     ISessionServiceRequests requests, ITableQrRenderer qr, TimeProvider clock)
 {
+    public async Task<DiningPage<TakeawayResponse>> TakeawaysAsync(DiningListQuery query, CancellationToken ct)
+    {
+        var page = await repository.TakeawaysAsync(query, ct);
+        return new DiningPage<TakeawayResponse>(page.Items.Select(x => new TakeawayResponse(x.Number, ToResponse(x))).ToArray(),
+            page.Page, page.PageSize, page.Total);
+    }
+
+    public Task<TakeawayResponse> OpenTakeawayAsync(long actorId, CancellationToken ct) =>
+        repository.WriteAsync(async () =>
+        {
+            var now = Now;
+            var settings = await repository.RestaurantAsync(ct);
+            var session = new TableSession
+            {
+                OpenedByUserId = actorId, OpenedAt = now, ExpiresAt = now.AddMinutes(settings.SessionTimeoutMinutes)
+            };
+            repository.Add(session);
+            await repository.SaveAsync(ct);
+            await AuditAsync(actorId, "takeaway.open", session.Id, ct);
+            return new TakeawayResponse(session.Number, ToResponse(session));
+        }, ct);
+
     public Task<SessionResponse> OpenAsync(long tableId, long actorId, CancellationToken ct) =>
         repository.WriteAsync(async () =>
         {
@@ -29,7 +51,7 @@ public sealed class TableSessionService(IDiningRepository repository, IDiningCre
     public async Task<QrResponse> OrderingQrAsync(long id, CancellationToken ct)
     {
         var session = await RequireOpenAsync(id, Now, ct);
-        return new QrResponse(qr.OrderingUrl(session.OrderingToken!), session.Table.Number, session.Table.DisplayName);
+        return new QrResponse(qr.OrderingUrl(session.OrderingToken!), session.Table!.Number, session.Table.DisplayName);
     }
 
     public async Task<byte[]> OrderingQrPngAsync(long id, CancellationToken ct)
@@ -41,7 +63,9 @@ public sealed class TableSessionService(IDiningRepository repository, IDiningCre
     public Task<SessionResponse> BillAsync(long id, long actorId, CancellationToken ct) =>
         repository.WriteAsync(async () =>
         {
-            var session = await RequireOpenAsync(id, Now, ct);
+            var session = await FindAsync(id, Now, ct);
+            if (session.Status != TableSessionStatus.OPEN || (session.TableId.HasValue && !session.AllowsJoining(Now)))
+                throw new ConflictException("This action needs an open order session.");
             session.Status = TableSessionStatus.BILL_REQUESTED;
             await AuditAsync(actorId, "table.session.bill.request", id, ct);
             return ToResponse(session);
@@ -67,7 +91,7 @@ public sealed class TableSessionService(IDiningRepository repository, IDiningCre
     {
         var now = Now;
         var source = await RequireOpenAsync(id, now, ct);
-        return await repository.TargetsAsync(source.TableId, transfer, merge, now, ct);
+        return await repository.TargetsAsync(source.TableId!.Value, transfer, merge, now, ct);
     }
 
     public Task<SessionResponse> TransferAsync(long id, long tableId, long actorId, CancellationToken ct) =>
@@ -77,7 +101,7 @@ public sealed class TableSessionService(IDiningRepository repository, IDiningCre
             var session = await RequireOpenAsync(id, now, ct);
             var destination = await AvailableTableAsync(tableId, now, ct);
 
-            session.Table.IdleState = IdleTableState.CLEANING;
+            session.Table!.IdleState = IdleTableState.CLEANING;
             session.Table = destination;
             session.TableId = destination.Id;
             session.OrderingToken = credentials.CreateQrToken();

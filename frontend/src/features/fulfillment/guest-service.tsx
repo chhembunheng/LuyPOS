@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+
 import { translate } from "@/features/preferences/locale";
 import axios from "axios";
 import Link from "next/link";
@@ -37,9 +39,8 @@ export function GuestService({ initial, lang }: { initial: RequestEntry[]; lang:
     try {
       const result = await axios.post<{ alreadyRequested: boolean }>(api, { kind, note: kind === "OTHER" ? note : null });
       setNote("");
-      setFeedback({ error: false, text: result.data.alreadyRequested
-        ? (translate(lang, "This was already requested for the table."))
-        : (translate(lang, "Request sent.")) });
+      if (result.data.alreadyRequested) toast.info(translate(lang, "This was already requested for the table."));
+      else toast.success(translate(lang, "Request sent."));
       replace((await axios.get<RequestEntry[]>(api)).data);
     } catch (error) { setFeedback({ error: true, text: getApiErrorMessage(error, translate(lang, "Unable to send this request.")) }); }
     finally { setBusy(false); }
@@ -67,7 +68,7 @@ export function GuestService({ initial, lang }: { initial: RequestEntry[]; lang:
       </label>
       <Button disabled={busy || !note.trim()} type="submit" className="min-h-11 justify-self-start rounded-xl">{translate(lang, "Send request")}</Button>
     </form>
-    {feedback && <Alert variant={feedback.error ? "destructive" : "success"} role={feedback.error ? "alert" : "status"}>{feedback.text}</Alert>}
+    {feedback && <Alert variant="destructive" role="alert">{feedback.text}</Alert>}
     <ul className="mt-5 divide-y rounded-2xl bg-card empty:hidden">
       {data.map((request) => <li key={request.id} className="flex justify-between gap-2 p-3 text-sm">
         <span>{label(request.kind)}{request.note && ` · ${request.note}`}</span><span>{translate(lang, statuses[request.status] ?? request.status)}</span>

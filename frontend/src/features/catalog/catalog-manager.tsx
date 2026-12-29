@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+
 import { Message, useMessages } from "@/features/preferences/provider";
 import { FieldSelect, SelectOption } from "@/components/field-select";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -72,7 +74,7 @@ export function CatalogManager<T extends { id: number; name: string; isActive: b
       await action();
       setEditor(null);
       setConfirmation(null);
-      setNotice({ text: message, error: false });
+      toast.success(message);
       setMutationVersion((v) => v + 1);
       router.refresh();
     } catch (error) {
@@ -123,10 +125,11 @@ export function CatalogManager<T extends { id: number; name: string; isActive: b
             setMutationVersion(version => version + 1);
             router.refresh();
           }
-          setNotice(failed ? {
+          if (failed) setNotice({
             text: `${t("{count} of {total} deleted.", { count: deleted, total: rows.length })} ${getApiErrorMessage(failed.reason, t("The remaining records could not be deleted."))}`,
             error: true,
-          } : { text: t("Deleted {count} selected records.", { count: rows.length }), error: false });
+          });
+          else toast.success(t("Deleted {count} selected records.", { count: rows.length }));
         } finally {
           setBusy(false);
         }
@@ -323,7 +326,7 @@ export function CatalogManager<T extends { id: number; name: string; isActive: b
         error={notice?.error ? notice.text : undefined} onClose={() => setConfirmation(null)} />
 
       {notice && !editor && !confirmation && (
-        <Alert role={notice.error ? "alert" : "status"} variant={notice.error ? "destructive" : "success"}>
+        <Alert role="alert" variant="destructive">
           {notice.text}
         </Alert>
       )}

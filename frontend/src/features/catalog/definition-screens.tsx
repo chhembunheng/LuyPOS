@@ -1,7 +1,9 @@
 "use client";
 
+import { toast } from "sonner";
+
 import { Checkbox } from "@/components/ui/checkbox";
-import { Message } from "@/features/preferences/provider";
+import { Message, useMessages } from "@/features/preferences/provider";
 import { Users } from "lucide-react";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { FieldSelect, SelectOption } from "@/components/field-select";
@@ -60,6 +62,7 @@ export function CategoriesScreen(props: CatalogScreenData<Category>) {
 const kinds = ["KITCHEN", "BAR", "DESSERT", "CUSTOM"];
 
 export function StationsScreen(props: CatalogScreenData<Station>) {
+  const t = useMessages();
   const [assignment, setAssignment] = useState<{ station: Station; value: StationAssignments } | null>(null);
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
   const [loading, setLoading] = useState(false);
@@ -133,10 +136,10 @@ export function StationsScreen(props: CatalogScreenData<Station>) {
         <StatusFields item={item} />
       </>}
       toPayload={(data) => ({ ...localFields(data), code: data.get("code"), kind: data.get("kind") })} />
-    {notice && <Alert className="mt-4" variant={notice.error ? "destructive" : "success"} role={notice.error ? "alert" : "status"}>{notice.text}</Alert>}
+    {notice && <Alert className="mt-4" variant="destructive" role="alert">{notice.text}</Alert>}
     {assignment && <AssignmentForm key={assignment.station.id} {...assignment}
       close={() => setAssignment(null)}
-      saved={() => { setAssignment(null); setNotice({ text: "Station assignments saved.", error: false }); }} />}
+      saved={() => { setAssignment(null); toast.success(t("Station assignments saved.")); }} />}
   </>;
 }
 
@@ -170,7 +173,7 @@ function AssignmentForm({ station, value, close, saved }: { station: Station; va
     </fieldset>
     {error && <Alert className="mb-3" variant="destructive" role="alert">{error}</Alert>}
     <div className="flex gap-2">
-      <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save assignments"}</Button>
+      <Button type="submit" disabled={busy}><Message text={busy ? "Saving…" : "Save assignments"} /></Button>
       <Button type="button" variant="outline" disabled={busy} onClick={close}><Message text="Cancel" /></Button>
     </div>
   </form>;

@@ -1,7 +1,7 @@
 export type MenuContext = { restaurantNameEn: string; restaurantNameKh: string; logoUrl: string | null;
   defaultLanguage: string; enabledLanguages: string[]; currency: string; tableNumber: string;
 };
-export type OrderingContext = MenuContext & { cartKey: string; sessionStatus: string };
+export type OrderingContext = MenuContext & { cartKey: string; sessionStatus: string; tableQr?: string };
 export type Category = { id: number; name: string; nameKh: string | null };
 export type MenuItem = Category & {
   description: string | null; descriptionKh: string | null; imageUrl: string | null; unitPrice: number;

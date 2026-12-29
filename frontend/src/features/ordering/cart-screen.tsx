@@ -2,6 +2,7 @@
 
 import { translate } from "@/features/preferences/locale";
 import axios from "axios";
+import { toast } from "sonner";
 import Link from "next/link";
 import { ShoppingBag } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -9,11 +10,11 @@ import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { newCartId } from "./cart-id";
+import { newCartId, newGuestCredential } from "./cart-id";
 import { cartPayload, type Attempt } from "./cart-model";
 import { useCart } from "./cart-store";
 import { formatMoney, localized, Totals } from "./guest-ui";
-import { guestHref, guestRoutes, type GuestLocale } from "./routes";
+import { guestHref, guestOrderPath, guestRoutes, tableQuery, type GuestLocale } from "./routes";
 import type { Order, OrderingContext, Quote } from "./types";
 
 export function CartScreen({ context, lang }: { context: OrderingContext; lang: GuestLocale }) {
@@ -27,13 +28,14 @@ export function CartScreen({ context, lang }: { context: OrderingContext; lang: 
   const quote = review?.draft === draft ? review.quote : undefined;
   const hold = cart.attempt !== null;
   const accepting = context.sessionStatus === "OPEN";
+  const orderPath = `/api/guest/${guestOrderPath(context.tableQr)}`;
 
   async function reviewPrices() {
     setNotice("");
     setBusy(true);
     setReview(undefined);
     try {
-      const { data } = await axios.post<Quote>("/api/guest/orders/quote", { items: payload });
+      const { data } = await axios.post<Quote>(`${orderPath}/quote`, { items: payload });
       setReview({ draft, quote: data });
     } catch (error) {
       setNotice(getApiErrorMessage(error, "Unable to review this cart."));
@@ -46,9 +48,11 @@ export function CartScreen({ context, lang }: { context: OrderingContext; lang: 
     setNotice("");
     setBusy(true);
     try {
-      const { data } = await axios.post<Order>("/api/guest/orders", attempt);
+      const { credential, ...order } = attempt;
+      const { data } = await axios.post<Order>(orderPath, context.tableQr ? { credential, order } : order);
       update((current) => current.attempt?.idempotencyKey === attempt.idempotencyKey ? { items: [], attempt: null } : current);
-      router.replace(guestHref(guestRoutes.orders, lang, new URLSearchParams({ submitted: String(data.id) })));
+      toast.success(`${translate(lang, "Order sent")} ${data.number}`);
+      router.replace(guestHref(guestRoutes.orders, lang));
       router.refresh();
     } catch (error) {
       const status = axios.isAxiosError(error) ? error.response?.status : undefined;
@@ -69,7 +73,8 @@ export function CartScreen({ context, lang }: { context: OrderingContext; lang: 
     try {
       const saved = update((current) => {
         if (current.attempt || JSON.stringify(cartPayload(current.items)) !== draft) return current;
-        return { ...current, attempt: { idempotencyKey: newCartId(), quoteVersion: quote.version, items: payload } };
+        return { ...current, attempt: { idempotencyKey: newCartId(), quoteVersion: quote.version, items: payload,
+          ...(context.tableQr ? { credential: newGuestCredential() } : {}) } };
       });
       if (saved.attempt) void send(saved.attempt);
     } catch {
@@ -109,7 +114,7 @@ export function CartScreen({ context, lang }: { context: OrderingContext; lang: 
             {translate(lang, "Remove")}
           </Button>
           {!hold && !busy && accepting && <Button asChild variant="ghost" className="min-h-11 rounded-xl">
-            <Link href={guestHref(`${guestRoutes.menu}/${item.productId}`, lang, new URLSearchParams({ edit: item.key }))}>
+            <Link href={guestHref(`${guestRoutes.menu}/${item.productId}`, lang, tableQuery(context.tableQr, new URLSearchParams({ edit: item.key })))}>
               {translate(lang, "Edit")}
             </Link>
           </Button>}
@@ -125,7 +130,7 @@ export function CartScreen({ context, lang }: { context: OrderingContext; lang: 
       </Button> : cart.items.length > 0 && accepting && (quote ?
         <Button type="button" className="min-h-12 rounded-xl" disabled={busy} onClick={place}>{translate(lang, "Place order")}</Button> :
         <Button type="button" className="min-h-12 rounded-xl" disabled={busy} onClick={() => void reviewPrices()}>{translate(lang, "Review prices")}</Button>)}
-      <Button asChild variant={cart.items.length ? "outline" : "default"} className="min-h-12 rounded-xl"><Link href={guestHref(guestRoutes.menu, lang)}>{translate(lang, "Browse menu")}</Link></Button>
+      <Button asChild variant={cart.items.length ? "outline" : "default"} className="min-h-12 rounded-xl"><Link href={guestHref(guestRoutes.menu, lang, tableQuery(context.tableQr))}>{translate(lang, "Browse menu")}</Link></Button>
     </div>
   </section>;
 }

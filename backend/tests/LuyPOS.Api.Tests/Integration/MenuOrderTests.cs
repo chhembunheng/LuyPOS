@@ -24,6 +24,9 @@ public sealed partial class RestaurantApiTests
         Assert.Equal(HttpStatusCode.OK, (await staff.GetAsync("/api/workspace/menu")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await staff.PutAsJsonAsync("/api/roles/catalog/order", new MenuOrderRequest(ids))).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await staff.PutAsJsonAsync("/api/workspace/menu", new MenuManagementRequest(ids, []))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync("/api/workspace/menu/options")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.PostAsJsonAsync("/api/workspace/menu/nodes", new MenuNodeRequest("Unauthorized", "MODULE", null, null, null))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.DeleteAsync($"/api/workspace/menu/nodes/{ids[0]}")).StatusCode);
     }
 
     [PostgresFact]

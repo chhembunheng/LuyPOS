@@ -2,8 +2,10 @@
 
 import { ArrowDown, ArrowUp, ChevronRight, GripVertical, LockKeyhole, ChevronDown, Check, Plus, Pencil, Trash2 } from "lucide-react";
 import axios from "axios";
+import { toast } from "sonner";
 import { useRef, useState, type PointerEvent, type FormEvent } from "react";
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
+import { FieldSelect, SelectOption } from "@/components/field-select";
 import { RowActions } from "@/components/row-actions";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -51,7 +53,6 @@ export function MenuManagement({ catalog, options, canEdit }: { catalog: Capabil
   const router = useRouter();
   const [nodes, setNodes] = useState(catalog);
   const [baseline, setBaseline] = useState(catalog);
-  const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [editor, setEditor] = useState<NodeEditor | null>(null);
@@ -109,11 +110,10 @@ export function MenuManagement({ catalog, options, canEdit }: { catalog: Capabil
     if (!canEdit) return;
     setBusy(true);
     setError("");
-    setMessage("");
     try {
       await axios.put(menuManagementApi, { ids: flattenMenuOrder(nodes), icons: menuIconChanges(nodes, baseline) });
       setBaseline(nodes);
-      setMessage(t("Menu changes saved."));
+      toast.success(t("Menu changes saved."));
       router.refresh();
     } catch (failure) {
       setError(getApiErrorMessage(failure, t("Unable to save menu order.")));
@@ -142,7 +142,7 @@ export function MenuManagement({ catalog, options, canEdit }: { catalog: Capabil
       if (editor.node) await axios.put(menuNodeApi(editor.node.id), request);
       else await axios.post(menuNodeApi(), request);
       setEditor(null);
-      setMessage(t("Menu item saved."));
+      toast.success(t("Menu item saved."));
       await refreshCatalog().catch(() => window.location.reload());
     } catch (failure) { setMutationError(getApiErrorMessage(failure, t("Unable to save menu item."))); }
     finally { setBusy(false); }
@@ -155,7 +155,7 @@ export function MenuManagement({ catalog, options, canEdit }: { catalog: Capabil
     try {
       await axios.delete(menuNodeApi(removing.id));
       setRemoving(null);
-      setMessage(t("Menu item deleted."));
+      toast.success(t("Menu item deleted."));
       await refreshCatalog().catch(() => window.location.reload());
     } catch (failure) { setMutationError(getApiErrorMessage(failure, t("Unable to delete menu item."))); }
     finally { setBusy(false); }
@@ -166,7 +166,7 @@ export function MenuManagement({ catalog, options, canEdit }: { catalog: Capabil
     changeIcon: (id, icon) => setNodes(previous => setMenuNodeIcon(previous, id, icon)),
     editNode, deleteNode: node => { setMutationError(""); setRemoving(node); } };
 
-  return <section className="max-w-5xl space-y-5">
+  return <section className="flex w-full min-w-0 min-h-[calc(100dvh-7.5rem)] flex-col gap-5 md:h-[calc(100dvh-7.5rem)] md:min-h-[28rem] lg:h-[calc(100dvh-8.5rem)]">
     <div className="flex flex-wrap items-center justify-between gap-4">
       <div className="space-y-1">
         <h1 className="text-3xl font-semibold">{t("Menu Management")}</h1>
@@ -174,19 +174,18 @@ export function MenuManagement({ catalog, options, canEdit }: { catalog: Capabil
       </div>
       {canEdit && <div className="flex flex-wrap gap-2">
         <Button variant="outline" disabled={busy || dirty || dragged !== undefined} onClick={() => editNode({ kind: "MODULE", parentId: null })}><Plus aria-hidden /><Message text="Add menu" /></Button>
-        <Button variant="outline" disabled={busy || !dirty || dragged !== undefined} onClick={() => { setNodes(baseline); setError(""); setMessage(""); }}><Message text="Reset" /></Button>
+        <Button variant="outline" disabled={busy || !dirty || dragged !== undefined} onClick={() => { setNodes(baseline); setError(""); }}><Message text="Reset" /></Button>
         <Button disabled={busy || !dirty || dragged !== undefined || nodes.length === 0} onClick={save}><Message text={busy ? "Saving…" : "Save changes"} /></Button>
       </div>}
     </div>
     {dirty && <p className="text-sm text-muted-foreground">{t("Save or reset layout changes before adding, editing or deleting menu items.")}</p>}
-    {message && <Alert variant="success" role="status">{message}</Alert>}
     {error && <Alert variant="destructive" role="alert">{error}</Alert>}
-    <div className="overflow-hidden rounded-xl border bg-card">
-      <div className="flex items-center justify-between gap-3 border-b px-4 py-3 sm:px-5">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b px-4 py-3 sm:px-5">
         <h2 className="font-semibold">{t("Menu hierarchy")}</h2>
         {canEdit && <span className="text-xs text-muted-foreground">{t("Drag to reorder · Click icon to change")}</span>}
       </div>
-      <div ref={scroll} className="max-h-[68dvh] min-h-64 overflow-y-auto overscroll-contain p-3 sm:p-5">
+      <div ref={scroll} className="max-h-[68dvh] min-h-64 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-5 md:max-h-none md:min-h-0">
         <MenuItems nodes={nodes} parent="root" controls={controls} />
       </div>
     </div>
@@ -226,16 +225,18 @@ function MenuRow({ node, parent, controls, canMoveUp, canMoveDown }: {
       {hasChildren ? <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 text-muted-foreground" disabled={controls.busy}
         aria-expanded={expanded} aria-label={`${label} · ${t("Show children")}`} onClick={() => setExpanded(!expanded)}>
         <ChevronRight aria-hidden="true" className={expanded ? "rotate-90" : ""} />
-      </Button> : <span className="size-8 shrink-0" />}
+      </Button> : <span className="hidden size-8 shrink-0 sm:block" />}
       <MenuIconPicker node={node} label={label} disabled={controls.busy || !controls.canEdit || controls.dragged !== undefined} onChange={icon => controls.changeIcon(node.id, icon)} />
-      <div className="min-w-0 flex-1 px-1"><p className="truncate text-sm font-medium">{label}</p><p className="text-xs text-muted-foreground">{t(pinned ? "Pinned to top" : kinds[node.kind])}</p></div>
-      <Button type="button" variant="ghost" size="icon" className="size-8" disabled={disabled || !canMoveUp || controls.dragged !== undefined} aria-label={`${t("Move up")} ${label}`} onClick={() => controls.move(node.id, -1)}><ArrowUp /></Button>
-      <Button type="button" variant="ghost" size="icon" className="size-8" disabled={disabled || !canMoveDown || controls.dragged !== undefined} aria-label={`${t("Move down")} ${label}`} onClick={() => controls.move(node.id, 1)}><ArrowDown /></Button>
-      {controls.canEdit && <RowActions name={label} disabled={controls.busy || controls.dirty || controls.dragged !== undefined}>
-        {childKind && <DropdownMenuItem onSelect={() => { setExpanded(true); controls.editNode({ kind: childKind, parentId: node.id }); }}><Plus aria-hidden /><Message text={addLabels[childKind]} /></DropdownMenuItem>}
-        <DropdownMenuItem onSelect={() => controls.editNode({ kind: node.kind, parentId: parent === "root" ? null : Number(parent), node })}><Pencil aria-hidden /><Message text="Edit" /></DropdownMenuItem>
+      <div className="min-w-0 flex-1 px-1"><p className="break-words text-sm font-medium sm:truncate">{label}</p><p className="text-xs text-muted-foreground">{t(pinned ? "Pinned to top" : kinds[node.kind])}</p></div>
+      <Button type="button" variant="ghost" size="icon" className="hidden size-8 sm:inline-flex" disabled={disabled || !canMoveUp || controls.dragged !== undefined} aria-label={`${t("Move up")} ${label}`} onClick={() => controls.move(node.id, -1)}><ArrowUp /></Button>
+      <Button type="button" variant="ghost" size="icon" className="hidden size-8 sm:inline-flex" disabled={disabled || !canMoveDown || controls.dragged !== undefined} aria-label={`${t("Move down")} ${label}`} onClick={() => controls.move(node.id, 1)}><ArrowDown /></Button>
+      {controls.canEdit && <RowActions name={label} disabled={controls.busy || controls.dragged !== undefined}>
+        {childKind && <DropdownMenuItem disabled={controls.dirty} onSelect={() => { setExpanded(true); controls.editNode({ kind: childKind, parentId: node.id }); }}><Plus aria-hidden /><Message text={addLabels[childKind]} /></DropdownMenuItem>}
+        <DropdownMenuItem disabled={controls.dirty} onSelect={() => controls.editNode({ kind: node.kind, parentId: parent === "root" ? null : Number(parent), node })}><Pencil aria-hidden /><Message text="Edit" /></DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onSelect={() => controls.deleteNode(node)}><Trash2 aria-hidden /><Message text="Delete" /></DropdownMenuItem>
+        <DropdownMenuItem className="sm:hidden" disabled={disabled || !canMoveUp} onSelect={() => controls.move(node.id, -1)}><ArrowUp aria-hidden /><Message text="Move up" /></DropdownMenuItem>
+        <DropdownMenuItem className="sm:hidden" disabled={disabled || !canMoveDown} onSelect={() => controls.move(node.id, 1)}><ArrowDown aria-hidden /><Message text="Move down" /></DropdownMenuItem>
+        <DropdownMenuItem variant="destructive" disabled={controls.dirty} onSelect={() => controls.deleteNode(node)}><Trash2 aria-hidden /><Message text="Delete" /></DropdownMenuItem>
       </RowActions>}
     </div>
     {hasChildren && expanded && <div className="mt-1.5 ml-3 border-l border-dashed pl-2 sm:ml-5 sm:pl-3">
@@ -279,7 +280,6 @@ function MenuNodeDialog({ editor, catalog, options, busy, error, onClose, onSave
   const parents = allNodes.filter(item => item.kind === parentKinds[editor.kind]);
   const linkedRoutes = new Set(allNodes.filter(item => item.id !== node?.id && item.route).map(item => item.route));
   const protectedRoute = node?.route === "/dashboard" || node?.route === "/roles" || node?.route === "/menu-management";
-  const selectClass = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm";
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     onSave({ name: name.trim(), kind: editor.kind, parentId, route: editor.kind === "PAGE" ? route || null : null, permission: editor.kind === "PAGE_ACTION" ? permission : null });
@@ -289,18 +289,18 @@ function MenuNodeDialog({ editor, catalog, options, busy, error, onClose, onSave
       <DialogTitle>{node ? t("Edit {name}", { name: t(kinds[editor.kind]) }) : t(addLabels[editor.kind])}</DialogTitle>
       <form className="space-y-4" onSubmit={submit}>
         <label className="grid gap-2 text-sm font-medium"><Message text="Name" /><Input value={name} onChange={event => setName(event.target.value)} required maxLength={100} disabled={busy} /></label>
-        {parentKinds[editor.kind] && <label className="grid gap-2 text-sm font-medium"><Message text="Parent menu item" /><select className={selectClass} value={parentId ?? ""} required disabled={busy} onChange={event => setParentId(Number(event.target.value) || null)}>
-          <option value="">{t("Select parent")}</option>
-          {parents.map(parent => <option key={parent.id} value={parent.id}>{t(workspaceNodeLabel(parent))}</option>)}
-        </select></label>}
-        {editor.kind === "PAGE" && <label className="grid gap-2 text-sm font-medium"><Message text="Linked page" /><select className={selectClass} value={route} disabled={busy || protectedRoute} onChange={event => setRoute(event.target.value)}>
-          <option value="">{t("Permission group only")}</option>
-          {options.routes.map(path => <option key={path} value={path} disabled={linkedRoutes.has(path)}>{t(workspaces.find(workspace => workspace.href === path)?.label ?? path)}{linkedRoutes.has(path) ? " · " + t("Already linked") : ""}</option>)}
-        </select><span className="text-xs font-normal text-muted-foreground">{t("Choose an existing workspace page or a group for page actions.")}</span></label>}
-        {editor.kind === "PAGE_ACTION" && <label className="grid gap-2 text-sm font-medium"><Message text="Permission" /><select className={selectClass} value={permission} required disabled={busy || node?.permission === "menu.update"} onChange={event => setPermission(event.target.value)}>
-          <option value="">{t("Select permission")}</option>
-          {options.permissions.map(code => <option key={code} value={code}>{code}</option>)}
-        </select></label>}
+        {parentKinds[editor.kind] && <label className="grid gap-2 text-sm font-medium"><Message text="Parent menu item" /><FieldSelect aria-label={t("Parent menu item")} value={parentId ?? ""} required disabled={busy} onValueChange={value => setParentId(Number(value) || null)}>
+          <SelectOption value="">{t("Select parent")}</SelectOption>
+          {parents.map(parent => <SelectOption key={parent.id} value={parent.id}>{t(workspaceNodeLabel(parent))}</SelectOption>)}
+        </FieldSelect></label>}
+        {editor.kind === "PAGE" && <label className="grid gap-2 text-sm font-medium"><Message text="Linked page" /><FieldSelect aria-label={t("Linked page")} value={route} disabled={busy || protectedRoute} onValueChange={setRoute}>
+          <SelectOption value="">{t("Permission group only")}</SelectOption>
+          {options.routes.map(path => <SelectOption key={path} value={path} disabled={linkedRoutes.has(path)}>{t(workspaces.find(workspace => workspace.href === path)?.label ?? path)}{linkedRoutes.has(path) ? " · " + t("Already linked") : ""}</SelectOption>)}
+        </FieldSelect><span className="text-xs font-normal text-muted-foreground">{t("Choose an existing workspace page or a group for page actions.")}</span></label>}
+        {editor.kind === "PAGE_ACTION" && <label className="grid gap-2 text-sm font-medium"><Message text="Permission" /><FieldSelect aria-label={t("Permission")} value={permission} required disabled={busy || node?.permission === "menu.update"} onValueChange={setPermission}>
+          <SelectOption value="">{t("Select permission")}</SelectOption>
+          {options.permissions.map(code => <SelectOption key={code} value={code}>{code}</SelectOption>)}
+        </FieldSelect></label>}
         {error && <Alert variant="destructive" role="alert">{error}</Alert>}
         <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={onClose}><Message text="Cancel" /></Button><Button type="submit" disabled={busy || !name.trim()}><Message text={busy ? "Saving…" : "Save"} /></Button></div>
       </form>

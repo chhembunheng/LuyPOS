@@ -1383,7 +1383,7 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("opened_at");
 
-                    b.Property<long>("OpenedByUserId")
+                    b.Property<long?>("OpenedByUserId")
                         .HasColumnType("bigint")
                         .HasColumnName("opened_by_user_id");
 
@@ -1398,7 +1398,7 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("status");
 
-                    b.Property<long>("TableId")
+                    b.Property<long?>("TableId")
                         .HasColumnType("bigint")
                         .HasColumnName("table_id");
 
@@ -4375,14 +4375,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                     b.HasOne("LuyPOS.Api.Modules.Identity.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("OpenedByUserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("LuyPOS.Api.Modules.Dining.Domain.RestaurantTable", "Table")
                         .WithMany("Sessions")
                         .HasForeignKey("TableId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Table");
                 });

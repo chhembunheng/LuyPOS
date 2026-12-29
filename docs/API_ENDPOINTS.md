@@ -18,6 +18,10 @@
 | PUT | /api/roles/catalog/order | OWNER. Saves sibling ordering from the complete ordered menu ID list. |
 | GET | /api/workspace/menu | Authenticated employee. Ordered hierarchy and icon keys for workspace navigation. |
 | PUT | /api/workspace/menu | OWNER with `menu.view` and `menu.update`. Saves the full ordered ID list and selected icon changes atomically. |
+| GET | /api/workspace/menu/options | OWNER with `menu.view`. Lists existing workspace destinations and registered permissions. |
+| POST | /api/workspace/menu/nodes | OWNER with `menu.view` and `menu.update`. Creates a menu, submenu, page or action beneath a valid parent. |
+| PUT | /api/workspace/menu/nodes/{id} | OWNER with `menu.view` and `menu.update`. Renames, moves or updates the linked page or action permission. |
+| DELETE | /api/workspace/menu/nodes/{id} | OWNER with `menu.view` and `menu.update`. Removes a navigation item and its descendants from the catalog. |
 | POST | /api/roles | OWNER. Create a custom role. |
 | PUT | /api/roles/{code} | OWNER. Rename an editable role and replace its grants. Owner and Administrator roles are protected. |
 | DELETE | /api/roles/{code} | OWNER. Delete an unprotected role only when it has no employee assignments (including disabled employees). Returns 409 if assigned. |

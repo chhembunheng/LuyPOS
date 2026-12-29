@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+
 import { Message, useMessages, usePreferences } from "@/features/preferences/provider";
 import axios from "axios";
 import { Armchair, ArrowLeft, ArrowRight, Check, Expand, LayoutGrid, Minimize, Plus, QrCode, ReceiptText, RefreshCw } from "lucide-react";
@@ -9,8 +11,8 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { orderingQrPermissions } from "@/features/dining/routes";
-import { OrderingQrPanel } from "@/features/dining/table-panels";
-import type { AreaOption, DiningPage, DiningTable, SessionResponse } from "@/features/dining/types";
+import { OrderingQrPanel, QrPanel } from "@/features/dining/table-panels";
+import type { AreaOption, DiningPage, DiningTable, QrInfo, SessionResponse, TakeawaySession } from "@/features/dining/types";
 import { can, orderRoute, type EmployeeSession } from "@/features/identity/access";
 import type { Menu, Order, OrderPage } from "@/features/ordering/types";
 import { formatMoney, localized, orderStatus } from "@/features/ordering/guest-ui";
@@ -24,6 +26,13 @@ import type { Invoice } from "./types";
 
 const pageSize = 48;
 const inputClass = "min-h-11 rounded-md border border-input bg-card px-3";
+const takeawayPageSize = 24;
+
+function takeawayCard(item: TakeawaySession): DiningTable {
+  return { id: -item.session.id, number: item.number, displayName: item.number,
+    diningAreaId: 0, areaName: "Takeaway", seatCapacity: 0, isActive: true,
+    state: item.session.status === "BILL_REQUESTED" ? "BILL_REQUESTED" : "OCCUPIED", session: item.session };
+}
 
 export function CashierPos({ employee, initial, areas }: {
   employee: EmployeeSession; initial: DiningPage<DiningTable>; areas: AreaOption[];
@@ -31,16 +40,18 @@ export function CashierPos({ employee, initial, areas }: {
   const t = useMessages();
   const { locale } = usePreferences();
   const [page, setPage] = useState(initial);
+  const [takeaways, setTakeaways] = useState<DiningPage<TakeawaySession>>({ items: [], page: 1, pageSize: takeawayPageSize, total: 0 });
+  const takeawayPage = useRef(1);
   const [area, setArea] = useState("");
   const [selected, setSelected] = useState<number | null>(null);
   const currentTable = useRef<number | null>(null);
   const [qrSessionId, setQrSessionId] = useState<number | null>(null);
+  const [qrInfo, setQrInfo] = useState<{ tableId: number; info: QrInfo } | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const version = useRef(0);
   const tableRequest = useRef(0);
   const tableHeading = useRef<HTMLHeadingElement>(null);
-  const [information, setInformation] = useState("");
   const [orderPage, setOrderPage] = useState<OrderPage | null>(null);
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [menu, setMenu] = useState<{ sessionId: number; data: Menu } | null>(null);
@@ -53,6 +64,8 @@ export function CashierPos({ employee, initial, areas }: {
   const hasInvoice = can(employee, "payment.view");
   const canEdit = can(employee, "order.update");
   const canCreate = can(employee, "order.create");
+  const canTakeaway = canCreate || canEdit;
+  const canTableQr = can(employee, "table.qr.view");
 
   const loadSelected = useCallback(async (table: DiningTable | undefined) => {
     const ticket = ++version.current;
@@ -73,13 +86,20 @@ export function CashierPos({ employee, initial, areas }: {
 
   const loadTables = useCallback(async (pageNumber: number, areaId: string) => {
     const request = ++tableRequest.current;
-    const result = await axios.get<DiningPage<DiningTable>>(restaurantApi("tables"), {
-      params: { active: true, page: pageNumber, pageSize, areaId: areaId || undefined },
-    });
+    const [result, takeawayResult] = await Promise.all([
+      axios.get<DiningPage<DiningTable>>(restaurantApi("tables"), {
+        params: { active: true, page: pageNumber, pageSize, areaId: areaId || undefined },
+      }),
+      canTakeaway ? axios.get<DiningPage<TakeawaySession>>(restaurantApi(billingApi.takeaways), {
+        params: { page: takeawayPage.current, pageSize: takeawayPageSize },
+      }) : undefined,
+    ]);
     if (request !== tableRequest.current) return;
     setPage(result.data);
-    await loadSelected(result.data.items.find(x => x.id === currentTable.current));
-  }, [loadSelected]);
+    if (takeawayResult) setTakeaways(takeawayResult.data);
+    const cards = takeawayResult?.data.items.map(takeawayCard) ?? [];
+    await loadSelected([...result.data.items, ...cards].find(x => x.id === currentTable.current));
+  }, [canTakeaway, loadSelected]);
 
   const refresh = useCallback(() => {
     if (busy) return;
@@ -87,6 +107,9 @@ export function CashierPos({ employee, initial, areas }: {
   }, [area, busy, loadTables, page.page]);
 
   useWorkspaceUpdates("staff", refresh);
+  useEffect(() => {
+    void loadTables(1, "").catch(failure => setError(getApiErrorMessage(failure, "The table dashboard could not be refreshed.")));
+  }, [loadTables]);
   useEffect(() => {
     const timer = window.setInterval(refresh, 15000);
     return () => window.clearInterval(timer);
@@ -147,19 +170,20 @@ export function CashierPos({ employee, initial, areas }: {
     setMenu(null);
     setShowMenu(false);
     setQrSessionId(null);
-    setInformation("");
+    setQrInfo(null);
     setDiscount("");
     setDiscountReason("");
     if (table) void run(() => loadSelected(table));
     else version.current += 1;
   }
 
-  const table = page.items.find(x => x.id === selected);
+  const table = [...page.items, ...takeaways.items.map(takeawayCard)].find(x => x.id === selected);
+  const takeaway = (table?.id ?? 0) < 0;
   const seating = table?.session;
   const currentMenu = menu && menu.sessionId === seating?.id && seating.status === "OPEN" ? menu.data : null;
   const productView = showMenu && currentMenu !== null;
   const tableArea = areas.find(item => item.id === table?.diningAreaId);
-  const roomName = tableArea ? localized(locale, tableArea.name, tableArea.nameKh) : table?.areaName;
+  const roomName = takeaway ? t("Takeaway") : tableArea ? localized(locale, tableArea.name, tableArea.nameKh) : table?.areaName;
   const canRequestBill = seating?.status === "OPEN" && can(employee, "table.bill");
 
   useEffect(() => {
@@ -177,6 +201,7 @@ export function CashierPos({ employee, initial, areas }: {
   function openMenu() {
     if (!seating) return;
     setQrSessionId(null);
+    setQrInfo(null);
     if (currentMenu) {
       setShowMenu(true);
       return;
@@ -184,6 +209,26 @@ export function CashierPos({ employee, initial, areas }: {
     void run(async () => {
       const result = await axios.get<Menu>(restaurantApi(billingApi.menu(seating.id)));
       setMenu({ sessionId: seating.id, data: result.data });
+      setShowMenu(true);
+    });
+  }
+
+  function newTakeaway() {
+    void run(async () => {
+      const { data } = await axios.post<TakeawaySession>(restaurantApi(billingApi.takeaways), {});
+      const card = takeawayCard(data);
+      currentTable.current = card.id;
+      setSelected(card.id);
+      setOrderPage(null);
+      setInvoice(null);
+      setDiscount("");
+      setDiscountReason("");
+      setQrSessionId(null);
+      setQrInfo(null);
+      takeawayPage.current = 1;
+      await loadTables(page.page, area);
+      const result = await axios.get<Menu>(restaurantApi(billingApi.menu(data.session.id)));
+      setMenu({ sessionId: data.session.id, data: result.data });
       setShowMenu(true);
     });
   }
@@ -197,13 +242,13 @@ export function CashierPos({ employee, initial, areas }: {
       });
       setInvoice(result.data);
       setShowMenu(false);
-      setInformation(t("Invoice issued."));
+      toast.success(t("Invoice issued."));
       await loadTables(page.page, area);
     });
   }
 
   function orderSaved(order: Order) {
-    setInformation(t("Order {number} placed. Confirm it to send the items to preparation.", { number: order.number }));
+    toast.success(t("Order {number} placed. Confirm it to send the items to preparation.", { number: order.number }));
     refresh();
   }
 
@@ -232,6 +277,7 @@ export function CashierPos({ employee, initial, areas }: {
           {order.status === "PENDING" && can(employee, "order.confirm") && <Button size="sm" type="button" disabled={busy}
             onClick={() => void run(async () => {
               await axios.post(restaurantApi(`orders/${order.id}/confirm`));
+              toast.success(t("Order {number} confirmed.", { number: order.number }));
               await loadTables(page.page, area);
             })}><Message text="Confirm" /></Button>}
         </div>
@@ -253,6 +299,7 @@ export function CashierPos({ employee, initial, areas }: {
       </> : <>
         {canRequestBill && <Button type="button" disabled={busy} variant="outline" className="min-h-11 w-full" onClick={() => void run(async () => {
           await axios.post(restaurantApi(`table-sessions/${seating.id}/bill`));
+          toast.success(t("Bill requested"));
           setShowMenu(false);
           await loadTables(page.page, area);
         })}><Message text="Request bill" /></Button>}
@@ -288,6 +335,7 @@ export function CashierPos({ employee, initial, areas }: {
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl"><Message text="Cashier POS" /></h1>
       </div>
       <div className="order-3 col-span-2 flex flex-wrap gap-2 empty:hidden sm:order-none sm:ml-auto">
+        {canCreate && <Button disabled={busy} onClick={newTakeaway}><Plus aria-hidden="true" /><Message text="New takeaway" /></Button>}
         {can(employee, "shift.view") && <Button variant="outline" asChild><Link href={financeRoutes.shifts}><Message text="Cashier shifts" /></Link></Button>}
         {hasInvoice && <Button variant="outline" asChild><Link href={invoiceRoute}><Message text="Invoice history" /></Link></Button>}
       </div>
@@ -303,9 +351,26 @@ export function CashierPos({ employee, initial, areas }: {
     </header>
 
     {error && <Alert variant="destructive" className="mb-4" role="alert">{error}</Alert>}
-    {information && <Alert variant="success" className="mb-4" role="status">{information}</Alert>}
     {!productView && <div className="grid items-start gap-4 pb-4 @min-[57rem]:grid-cols-[minmax(0,1fr)_minmax(19rem,22rem)]">
       <div className={table ? "hidden min-w-0 @min-[57rem]:block" : "min-w-0"}>
+        {canTakeaway && <section className="mb-4 rounded-2xl border bg-card p-4">
+          <h2 className="font-semibold"><Message text="Active takeaways" /></h2>
+          {takeaways.items.length === 0 ? <p className="mt-2 text-sm text-muted-foreground"><Message text="No active takeaways." /></p> :
+            <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {takeaways.items.map(item => <Button key={item.session.id} type="button" variant={selected === -item.session.id ? "secondary" : "outline"}
+                className="min-h-11 justify-between" disabled={busy} onClick={() => select(takeawayCard(item))}>
+                {item.number}<ReceiptText aria-hidden="true" />
+              </Button>)}
+            </div>}
+          {(takeaways.page > 1 || takeaways.page * takeaways.pageSize < takeaways.total) && <div className="mt-3 flex justify-between gap-2">
+            <Button variant="outline" disabled={busy || takeaways.page <= 1} onClick={() => {
+              takeawayPage.current = takeaways.page - 1; select(null); void run(() => loadTables(page.page, area));
+            }}><Message text="Previous" /></Button>
+            <Button variant="outline" disabled={busy || takeaways.page * takeaways.pageSize >= takeaways.total} onClick={() => {
+              takeawayPage.current = takeaways.page + 1; select(null); void run(() => loadTables(page.page, area));
+            }}><Message text="Next" /></Button>
+          </div>}
+        </section>}
         <CashierTablePlan page={page} areas={areas} area={area} selected={selected} busy={busy}
           onArea={changeArea} onPage={next => {
             select(null);
@@ -325,40 +390,54 @@ export function CashierPos({ employee, initial, areas }: {
                 <p className="text-sm text-muted-foreground">{roomName}</p>
                 <h2 id="cashier-table-title" ref={tableHeading} tabIndex={-1}
                   className="mt-0.5 text-2xl font-bold [overflow-wrap:anywhere] focus:outline-none">
-                  {t("Table {name}", { name: table.number })}
+                  {takeaway ? table.number : t("Table {name}", { name: table.number })}
                 </h2>
               </div>
               <CashierTableStatus state={table.state} />
             </div>
-            <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
+            {!takeaway && <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
               <Armchair className="size-4 shrink-0" aria-hidden="true" /> {table.seatCapacity} <Message text="seats" />
-            </p>
+            </p>}
             {table.displayName !== table.number && <p className="mt-1 text-sm [overflow-wrap:anywhere]">{table.displayName}</p>}
             <div className="mt-4 grid gap-2 empty:hidden">
               {table.state === "AVAILABLE" && can(employee, "table.open") && <Button type="button" className="min-h-11"
                 disabled={busy} onClick={() => void run(async () => {
                   const result = await axios.post<SessionResponse>(restaurantApi(`tables/${table.id}/sessions`), {});
-                  setQrSessionId(result.data.id);
+                  toast.success(t("Table opened."));
+                  if (!canTableQr) setQrSessionId(result.data.id);
                   await loadTables(page.page, area);
                 })}><Plus aria-hidden="true" /><Message text="Open table" /></Button>}
               {table.state === "CLEANING" && can(employee, "table.clean") && <Button type="button" className="min-h-11"
                 disabled={busy} onClick={() => void run(async () => {
                   await axios.post(restaurantApi(`tables/${table.id}/ready`));
+                  toast.success(t("Table marked ready."));
                   await loadTables(page.page, area);
                 })}><Check aria-hidden="true" /><Message text="Mark ready" /></Button>}
               {seating?.status === "OPEN" && (canEdit || canCreate) && <Button type="button" className="min-h-11" disabled={busy} onClick={openMenu}>
                 <Plus aria-hidden="true" /><Message text="Manual order" />
               </Button>}
-              {seating?.status === "OPEN" && orderingQrPermissions.some(permission => can(employee, permission)) &&
+              {!takeaway && canTableQr && <Button type="button" variant="outline" className="min-h-11" disabled={busy}
+                onClick={() => void run(async () => {
+                  const { data } = await axios.get<QrInfo>(restaurantApi(`tables/${table.id}/qr`));
+                  setQrInfo({ tableId: table.id, info: data });
+                })}><QrCode aria-hidden="true" /><Message text="Table QR" /></Button>}
+              {!canTableQr && !takeaway && seating?.status === "OPEN" && orderingQrPermissions.some(permission => can(employee, permission)) &&
                 <Button type="button" variant="outline" className="min-h-11" disabled={busy}
                   onClick={() => setQrSessionId(seating.id)}>
                   <QrCode aria-hidden="true" /><Message text="Show ordering QR" />
                 </Button>}
               {seating && can(employee, "service.view") &&
                 <Button variant="ghost" className="min-h-11" asChild><Link href={waiterRoute}><Message text="Waiter" /></Link></Button>}
+              {takeaway && seating?.status === "OPEN" && can(employee, "table.close") && orderPage?.total === 0 &&
+                <Button variant="outline" disabled={busy} onClick={() => void run(async () => {
+                  await axios.post(restaurantApi(`table-sessions/${seating.id}/close`), { cancelled: true });
+                  select(null);
+                  await loadTables(page.page, area);
+                })}><Message text="Cancel takeaway" /></Button>}
             </div>
             {seating?.status === "OPEN" && seating.id === qrSessionId &&
               <OrderingQrPanel key={seating.id} sessionId={seating.id} tableNumber={table.number} close={() => setQrSessionId(null)} />}
+            {qrInfo?.tableId === table.id && <QrPanel key={qrInfo.tableId} info={qrInfo.info} tableId={qrInfo.tableId} close={() => setQrInfo(null)} />}
           </div>
           {seating?.status === "BILL_REQUESTED" ? <>{checkout}{recentOrders}</> : <>{recentOrders}{checkout}</>}
         </> : <div className="flex min-h-52 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed bg-card p-5 text-center">
@@ -372,7 +451,7 @@ export function CashierPos({ employee, initial, areas }: {
 
     {productView && table && <header className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
       <div className="min-w-0">
-        <p className="text-sm text-muted-foreground">{roomName} · {t("Table {name}", { name: table.number })}</p>
+        <p className="text-sm text-muted-foreground">{roomName} · {takeaway ? table.number : t("Table {name}", { name: table.number })}</p>
         <h2 ref={tableHeading} tabIndex={-1} className="text-xl font-bold focus:outline-none"><Message text="Manual order" /></h2>
       </div>
       <Button type="button" variant="outline" className="min-h-11" onClick={() => setShowMenu(false)}>

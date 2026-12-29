@@ -24,6 +24,28 @@ public sealed partial class RestaurantApiTests : IAsyncLifetime
     private HttpClient client = null!;
 
     [PostgresFact]
+    public async Task Employee_inherits_multiple_roles_and_loses_removed_role_permissions()
+    {
+        using var owner = await LoginAsync(Owner, OwnerPassword);
+        var products = await CreateAsync<RoleSummary>(owner, "/api/roles", new RoleRequest("Catalog Reader", ["product.view"]));
+        var tables = await CreateAsync<RoleSummary>(owner, "/api/roles", new RoleRequest("Table Reader", ["table.view"]));
+        var password = NewPassword();
+        var employee = await CreateAsync<EmployeeResponse>(owner, "/api/employees",
+            new EmployeeCreateRequest("dual-role", "dual-role@example.test", password, products.Code, [],
+                Roles: [products.Code, tables.Code]));
+        Assert.Equal(2, employee.Roles!.Length);
+        using var staff = await LoginAsync(employee.Username, password);
+        Assert.Equal(HttpStatusCode.OK, (await staff.GetAsync("/api/products")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await staff.GetAsync("/api/tables")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PutAsJsonAsync($"/api/employees/{employee.Id}/access",
+            new EmployeeAccessRequest(null, [], Roles: ["OWNER", tables.Code]))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await owner.PutAsJsonAsync($"/api/employees/{employee.Id}/access",
+            new EmployeeAccessRequest(null, [], Roles: [products.Code]))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync("/api/tables")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await staff.GetAsync("/api/products")).StatusCode);
+    }
+
+    [PostgresFact]
     public async Task Product_and_settings_require_authentication_and_existing_products_survive_upgrade()
     {
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/products")).StatusCode);

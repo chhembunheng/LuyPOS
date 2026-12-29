@@ -49,7 +49,7 @@ public sealed class FulfillmentRepository(LuyPosDbContext db) : IFulfillmentRepo
                           orderby order.Id, item.Id
                           select new
                           {
-                              Item = item, Number = session.Table.Number, OrderedAt = order.CreatedAt,
+                              Item = item, Number = session.TableId == null ? order.TableNumber : session.Table!.Number, OrderedAt = order.CreatedAt,
                               Modifiers = item.Modifiers.OrderBy(m => m.Id).Select(m => m.Name).ToArray()
                           }).ToArrayAsync(ct);
         return rows.Select(x => new QueueItem(x.Item.Id, x.Item.OrderId, x.Item.StationId ?? 0, $"#{x.Item.OrderId:D6}",

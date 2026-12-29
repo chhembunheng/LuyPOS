@@ -40,6 +40,7 @@ import { DataTableResizer } from "./data-table-resizer";
 
 // ** import utils
 import { cn } from "@/lib/utils";
+import { recordNumber } from "@/lib/record-number";
 import { useTableConfig } from "./utils/table-config";
 import { useTableColumnResize } from "./hooks/use-table-column-resize";
 import { preprocessSearch } from "./utils/search";
@@ -1255,10 +1256,11 @@ export function DataTable<TData extends ExportableData, TValue>({
       >
         <Table className={tableConfig.enableColumnResizing && hasCustomSizing ? "resizable-table" : ""}>
           <TableHeader>
-            {table.getHeaderGroups().map((headerGroup) => (
+            {table.getHeaderGroups().map((headerGroup, groupIndex) => (
               <TableRow
                 key={headerGroup.id}
               >
+                {groupIndex === 0 && <TableHead scope="col" rowSpan={table.getHeaderGroups().length} className="w-14 text-center whitespace-nowrap">#</TableHead>}
                 {headerGroup.headers.map((header) => (
                   <TableHead
                     className="relative group/th"
@@ -1292,7 +1294,8 @@ export function DataTable<TData extends ExportableData, TValue>({
                   key={`loading-row-${i}`}
                   tabIndex={-1}
                 >
-                  {Array.from({ length: columns.length }).map((_, j) => (
+                  <TableCell className="w-14"><Skeleton className="mx-auto h-6 w-6" /></TableCell>
+                  {Array.from({ length: table.getVisibleLeafColumns().length }).map((_, j) => (
                     <TableCell
                       key={`skeleton-cell-${i}-${j}`}
                       className="px-4 py-2 truncate max-w-0 text-left"
@@ -1308,6 +1311,11 @@ export function DataTable<TData extends ExportableData, TValue>({
               table.getRowModel().rows.map((row, rowIndex) => {
                 const isSubRow = row.depth > 0;
                 const indentSize = subRowsConfig?.indentSize || 24;
+                const ancestors = row.getParentRows();
+                const topRow = ancestors[0] ?? row;
+                const topIndex = table.getPreExpandedRowModel().rows.findIndex(item => item.id === topRow.id);
+                const number = recordNumber(topIndex, data?.pagination.page ?? page, data?.pagination.limit ?? pageSize);
+                const displayNumber = isSubRow ? [number, ...[...ancestors.slice(1), row].map(item => item.index + 1)].join(".") : number;
 
                 // For custom-component mode with subrows
                 if (subRowsConfig?.enabled && subRowsConfig.mode === 'custom-component' && isSubRow) {
@@ -1321,7 +1329,8 @@ export function DataTable<TData extends ExportableData, TValue>({
                         data-depth={row.depth}
                         className=""
                       >
-                        <TableCell colSpan={columns.length} className="p-0">
+                        <TableCell className="w-14 text-center tabular-nums">{displayNumber}</TableCell>
+                        <TableCell colSpan={table.getVisibleLeafColumns().length} className="p-0">
                           <SubRowComponent row={row} data={row.original} />
                         </TableCell>
                       </TableRow>
@@ -1353,6 +1362,7 @@ export function DataTable<TData extends ExportableData, TValue>({
                           data-subrow-header="true"
                           className="border-t"
                         >
+                          <TableCell className="w-14 text-center">#</TableCell>
                           {subRowColumns.map((column, colIndex) => {
                             // Get header text - handle both string and function headers
                             let headerText = '';
@@ -1416,6 +1426,7 @@ export function DataTable<TData extends ExportableData, TValue>({
                           aria-selected={row.getIsSelected()}
                           className=""
                         >
+                          <TableCell className="w-14 text-center tabular-nums">{displayNumber}</TableCell>
                           {subRowColumns.map((column, colIndex) => {
                             // Get the value from the subrow data
                             const accessorKey = (column as SubRowColumnMeta<TData>).accessorKey;
@@ -1458,6 +1469,7 @@ export function DataTable<TData extends ExportableData, TValue>({
                       aria-selected={row.getIsSelected()}
                       className=""
                     >
+                      <TableCell className="w-14 text-center tabular-nums">{displayNumber}</TableCell>
                       {subRowColumns.map((column, colIndex) => {
                         // Get the value from the subrow data
                         const accessorKey = (column as SubRowColumnMeta<TData>).accessorKey;
@@ -1519,6 +1531,7 @@ export function DataTable<TData extends ExportableData, TValue>({
                       cursor: onRowClick ? 'pointer' : undefined
                     }}
                   >
+                    <TableCell className="w-14 text-center tabular-nums">{displayNumber}</TableCell>
                     {row.getVisibleCells().map((cell, cellIndex) => (
                       <TableCell
                         className="overflow-hidden text-left whitespace-normal"
@@ -1542,7 +1555,7 @@ export function DataTable<TData extends ExportableData, TValue>({
               // No results
               <TableRow>
                 <TableCell
-                  colSpan={columns.length}
+                  colSpan={table.getVisibleLeafColumns().length + 1}
                   className="h-24 text-center text-sm text-muted-foreground"
                 >
                   <Message text="No results." />

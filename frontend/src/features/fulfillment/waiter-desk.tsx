@@ -1,6 +1,8 @@
 "use client";
 
-import { Message } from "@/features/preferences/provider";
+import { toast } from "sonner";
+
+import { Message, useMessages } from "@/features/preferences/provider";
 import axios from "axios";
 import { Bell, Check, ClipboardList, RefreshCw, Utensils } from "lucide-react";
 import Link from "next/link";
@@ -11,12 +13,14 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { can, diningRoutes, orderRoute, type EmployeeSession } from "@/features/identity/access";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { recordNumber } from "@/lib/record-number";
 import { useWorkspaceUpdates } from "@/lib/use-workspace-updates";
 import { serviceLabels, type QueueItem, type RequestEntry } from "./types";
 
 export function WaiterDesk({ employee, initialRequests, initialItems }: {
   employee: EmployeeSession; initialRequests: RequestEntry[]; initialItems: QueueItem[];
 }) {
+  const t = useMessages();
   const [requests, setRequests] = useState(initialRequests);
   const [items, setItems] = useState(initialItems);
   const [busy, setBusy] = useState(false);
@@ -45,7 +49,7 @@ export function WaiterDesk({ employee, initialRequests, initialItems }: {
   async function action(path: string) {
     setBusy(true);
     setError("");
-    try { await axios.post(`/api/restaurant/${path}`); await refresh(); }
+    try { await axios.post(`/api/restaurant/${path}`); toast.success(t("Request updated.")); await refresh(); }
     catch (failure) { setError(getApiErrorMessage(failure, "Could not update this request.")); }
     finally { setBusy(false); }
   }
@@ -77,10 +81,11 @@ export function WaiterDesk({ employee, initialRequests, initialItems }: {
         <h2 className="font-semibold"><Message text="Service requests" /></h2><Badge variant="outline">{requests.length}</Badge>
       </header>
       <Table>
-        <TableHeader><TableRow>{["Table", "Service request", "Notes", "Status", "Actions"].map(label =>
+        <TableHeader><TableRow>{["#", "Table", "Service request", "Notes", "Status", "Actions"].map(label =>
           <TableHead key={label} scope="col" className={label === "Actions" ? "text-right" : ""}><Message text={label} /></TableHead>)}</TableRow></TableHeader>
         <TableBody>
-          {requests.map(request => <TableRow key={request.id}>
+          {requests.map((request, index) => <TableRow key={request.id}>
+            <TableCell className="w-14 tabular-nums">{recordNumber(index)}</TableCell>
             <TableCell className="whitespace-nowrap font-semibold">{request.tableNumber}</TableCell>
             <TableCell className="min-w-36"><span className="font-medium"><Message text={serviceLabels[request.kind] ?? request.kind} /></span>
               <time className="mt-1 block text-xs text-muted-foreground" dateTime={request.createdAt} suppressHydrationWarning>
@@ -100,7 +105,7 @@ export function WaiterDesk({ employee, initialRequests, initialItems }: {
                 onClick={() => void action(`service-requests/${request.id}/cancel`)}><Message text="Cancel" /></Button>}
             </div></TableCell>
           </TableRow>)}
-          {!requests.length && <TableRow><TableCell colSpan={5} className="h-24 text-center text-muted-foreground"><Message text="No open service requests." /></TableCell></TableRow>}
+          {!requests.length && <TableRow><TableCell colSpan={6} className="h-24 text-center text-muted-foreground"><Message text="No open service requests." /></TableCell></TableRow>}
         </TableBody>
       </Table>
     </section>
@@ -109,10 +114,11 @@ export function WaiterDesk({ employee, initialRequests, initialItems }: {
         <h2 className="font-semibold"><Message text="Ready to serve" /></h2><Badge variant="success">{items.length}</Badge>
       </header>
       <Table>
-        <TableHeader><TableRow>{["Table", "Order", "Item", "Quantity", "Notes", "Actions"].map(label =>
+        <TableHeader><TableRow>{["#", "Table", "Order", "Item", "Quantity", "Notes", "Actions"].map(label =>
           <TableHead key={label} scope="col" className={label === "Actions" ? "text-right" : ""}><Message text={label} /></TableHead>)}</TableRow></TableHeader>
         <TableBody>
-          {items.map(item => <TableRow key={item.id}>
+          {items.map((item, index) => <TableRow key={item.id}>
+            <TableCell className="w-14 tabular-nums">{recordNumber(index)}</TableCell>
             <TableCell className="whitespace-nowrap font-semibold">{item.tableNumber}</TableCell>
             <TableCell className="whitespace-nowrap text-muted-foreground">{item.number}</TableCell>
             <TableCell className="min-w-40"><p className="font-medium">{item.name}</p>
@@ -124,7 +130,7 @@ export function WaiterDesk({ employee, initialRequests, initialItems }: {
             <TableCell className="text-right"><Button size="sm" type="button" disabled={busy}
               onClick={() => void action(`orders/${item.orderId}/items/${item.id}/serve`)}><Check aria-hidden="true" /><Message text="Mark served" /></Button></TableCell>
           </TableRow>)}
-          {!items.length && <TableRow><TableCell colSpan={6} className="h-24 text-center text-muted-foreground"><Message text="No items ready to serve." /></TableCell></TableRow>}
+          {!items.length && <TableRow><TableCell colSpan={7} className="h-24 text-center text-muted-foreground"><Message text="No items ready to serve." /></TableCell></TableRow>}
         </TableBody>
       </Table>
     </section>}

@@ -12,16 +12,8 @@ public sealed class ReportService(IReportRepository reports, IFinanceRepository 
     public async Task<ReportView> ReportAsync(ReportQuery query, EmployeeSession employee, CancellationToken ct)
     {
         var dates = await PeriodAsync(query.From, query.To, ct);
-        var required = query.Kind switch
-        {
-            "sales" or "products" or "categories" or "employees" or "payments" or "refunds" or "payment-methods" or "order-value" => "report.revenue",
-            "profit" => "report.profit",
-            "inventory" or "movements" or "low-stock" => "inventory.view",
-            "expenses" or "expense-categories" or "expense-days" => "expense.view",
-            "shifts" => "shift.view",
-            "cancelled" => "order.view",
-            _ => throw new NotFoundException("Report was not found.")
-        };
+        if (query.Kind is null || !ReportCatalog.RequiredPermissions.TryGetValue(query.Kind, out var required))
+            throw new NotFoundException("Report was not found.");
         if (!Has(employee, required) || (query.Kind == "profit" && !Has(employee, "report.revenue")))
             throw new ForbiddenException();
 

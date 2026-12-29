@@ -4,7 +4,7 @@ export type CartItem = LineInput & {
   key: string; name: string; nameKh: string | null; variantName: string | null; variantNameKh: string | null;
   options: { name: string; nameKh: string | null }[];
 };
-export type Attempt = { idempotencyKey: string; quoteVersion: string; items: LineInput[] };
+export type Attempt = { idempotencyKey: string; quoteVersion: string; items: LineInput[]; credential?: string };
 export type Cart = { items: CartItem[]; attempt: Attempt | null };
 
 export const emptyCart: Cart = { items: [], attempt: null };

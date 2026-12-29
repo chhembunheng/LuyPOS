@@ -1,10 +1,37 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { activeWorkspace, can, getWorkspaceLinks, workspaces } from "../src/features/identity/access.ts";
-import { roleAccess } from "../src/features/identity/employee-types.ts";
+import { roleAccess, employeeRolesAccess } from "../src/features/identity/employee-types.ts";
 import { isSameOrigin } from "../src/features/identity/origin.ts";
 import { assignablePermissions, canDeleteRole, roleTablePage } from "../src/features/identity/role-types.ts";
 import { roleProxyAllows } from "../src/features/identity/role-routes.ts";
+
+test("menu editor uses the shared shadcn select for the required parent menu", async () => {
+  const editor = await readFile(new URL("../src/features/identity/menu-order-editor.tsx", import.meta.url), "utf8");
+  assert.match(editor, /<FieldSelect aria-label=\{t\("Parent menu item"\)\} value=\{parentId \?\? ""\} required disabled=\{busy\}/);
+  assert.match(editor, /onValueChange=\{value => setParentId\(Number\(value\) \|\| null\)\}/);
+  assert.match(editor, /<SelectOption value="">\{t\("Select parent"\)\}<\/SelectOption>/);
+  assert.match(editor, /parents\.map\(parent => <SelectOption key=\{parent\.id\} value=\{parent\.id\}>/);
+});
+
+test("menu editor uses shadcn selects for optional page links and required permissions", async () => {
+  const editor = await readFile(new URL("../src/features/identity/menu-order-editor.tsx", import.meta.url), "utf8");
+  assert.match(editor, /<FieldSelect aria-label=\{t\("Linked page"\)\} value=\{route\} disabled=\{busy \|\| protectedRoute\} onValueChange=\{setRoute\}/);
+  assert.match(editor, /<SelectOption value="">\{t\("Permission group only"\)\}<\/SelectOption>/);
+  assert.match(editor, /<SelectOption key=\{path\} value=\{path\} disabled=\{linkedRoutes\.has\(path\)\}>/);
+  assert.match(editor, /<FieldSelect aria-label=\{t\("Permission"\)\} value=\{permission\} required disabled=\{busy \|\| node\?\.permission === "menu.update"\} onValueChange=\{setPermission\}/);
+  assert.match(editor, /<SelectOption value="">\{t\("Select permission"\)\}<\/SelectOption>/);
+});
+
+test("menu saves and deletions use translated Sonner success toasts", async () => {
+  const editor = await readFile(new URL("../src/features/identity/menu-order-editor.tsx", import.meta.url), "utf8");
+  assert.match(editor, /import \{ toast \} from "sonner"/);
+  assert.match(editor, /toast\.success\(t\("Menu changes saved\."\)\)/);
+  assert.match(editor, /toast\.success\(t\("Menu item saved\."\)\)/);
+  assert.match(editor, /toast\.success\(t\("Menu item deleted\."\)\)/);
+  assert.doesNotMatch(editor, /<Alert variant="success"/);
+});
 
 test("role deletion is offered only for unassigned, unprotected roles", () => {
   const role = { code: "CUSTOM_example", name: "Waiter", isBuiltIn: false, isProtected: false, permissions: [], employeeCount: 0 };
@@ -62,6 +89,9 @@ test("dashboard-only staff see a dashboard sidebar link", () => {
 
 test("employee access submits only the selected role and clears direct permission overrides", () => {
   assert.deepEqual(roleAccess("CUSTOM_WAITER"), { role: "CUSTOM_WAITER", permissions: [], excludedPermissions: [] });
+  assert.deepEqual(employeeRolesAccess(["CUSTOM_WAITER", "CUSTOM_CASHIER"]), {
+    role: "CUSTOM_WAITER", roles: ["CUSTOM_WAITER", "CUSTOM_CASHIER"], permissions: [], excludedPermissions: [],
+  });
 });
 
 test("browser writes require the canonical frontend origin", () => {
@@ -149,4 +179,22 @@ test("menu management is owner-only and carries saved icons through each navigat
   assert.equal(catalog[0].children[0].children[0].icon, "list-tree");
   assert.equal(roleProxyAllows("workspace/menu", "PUT"), true);
   assert.equal(roleProxyAllows("workspace/menu", "DELETE"), false);
+});
+
+test("renamed menus and pages use stable identities, and deleting a configured page removes its sidebar link", () => {
+  const catalog = [{ id: 1, slug: "custom-menu.test", kind: "MODULE", label: "Daily operations", customName: true, children: [
+    { id: 2, slug: "custom-menu.submenu", kind: "SUBMODULE", label: "Our tables", customName: true, children: [
+      { id: 3, slug: "access-catalog.service.dining-room.tables", kind: "PAGE", label: "Table board", customName: true, permission: "table.view", route: "/tables", children: [] },
+      { id: 4, slug: "custom-menu.permission", kind: "PAGE", label: "Permissions", customName: true, route: null, children: [] },
+    ] },
+  ] }];
+  const session = { id: 10, username: "staff", role: "STAFF", permissions: ["table.view", "product.view"] };
+  const links = orderedWorkspaceLinks(session, catalog);
+  assert.deepEqual(links.map(({ href, label, group, groupKey, submenu, submenuKey }) => ({ href, label, group, groupKey, submenu, submenuKey })), [{ href: "/tables", label: "Table board", group: "Daily operations", groupKey: "1", submenu: "Our tables", submenuKey: "2" }]);
+  assert.deepEqual(orderedWorkspaceGroups(links), ["1"]);
+  assert.deepEqual(orderedWorkspaceLinks(session, [{ ...catalog[0], children: [] }]), []);
+  assert.equal(roleProxyAllows("workspace/menu/nodes", "POST"), true);
+  assert.equal(roleProxyAllows("workspace/menu/nodes/3", "PUT"), true);
+  assert.equal(roleProxyAllows("workspace/menu/nodes/3", "DELETE"), true);
+  assert.equal(roleProxyAllows("workspace/menu/nodes/0", "DELETE"), false);
 });

@@ -1,15 +1,18 @@
 using LuyPOS.Api.Modules.Catalog.Domain;
 using LuyPOS.Api.Modules.Dining.Application;
+using LuyPOS.Api.Modules.Dining.Application.Contracts;
 using LuyPOS.Api.Modules.Dining.Domain;
 using LuyPOS.Api.Modules.Ordering.Application.Contracts;
 using LuyPOS.Api.Modules.Ordering.Domain;
+using LuyPOS.Api.Modules.Inventory.Application;
 using LuyPOS.Api.Shared.Application;
 using LuyPOS.Api.Shared.Domain;
 
 namespace LuyPOS.Api.Modules.Ordering.Application;
 
 public sealed class GuestOrderingService(IDiningRepository dining, IOrderRepository repository, IFulfillmentRepository fulfillment,
-    ISessionServiceRequests requests, ITableSettlement settlement, IWorkspaceUpdates updates, TimeProvider clock)
+    ISessionServiceRequests requests, ITableSettlement settlement, IWorkspaceUpdates updates, TimeProvider clock,
+    IDiningCredentials credentials, IStockLedger stock, FulfillmentService confirmation)
 {
     private const int MenuPageSize = 24;
     private const int OrdersPageSize = 20;
@@ -20,7 +23,7 @@ public sealed class GuestOrderingService(IDiningRepository dining, IOrderReposit
         var settings = await repository.SettingsAsync(ct);
         var terms = await repository.SessionTermsAsync(guest.TableSessionId, ct) ?? settings.Terms;
         return new GuestOrderingContext(guest.CartKey, settings.NameEn, settings.NameKh, settings.LogoUrl,
-            settings.DefaultLanguage, settings.EnabledLanguages, terms.Currency, guest.Session.Table.Number, guest.Session.Status.ToString());
+            settings.DefaultLanguage, settings.EnabledLanguages, terms.Currency, guest.Session.Number, guest.Session.Status.ToString());
     }
 
     public async Task<RestaurantMenu> MenuAsync(long guestId, MenuQuery query, CancellationToken ct)
@@ -35,7 +38,7 @@ public sealed class GuestOrderingService(IDiningRepository dining, IOrderReposit
         var terms = await repository.SessionTermsAsync(session.Id, ct) ?? settings.Terms;
         var (categories, products, total) = await ReadMenuAsync(query, ct);
         return new RestaurantMenu(cartKey, settings.NameEn, settings.NameKh, settings.LogoUrl, settings.DefaultLanguage,
-            settings.EnabledLanguages, terms.Currency, session.Table.Number, session.Status.ToString(),
+            settings.EnabledLanguages, terms.Currency, session.Number, session.Status.ToString(),
             categories, products, query.Page, MenuPageSize, total);
     }
 
@@ -95,9 +98,104 @@ public sealed class GuestOrderingService(IDiningRepository dining, IOrderReposit
         var items = Normalize(request.Items);
         var fingerprint = RequestFingerprint.Create(new { request.QuoteVersion, Items = items });
         var (submission, update) = await dining.WriteAsync(async () =>
+            await SubmitCoreAsync(await RequireGuestAsync(guestId, ct), request, items, fingerprint, ct), ct);
+        if (update is not null) await updates.PublishAsync(update);
+        return submission;
+    }
+
+    public async Task<GuestOrderingContext> PublicContextAsync(string token, long? guestId, CancellationToken ct)
+    {
+        var table = await PublicTableAsync(token, ct);
+        if (guestId is { } id && await dining.ActiveGuestAsync(id, Now, ct) is { } guest &&
+            guest.Session.TableId == table.Id)
+            return await ContextAsync(id, ct);
+        var settings = await repository.SettingsAsync(ct);
+        var session = table.ActiveSession;
+        var terms = session is null ? settings.Terms : await repository.SessionTermsAsync(session.Id, ct) ?? settings.Terms;
+        var status = session is null ? (table.State == TableState.AVAILABLE ? "OPEN" : "UNAVAILABLE")
+            : (session.AllowsJoining(Now) ? "OPEN" : "UNAVAILABLE");
+        return new GuestOrderingContext(Guid.Empty, settings.NameEn, settings.NameKh, settings.LogoUrl,
+            settings.DefaultLanguage, settings.EnabledLanguages, terms.Currency, table.Number, status);
+    }
+
+    public async Task<MenuProduct> PublicProductAsync(string token, long id, CancellationToken ct)
+    {
+        await PublicTableAsync(token, ct);
+        return await ProductForAsync(id, ct);
+    }
+
+    public async Task<CartQuote> PublicQuoteAsync(string token, QuoteRequest request, CancellationToken ct)
+    {
+        var table = await PublicTableAsync(token, ct);
+        var session = AvailableSession(table);
+        return ToQuote(await PriceAsync(session ?? new TableSession { Table = table }, Normalize(request.Items), ct));
+    }
+
+    public async Task<PublicOrderSubmission> PublicSubmitAsync(string token, PublicOrderRequest input, CancellationToken ct)
+    {
+        var request = input.Order;
+        if (request.IdempotencyKey == Guid.Empty)
+            throw new RequestValidationException(["An order submission requires a nonempty idempotency key."]);
+        var items = Normalize(request.Items);
+        var fingerprint = RequestFingerprint.Create(new { request.QuoteVersion, Items = items });
+        var (response, change) = await dining.WriteAsync(async () =>
         {
-            var guest = await RequireGuestAsync(guestId, ct);
-            var existing = await repository.ByKeyAsync(guestId, request.IdempotencyKey, ct);
+            var table = await PublicTableAsync(token, ct);
+            var hash = credentials.HashGuestCredential(input.Credential);
+            var guest = await dining.GuestByHashAsync(hash, ct);
+            if (guest is not null)
+            {
+                if (guest.Session.TableId != table.Id || guest.RevokedAt is not null || guest.DeletedAt is not null ||
+                    !guest.Session.GrantsGuestAccess(Now) || guest.ExpiresAt <= Now)
+                    throw new ConflictException("This table session has ended.");
+            }
+            else
+            {
+                var session = AvailableSession(table);
+                if (session is null)
+                {
+                    var settings = await dining.RestaurantAsync(ct);
+                    var now = Now;
+                    session = new TableSession
+                    {
+                        Table = table, OpenedAt = now, ExpiresAt = now.AddMinutes(settings.SessionTimeoutMinutes),
+                        OrderingToken = credentials.CreateQrToken()
+                    };
+                    table.Sessions.Add(session);
+                }
+                if (session.Guests.Count >= TableSession.MaxGuestCredentials)
+                    throw new ConflictException("This table has reached its guest limit.");
+                guest = new TableSessionGuest { Session = session, TokenHash = hash, ExpiresAt = session.ExpiresAt };
+                session.Guests.Add(guest);
+                await dining.SaveAsync(ct);
+            }
+            var (submission, update) = await SubmitCoreAsync(guest, request, items, fingerprint, ct);
+            var view = new GuestSessionResponse(table.Number, table.DisplayName, table.Area.Name,
+                guest.Session.Status.ToString(), guest.ExpiresAt);
+            return (new PublicOrderSubmission(submission.Order, submission.Replayed, input.Credential, view), update);
+        }, ct);
+        if (change is not null) await updates.PublishAsync(change);
+        return response;
+    }
+
+    private async Task<RestaurantTable> PublicTableAsync(string token, CancellationToken ct)
+    {
+        var lookup = await dining.PublicTableAsync(token, ct) ?? throw new NotFoundException("This table QR code is unavailable.");
+        return await dining.TableAsync(lookup.Id, Now, ct) ?? throw new NotFoundException("This table QR code is unavailable.");
+    }
+
+    private TableSession? AvailableSession(RestaurantTable table)
+    {
+        if (table.ActiveSession is { } active && active.AllowsJoining(Now)) return active;
+        if (table.State != TableState.AVAILABLE)
+            throw new ConflictException("This table is no longer accepting orders.");
+        return null;
+    }
+
+    private async Task<(OrderSubmission, WorkspaceChange?)> SubmitCoreAsync(TableSessionGuest guest, SubmitOrderRequest request,
+        CartLineRequest[] items, string fingerprint, CancellationToken ct)
+    {
+            var existing = await repository.ByKeyAsync(guest.Id, request.IdempotencyKey, ct);
             if (existing is not null)
             {
                 if (existing.RequestFingerprint != fingerprint)
@@ -106,9 +204,11 @@ public sealed class GuestOrderingService(IDiningRepository dining, IOrderReposit
             }
 
             EnsureOpen(guest);
-            if (await repository.RecentOrdersAsync(guestId, Now.AddMinutes(-1), ct) >= 8)
+            if (await repository.RecentOrdersAsync(guest.Id, Now.AddMinutes(-1), ct) >= 8)
                 throw new OrderRateLimitException();
-            await repository.LockCatalogAsync(ct);
+            var settings = await repository.SettingsAsync(ct);
+            if (settings.AutoConfirmOrders) await stock.LockAsync(ct);
+            else await repository.LockCatalogAsync(ct);
             var order = await PriceAsync(guest.Session, items, ct);
             order.GuestId = guest.Id;
             if (!guest.Session.GrantsGuestAccess(Now) || guest.ExpiresAt <= Now)
@@ -119,25 +219,27 @@ public sealed class GuestOrderingService(IDiningRepository dining, IOrderReposit
             order.IdempotencyKey = request.IdempotencyKey;
             order.RequestFingerprint = fingerprint;
             order.Record(OrderStatus.PENDING, null);
-            var settings = await repository.SettingsAsync(ct);
-            if (settings.AutoConfirmOrders && order.Items.All(x => x.StockMode == StockTrackingMode.NONE))
+            repository.Add(order);
+            await repository.SaveAsync(ct);
+            if (settings.AutoConfirmOrders)
             {
+                var routed = false;
                 try
                 {
                     await fulfillment.RouteAsync(order, ct);
-                    order.Confirm(null, Now);
+                    routed = true;
                 }
                 catch (ConflictException)
                 {
                     // Keep accepted orders pending if a station needs staff attention.
                 }
+                if (routed)
+                {
+                    await confirmation.ConfirmRoutedAsync(order, null, ct);
+                    await repository.SaveAsync(ct);
+                }
             }
-            repository.Add(order);
-            await repository.SaveAsync(ct);
             return (new OrderSubmission(ToSummary(order), false), FulfillmentService.UpdateFor(order));
-        }, ct);
-        if (update is not null) await updates.PublishAsync(update);
-        return submission;
     }
 
     public async Task<OrderPage> MyOrdersAsync(long guestId, int page, CancellationToken ct)
@@ -172,9 +274,9 @@ public sealed class GuestOrderingService(IDiningRepository dining, IOrderReposit
         var (count, currency, amounts) = await repository.BillAsync(guest.TableSessionId, ct);
         var invoice = await settlement.SummaryAsync(guest.TableSessionId, ct);
         if (invoice is not null)
-            return new SharedBill(guest.Session.Table.Number, guest.Session.Status.ToString(), invoice.Currency,
+            return new SharedBill(guest.Session.Number, guest.Session.Status.ToString(), invoice.Currency,
                 count, invoice.Amounts, invoice.Discount, invoice.Paid, invoice.Balance);
-        return new SharedBill(guest.Session.Table.Number, guest.Session.Status.ToString(),
+        return new SharedBill(guest.Session.Number, guest.Session.Status.ToString(),
             currency ?? (await repository.SettingsAsync(ct)).Terms.Currency, count, amounts);
     }
 
@@ -200,7 +302,7 @@ public sealed class GuestOrderingService(IDiningRepository dining, IOrderReposit
         var amounts = PricingRules.Calculate(terms, lines.Sum(x => x.LineTotal));
         return new GuestOrder
         {
-            TableSessionId = session.Id, TableNumber = session.Table.Number,
+            TableSessionId = session.Id, TableNumber = session.Number,
             Currency = terms.Currency, UsdToKhrRate = terms.UsdToKhrRate, TaxPercent = terms.TaxPercent,
             ServiceChargePercent = terms.ServiceChargePercent, Subtotal = amounts.Subtotal, Tax = amounts.Tax,
             ServiceCharge = amounts.ServiceCharge, Total = amounts.Total, Status = OrderStatus.PENDING, Items = lines

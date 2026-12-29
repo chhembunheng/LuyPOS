@@ -1,3 +1,7 @@
 "use client";
 
-export { default } from "./(workspace)/error";
+import { StatusScreen } from "@/features/errors/status-screen";
+
+export default function AppError() {
+  return <StatusScreen status={500} refresh />;
+}

@@ -1,13 +1,10 @@
 import "server-only";
-import { notFound, redirect } from "next/navigation";
+import { pageResponse } from "@/features/errors/server";
 import { backendRequest, getEmployeeToken } from "@/lib/auth-proxy";
 
 export async function readInventory<T>(path: string, query?: URLSearchParams): Promise<T> {
   const suffix = query?.size ? `?${query}` : "";
-  const response = await backendRequest(`/api/${path}${suffix}`, {}, await getEmployeeToken());
-  if (response.status === 404) notFound();
-  if (response.status === 403) redirect("/dashboard");
-  if (!response.ok) throw new Error("The inventory data could not be loaded.");
+  const response = await pageResponse(backendRequest(`/api/${path}${suffix}`, {}, await getEmployeeToken()));
   return response.json();
 }
 

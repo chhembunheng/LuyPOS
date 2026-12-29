@@ -1,6 +1,7 @@
 "use client";
 
 import { Message, useMessages } from "@/features/preferences/provider";
+import { toast } from "sonner";
 import { FieldSelect, SelectOption } from "@/components/field-select";
 import axios from "axios";
 import { Check, Clock3, ClipboardList, Maximize, Printer, RefreshCw, Volume2, VolumeX } from "lucide-react";
@@ -93,7 +94,7 @@ export function KitchenDisplay({ kind, employee, initial }: {
   async function change(path: string) {
     setBusy(true);
     setError("");
-    try { await axios.post(`${api}/${path}`); await refresh(); }
+    try { await axios.post(`${api}/${path}`); toast.success(t("Ticket updated.")); await refresh(); }
     catch (failure) { setError(getApiErrorMessage(failure, "Unable to update the ticket.")); }
     finally { setBusy(false); }
   }

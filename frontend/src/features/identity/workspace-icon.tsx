@@ -6,7 +6,7 @@ import {
 import { invoiceRoute, posRoute, waiterRoute } from "../billing/routes";
 import { inventoryRoutes } from "../inventory/routes";
 import { financeRoutes } from "../finance/routes";
-import { catalogRoutes, dashboardRoute, diningRoutes, orderRoute, workspaceForPage, workspaceMenuLabel, type WorkspaceGroup } from "./access";
+import { catalogRoutes, dashboardRoute, diningRoutes, orderRoute, workspaceForPage, workspaceMenuDefaultIcon, workspaceMenuLabel, type WorkspaceGroup } from "./access";
 import { menuManagementRoute } from "./role-routes";
 import type { CapabilityNode } from "./role-types";
 
@@ -48,9 +48,9 @@ export function WorkspaceIcon({ href, icon, className }: { href: string; icon?: 
 export function MenuNodeIcon({ node, className }: { node: CapabilityNode; className?: string }) {
   if (node.kind === "MODULE") {
     const group = workspaceMenuLabel(node.label);
-    return <WorkspaceGroupIcon group={group} icon={node.icon} className={className} />;
+    return <WorkspaceGroupIcon group={group} icon={node.icon ?? workspaceMenuDefaultIcon(node)} className={className} />;
   }
   if (node.kind === "PAGE") return <WorkspaceIcon href={workspaceForPage(node)?.href ?? ""} icon={node.icon} className={className} />;
-  const fallback = node.kind === "SUBMODULE" ? "folder" : actionKeys[node.label] ?? "zap";
+  const fallback = node.kind === "SUBMODULE" ? "folder" : actionKeys[node.permission?.split(".").at(-1) ?? node.label] ?? "zap";
   return <MenuIcon icon={node.icon} fallback={fallback} className={className} />;
 }

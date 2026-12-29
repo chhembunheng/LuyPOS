@@ -22,6 +22,7 @@ public sealed class DiningRepository(LuyPosDbContext db) : IDiningRepository
     public Task SaveAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
     public void Add(DiningArea area) => db.Add(area);
     public void Add(RestaurantTable table) => db.Add(table);
+    public void Add(TableSession session) => db.Add(session);
     public void Audit(long actorId, string action, string key, long id) =>
         db.AuditLogs.Add(AccessChangeAudit.Create(actorId, action, key, id));
 
@@ -79,18 +80,24 @@ public sealed class DiningRepository(LuyPosDbContext db) : IDiningRepository
             x.QrCodes.Any(code => code.PublicToken == token && code.RevokedAt == null && code.DeletedAt == null), ct);
 
     public Task<TableSession?> OrderingSessionAsync(string token, DateTime now, CancellationToken ct) => db.Set<TableSession>()
-        .Include(x => x.Table).ThenInclude(x => x.Area)
+        .Include(x => x.Table).ThenInclude(x => x!.Area)
         .Include(x => x.Guests.Where(g => g.RevokedAt == null && g.DeletedAt == null && g.ExpiresAt > now))
         .SingleOrDefaultAsync(x => x.OrderingToken == token && x.DeletedAt == null &&
-            x.Table.IsActive && x.Table.DeletedAt == null && x.Table.Area.IsActive && x.Table.Area.DeletedAt == null, ct);
+            x.Table != null && x.Table.IsActive && x.Table.DeletedAt == null && x.Table.Area.IsActive && x.Table.Area.DeletedAt == null, ct);
 
     public Task<bool> TableNumberInUseAsync(string number, long id, CancellationToken ct) =>
         Tables.AnyAsync(x => x.Id != id && x.Number == number, ct);
 
     public Task<TableSession?> SessionAsync(long id, DateTime now, CancellationToken ct) => db.Set<TableSession>()
-        .Include(x => x.Table).ThenInclude(x => x.Area)
+        .Include(x => x.Table).ThenInclude(x => x!.Area)
         .Include(x => x.Guests.Where(g => g.RevokedAt == null && g.DeletedAt == null && g.ExpiresAt > now))
         .SingleOrDefaultAsync(x => x.Id == id && x.DeletedAt == null, ct);
+
+    public Task<DiningPage<TableSession>> TakeawaysAsync(DiningListQuery query, CancellationToken ct) =>
+        PageAsync(db.Set<TableSession>().AsNoTracking()
+            .Where(x => x.TableId == null && x.DeletedAt == null &&
+                (x.Status == TableSessionStatus.OPEN || x.Status == TableSessionStatus.BILL_REQUESTED))
+            .OrderByDescending(x => x.Id), query, ct);
 
     public async Task<SessionTarget[]> TargetsAsync(long sourceTableId, bool transfer, bool merge, DateTime now, CancellationToken ct)
     {
@@ -105,7 +112,7 @@ public sealed class DiningRepository(LuyPosDbContext db) : IDiningRepository
             destinations.AddRange(await db.Set<TableSession>().AsNoTracking()
                 .Where(x => x.Status == TableSessionStatus.OPEN && x.ExpiresAt > now && x.DeletedAt == null &&
                     eligible.Any(t => t.Id == x.TableId))
-                .Select(x => new SessionTarget(x.TableId, x.Table.Number, x.Table.DisplayName, x.Table.Area.Name, x.Id)).ToArrayAsync(ct));
+                .Select(x => new SessionTarget(x.TableId!.Value, x.Table!.Number, x.Table.DisplayName, x.Table.Area.Name, x.Id)).ToArrayAsync(ct));
 
         return destinations.OrderBy(x => x.AreaName).ThenBy(x => x.Number).ToArray();
     }
@@ -114,6 +121,10 @@ public sealed class DiningRepository(LuyPosDbContext db) : IDiningRepository
         .Where(x => x.Id == RestaurantSetting.SingletonId)
         .Select(x => new GuestRestaurant(x.NameEn, x.NameKh, x.LogoUrl, x.DefaultLanguage, x.EnabledLanguages, x.TableSessionTimeoutMinutes)).SingleAsync(ct);
 
+    public Task<TableSessionGuest?> GuestByHashAsync(string hash, CancellationToken ct) => db.Set<TableSessionGuest>()
+        .Include(x => x.Session).ThenInclude(x => x.Table).ThenInclude(x => x!.Area)
+        .SingleOrDefaultAsync(x => x.TokenHash == hash, ct);
+
     public Task<TableSessionGuest?> GuestAsync(string hash, DateTime now, CancellationToken ct) =>
         ActiveGuests(now).AsNoTracking().SingleOrDefaultAsync(x => x.TokenHash == hash, ct);
 
@@ -121,11 +132,11 @@ public sealed class DiningRepository(LuyPosDbContext db) : IDiningRepository
         ActiveGuests(now).SingleOrDefaultAsync(x => x.Id == id, ct);
 
     private IQueryable<TableSessionGuest> ActiveGuests(DateTime now) => db.Set<TableSessionGuest>()
-        .Include(x => x.Session).ThenInclude(x => x.Table).ThenInclude(x => x.Area)
+        .Include(x => x.Session).ThenInclude(x => x.Table).ThenInclude(x => x!.Area)
         .Where(x => x.ExpiresAt > now && x.RevokedAt == null && x.DeletedAt == null &&
             x.Session.ExpiresAt > now && x.Session.DeletedAt == null &&
             (x.Session.Status == TableSessionStatus.OPEN || x.Session.Status == TableSessionStatus.BILL_REQUESTED) &&
-            x.Session.Table.IsActive && x.Session.Table.DeletedAt == null && x.Session.Table.Area.IsActive &&
+            x.Session.Table != null && x.Session.Table.IsActive && x.Session.Table.DeletedAt == null && x.Session.Table.Area.IsActive &&
             x.Session.Table.Area.DeletedAt == null);
 
     public async Task RevokeGuestAsync(long guestId, DateTime now, CancellationToken ct)

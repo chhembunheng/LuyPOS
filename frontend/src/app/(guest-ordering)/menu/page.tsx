@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { GuestFrame, ProductPhotoCredits, formatMoney, localized, restaurantCover } from "@/features/ordering/guest-ui";
 import { guestHref, guestRoutes } from "@/features/ordering/routes";
-import { guestLanguage, orderQuery, readGuestOrdering, readPublicMenu } from "@/features/ordering/server";
+import { guestLanguage, orderQuery, readGuestOrdering, readPublicMenu, readOrderingContext } from "@/features/ordering/server";
 import type { Menu, Query } from "@/features/ordering/types";
 
 export default async function MenuPage({ searchParams }: { searchParams: Promise<Query> }) {
@@ -17,7 +17,8 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
   const query = orderQuery(input);
   const tableQr = input.tableQr;
   if (tableQr !== undefined && (typeof tableQr !== "string" || !qrTokenPattern.test(tableQr))) notFound();
-  const menu = tableQr ? await readPublicMenu(tableQr, query) : await readGuestOrdering<Menu>(`menu?${query}`);
+  const menu: Menu = tableQr ? { ...await readPublicMenu(tableQr, query), ...await readOrderingContext(tableQr) }
+    : await readGuestOrdering<Menu>(`menu?${query}`);
   if (tableQr) query.set("tableQr", tableQr);
   const lang = guestLanguage(menu, input.lang);
   const category = menu.categories.find(item => String(item.id) === query.get("categoryId"));
@@ -54,11 +55,11 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
       </div>
     </div> : <h1 className="guest-title text-4xl font-semibold sm:text-5xl">{t("Menu")}</h1>}
 
-    {(tableQr || billRequested) && <div role={billRequested ? "status" : undefined}
+    {(billRequested || menu.sessionStatus !== "OPEN") && <div role="status"
       className="mt-4 flex items-center gap-3 rounded-2xl border bg-card px-4 py-3 text-sm text-muted-foreground">
       {tableQr ? <QrCode className="size-5 shrink-0 text-accent-foreground" aria-hidden="true" />
         : <ReceiptText className="size-5 shrink-0 text-accent-foreground" aria-hidden="true" />}
-      <p>{t(tableQr ? "Ask your server for this seating’s ordering QR." : "The bill has been requested for this table.")}</p>
+      <p>{t(billRequested ? "The bill has been requested for this table." : "This table is no longer accepting orders.")}</p>
     </div>}
 
     <Form action={guestRoutes.menu} role="search" className="my-4 flex items-center gap-2 rounded-2xl border bg-card p-1.5 sm:my-5 sm:max-w-lg">
@@ -116,14 +117,13 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
               {description && <p className={`mt-1 text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere] sm:text-sm ${tableQr ? "" : "line-clamp-2"}`}>{description}</p>}
               <div className="mt-auto flex items-center justify-between gap-2 pt-3">
                 <span className="text-sm font-bold tabular-nums text-accent-foreground sm:text-base">{formatMoney(item.unitPrice, menu.currency, lang)}</span>
-                {!tableQr && <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground sm:size-9" aria-hidden="true">
+                {<span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground sm:size-9" aria-hidden="true">
                   <ArrowRight className="size-4" />
                 </span>}
               </div>
             </div>
           </>;
-          return tableQr ? <article key={item.id} className={card}>{content}</article>
-            : <Link key={item.id} href={guestHref(`${guestRoutes.menu}/${item.id}`, lang)}
+          return <Link key={item.id} href={guestHref(`${guestRoutes.menu}/${item.id}`, lang, resetQuery)}
               className={`${card} transition-colors hover:border-primary`}>{content}</Link>;
         })}
       </div>}

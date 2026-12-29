@@ -5,6 +5,7 @@ using LuyPOS.Api.Modules.Ordering.Application;
 using LuyPOS.Api.Modules.Ordering.Application.Contracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace LuyPOS.Api.Modules.Ordering.Presentation;
 
@@ -27,6 +28,41 @@ public sealed class GuestOrderingController(GuestOrderingService service) : Cont
     [HttpGet("tables/{token}/menu")]
     public Task<PublicRestaurantMenu> PublicMenu([RegularExpression("^[A-Za-z0-9_-]{32}$")] string token,
         [FromQuery] MenuQuery query, CancellationToken ct) => service.PublicMenuAsync(token, query, ct);
+
+    [AllowAnonymous]
+    [HttpGet("tables/{token}/ordering")]
+    public Task<GuestOrderingContext> PublicContext([RegularExpression("^[A-Za-z0-9_-]{32}$")] string token, CancellationToken ct) =>
+        service.PublicContextAsync(token, HttpContext.Features.Get<AuthenticatedGuest>()?.GuestId, ct);
+
+    [AllowAnonymous]
+    [HttpGet("tables/{token}/menu/products/{id:long}")]
+    public Task<MenuProduct> PublicProduct([RegularExpression("^[A-Za-z0-9_-]{32}$")] string token, long id, CancellationToken ct) =>
+        service.PublicProductAsync(token, id, ct);
+
+    [AllowAnonymous]
+    [HttpPost("tables/{token}/orders/quote")]
+    [RequestSizeLimit(524288)]
+    public Task<CartQuote> PublicQuote([RegularExpression("^[A-Za-z0-9_-]{32}$")] string token, QuoteRequest request, CancellationToken ct) =>
+        service.PublicQuoteAsync(token, request, ct);
+
+    [AllowAnonymous]
+    [EnableRateLimiting("guest-join")]
+    [HttpPost("tables/{token}/orders")]
+    [RequestSizeLimit(524288)]
+    public async Task<ActionResult<PublicOrderSubmission>> PublicSubmit([RegularExpression("^[A-Za-z0-9_-]{32}$")] string token,
+        PublicOrderRequest request, CancellationToken ct)
+    {
+        try
+        {
+            var result = await service.PublicSubmitAsync(token, request, ct);
+            return result.Replayed ? Ok(result) : StatusCode(StatusCodes.Status201Created, result);
+        }
+        catch (OrderRateLimitException)
+        {
+            Response.Headers.RetryAfter = "60";
+            return Problem(statusCode: 429, title: "Too many orders. Wait a minute before submitting again.");
+        }
+    }
 
     [HttpPost("orders/quote")]
     [RequestSizeLimit(524288)]

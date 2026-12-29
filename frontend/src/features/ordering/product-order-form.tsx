@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+
 import { Checkbox } from "@/components/ui/checkbox";
 import { translate } from "@/features/preferences/locale";
 import { FieldSelect, SelectOption } from "@/components/field-select";
@@ -14,7 +16,7 @@ import { newCartId } from "./cart-id";
 import type { CartItem } from "./cart-model";
 import { useCart } from "./cart-store";
 import { ProductPhotoCredits, formatMoney, localized } from "./guest-ui";
-import { guestHref, guestRoutes, type GuestLocale } from "./routes";
+import { guestHref, guestRoutes, tableQuery, type GuestLocale } from "./routes";
 import type { MenuProduct, OrderingContext } from "./types";
 
 type FormProps = { context: OrderingContext; item: MenuProduct; lang: GuestLocale };
@@ -22,7 +24,7 @@ type FormProps = { context: OrderingContext; item: MenuProduct; lang: GuestLocal
 export function ProductOrderForm({ context, item, lang, editKey }: FormProps & { editKey?: string }) {
   const store = useCart(context.cartKey);
   const editing = store.cart.items.find((itemInCart) => itemInCart.key === editKey && itemInCart.productId === item.product.id);
-  if (editKey && !editing) return <Link className="text-sm underline" href={guestHref(guestRoutes.cart, lang)}>
+  if (editKey && !editing) return <Link className="text-sm underline" href={guestHref(guestRoutes.cart, lang, tableQuery(context.tableQr))}>
     {translate(lang, "Back to cart")}
   </Link>;
   return <ProductEditor key={editing?.key ?? "new"} context={context} item={item} lang={lang} store={store} editing={editing} />;
@@ -72,9 +74,10 @@ function ProductEditor({ context, item, lang, store, editing }: FormProps & { st
         };
         return { ...previous, items: editing ? previous.items.map((current) => current.key === editing.key ? row : current) : [...previous.items, row] };
       });
-      setNotice(added ? { text: editing ? (translate(lang, "Cart item updated.")) :
-        (translate(lang, "Added to your cart.")), error: false } :
-        { text: translate(lang, "Review your cart before adding another item."), error: true });
+      if (added) {
+        setNotice(null);
+        toast.success(translate(lang, editing ? "Cart item updated." : "Added to your cart."));
+      } else setNotice({ text: translate(lang, "Review your cart before adding another item."), error: true });
     } catch {
       setNotice({ text: translate(lang, "Your browser could not save the cart."), error: true });
     }
@@ -82,7 +85,7 @@ function ProductEditor({ context, item, lang, store, editing }: FormProps & { st
 
   return <section>
     <Button variant="outline" asChild className="mb-4 min-h-11 rounded-full">
-      <Link href={guestHref(guestRoutes.menu, lang)}><ArrowLeft aria-hidden="true" />{translate(lang, "Back to menu")}</Link>
+      <Link href={guestHref(guestRoutes.menu, lang, tableQuery(context.tableQr))}><ArrowLeft aria-hidden="true" />{translate(lang, "Back to menu")}</Link>
     </Button>
     <div className={product.imageUrl ? "grid items-start gap-5 lg:grid-cols-[1.05fr_1fr] lg:gap-10" : "mx-auto max-w-2xl"}>
       {product.imageUrl && <div>
@@ -149,7 +152,7 @@ function ProductEditor({ context, item, lang, store, editing }: FormProps & { st
             <textarea className="min-h-24 rounded-2xl border border-input bg-card p-3 text-base" maxLength={300} name="instructions"
               defaultValue={editing?.instructions ?? ""} />
           </label>
-          {notice && <Alert variant={notice.error ? "destructive" : "success"} role={notice.error ? "alert" : "status"}>{notice.text}</Alert>}
+          {notice && <Alert variant="destructive" role="alert">{notice.text}</Alert>}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" className="min-h-12 flex-1 rounded-xl"
               disabled={product.soldOut || context.sessionStatus !== "OPEN" || !validQuantity || cart.attempt !== null}>
@@ -158,7 +161,7 @@ function ProductEditor({ context, item, lang, store, editing }: FormProps & { st
               {validQuantity && <span className="tabular-nums">{formatMoney(price * units, context.currency, lang)}</span>}
             </Button>
             <Button asChild variant="outline" className="min-h-12 rounded-xl">
-              <Link href={guestHref(guestRoutes.cart, lang)}>{translate(lang, "View cart")}</Link>
+              <Link href={guestHref(guestRoutes.cart, lang, tableQuery(context.tableQr))}>{translate(lang, "View cart")}</Link>
             </Button>
           </div>
         </form>

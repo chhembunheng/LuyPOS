@@ -1,7 +1,9 @@
 "use client";
 
+import { toast } from "sonner";
+
 import { Checkbox } from "@/components/ui/checkbox";
-import { Message } from "@/features/preferences/provider";
+import { Message, useMessages } from "@/features/preferences/provider";
 import { FieldSelect, SelectOption } from "@/components/field-select";
 import axios from "axios";
 import Link from "next/link";
@@ -10,6 +12,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { can, type EmployeeSession } from "@/features/identity/access";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { recordNumber } from "@/lib/record-number";
 import { useWorkspaceUpdates } from "@/lib/use-workspace-updates";
 import { money, orderNumber, readable, receiptDate, tenderNames } from "./display";
 import { billingApi, invoiceRoute, receiptPage, restaurantApi } from "./routes";
@@ -22,10 +25,10 @@ type RefundQuote = { amount: number; tenderAmount: number; tenderCurrency: strin
 const electronic = (method: string) => method === "KHQR" || method === "BANK_TRANSFER";
 
 export function InvoiceWorkspace({ initial, employee }: { initial: Invoice; employee: EmployeeSession }) {
+  const t = useMessages();
   const [invoice, setInvoice] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
   const [refunding, setRefunding] = useState<Payment | null>(null);
   const { pending, send } = useFinancialCommand(employee.id, invoice.id);
   const id = invoice.id;
@@ -43,7 +46,6 @@ export function InvoiceWorkspace({ initial, employee }: { initial: Invoice; empl
     if (busy) return;
     setBusy(true);
     setError("");
-    setMessage("");
     try { await action(); }
     catch (failure) { setError(getApiErrorMessage(failure, "The transaction could not be completed. Check its status before retrying.")); }
     finally { setBusy(false); }
@@ -52,11 +54,11 @@ export function InvoiceWorkspace({ initial, employee }: { initial: Invoice; empl
   function received(result: PaymentResult | RefundResult) {
     setInvoice(result.invoice);
     if ("payment" in result) {
-      setMessage(result.payment.change > 0
-        ? `Payment recorded. Change due ${money(result.payment.change, result.payment.tenderCurrency)}.`
-        : "Payment recorded.");
+      toast.success(result.payment.change > 0
+        ? t("Payment recorded. Change due {amount}.", { amount: money(result.payment.change, result.payment.tenderCurrency) })
+        : t("Payment recorded."), result.payment.change > 0 ? { duration: Infinity, closeButton: true } : undefined);
     } else {
-      setMessage("Refund recorded.");
+      toast.success(t("Refund recorded."));
       setRefunding(null);
     }
   }
@@ -65,7 +67,7 @@ export function InvoiceWorkspace({ initial, employee }: { initial: Invoice; empl
     if (!window.confirm("Close this table and end guest access?")) return;
     const response = await axios.post<Invoice>(restaurantApi(billingApi.checkout(id)));
     setInvoice(response.data);
-    setMessage("Checkout complete. The table is ready for cleaning.");
+    toast.success(t("Checkout complete. The table is available."));
   });
 
   return <section className="max-w-7xl space-y-4">
@@ -80,7 +82,6 @@ export function InvoiceWorkspace({ initial, employee }: { initial: Invoice; empl
       </div>
     </header>
     {error && <Alert role="alert" variant="destructive">{error}</Alert>}
-    {message && <Alert role="status">{message}</Alert>}
     {pending && <Alert className="flex flex-wrap items-center justify-between gap-3" role="status">
       <span><Message text="A payment or refund may have been recorded. Recover its result before submitting another." /></span>
       <Button type="button" disabled={busy} onClick={() => void run(async () => received(await send(pending)))}><Message text="Retry last transaction" /></Button>
@@ -90,9 +91,10 @@ export function InvoiceWorkspace({ initial, employee }: { initial: Invoice; empl
         <div className="overflow-x-auto rounded-xl border bg-card">
           <table className="w-full text-left text-sm">
             <thead className="border-b bg-muted"><tr>
-              {["Item", "Qty", "Unit price", "Total", "Balance"].map(label => <th scope="col" className="p-3" key={label}>{label}</th>)}
+              {["#", "Item", "Qty", "Unit price", "Total", "Balance"].map(label => <th scope="col" className="p-3" key={label}><Message text={label} /></th>)}
             </tr></thead>
-            <tbody>{invoice.items.map(line => <tr key={line.id} className="border-b last:border-0">
+            <tbody>{invoice.items.map((line, index) => <tr key={line.id} className="border-b last:border-0">
+              <td className="w-14 p-3 tabular-nums">{recordNumber(index)}</td>
               <th scope="row" className="p-3 font-medium">{line.name}{line.variant && ` · ${line.variant}`}
                 <small className="block text-muted-foreground">{orderNumber(line.orderId)}{line.modifiers.length > 0 && ` · ${line.modifiers.join(", ")}`}</small>
               </th><td className="p-3">{line.quantity}</td><td className="p-3">{money(line.unitPrice, invoice.currency)}</td>

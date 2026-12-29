@@ -6,7 +6,7 @@ const origin = process.env.LUYPOS_FRONTEND_TEST_ORIGIN;
 const username = process.env.LUYPOS_FRONTEND_TEST_OWNER;
 const password = process.env.LUYPOS_FRONTEND_TEST_PASSWORD;
 
-test("a printed QR opens a public menu while the seating QR joins and expires at close", {
+test("a printed QR opens an orderable menu while the seating QR remains valid until close", {
   skip: !origin || !username || !password ? "Start a disposable frontend and API first." : false,
 }, async () => {
   const suffix = randomBytes(4).toString("hex");
@@ -63,11 +63,11 @@ test("a printed QR opens a public menu while the seating QR joins and expires at
   const publicMenu = await request(landing.headers.get("location"));
   assert.equal(publicMenu.status, 200);
   const publicMarkup = await publicMenu.text();
-  assert.match(publicMarkup, /Ask your server for this seating/);
+  assert.doesNotMatch(publicMarkup, /Ask your server for this seating/);
   assert.match(publicMarkup, /role="search"/);
   assert.match(publicMarkup, /type="hidden"[^>]*name="tableQr"/);
-  assert.doesNotMatch(publicMarkup, /aria-label="Guest navigation"/);
-  assert.doesNotMatch(publicMarkup, /href="\/cart/);
+  assert.match(publicMarkup, /aria-label="Guest navigation"/);
+  assert.match(publicMarkup, /href="\/cart/);
   assert.equal((await request("/api/guest/bill")).status, 401);
 
   const issued = await create(`tables/${table.id}/sessions`, {});

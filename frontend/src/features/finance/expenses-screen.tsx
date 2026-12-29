@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+
 import { Checkbox } from "@/components/ui/checkbox";
 import { DatePicker } from "@/components/date-picker";
 import { displayDate } from "@/lib/dates";
@@ -12,8 +14,9 @@ import { Button } from "@/components/ui/button";
 import { money, readable } from "@/features/billing/display";
 import { restaurantApi } from "@/features/billing/routes";
 import { can, type EmployeeSession } from "@/features/identity/access";
-import { Message } from "@/features/preferences/provider";
-import { DateFields, FinancePager, FinanceSelect, fieldClass, sectionClass, tableClass } from "./finance-controls";
+import { Message, useMessages } from "@/features/preferences/provider";
+import { recordNumber } from "@/lib/record-number";
+import { DateFields, FinancePager, FinanceSelect, fieldClass, financePageSize, sectionClass, tableClass } from "./finance-controls";
 import { financeRoutes } from "./routes";
 import type { Expense, FinancePage } from "./types";
 import { useFinanceAction } from "./use-finance-action";
@@ -24,6 +27,7 @@ export function ExpensesScreen({ employee, result, query }: {
   employee: EmployeeSession; result: FinancePage<Expense>; query: string;
 }) {
   const router = useRouter();
+  const t = useMessages();
   const [editor, setEditor] = useState(false);
   const [currency, setCurrency] = useState("USD");
   const [selected, setSelected] = useState<number | null>(null);
@@ -38,6 +42,7 @@ export function ExpensesScreen({ employee, result, query }: {
       description: data.get("description"), reference: data.get("reference") || null, fromDrawer: data.has("fromDrawer") };
     void run(async () => {
       await axios.post(restaurantApi("expenses"), { ...body, requestKey: requestKey(body) });
+      toast.success(t("Expense recorded."));
       setEditor(false);
       router.refresh();
     });
@@ -48,6 +53,7 @@ export function ExpensesScreen({ employee, result, query }: {
     const reason = new FormData(event.currentTarget).get("reason");
     void run(async () => {
       await axios.post(restaurantApi(`expenses/${selected}/void`), { reason });
+      toast.success(t("Expense voided."));
       setSelected(null);
       router.refresh();
     });
@@ -86,9 +92,10 @@ export function ExpensesScreen({ employee, result, query }: {
     </Form>
     <div className="overflow-x-auto rounded-xl border bg-card">
       <table className={tableClass}>
-        <thead className="border-b"><tr>{["Date", "Category", "Description", "Employee", "Amount", "Status", "Actions"].map(label =>
+        <thead className="border-b"><tr>{["#", "Date", "Category", "Description", "Employee", "Amount", "Status", "Actions"].map(label =>
           <th scope="col" key={label}><Message text={label} /></th>)}</tr></thead>
-        <tbody className="divide-y">{result.items.map(item => <tr key={item.id}>
+        <tbody className="divide-y">{result.items.map((item, index) => <tr key={item.id}>
+          <td className="w-14 tabular-nums">{recordNumber(index, result.page, financePageSize)}</td>
           <td className="whitespace-nowrap">{displayDate(item.businessDay)}</td><td><Message text={readable(item.category)} /></td>
           <td>{item.description}{item.reference && <small className="block text-muted-foreground">{item.reference}</small>}</td>
           <td>{item.employee}</td><td className="whitespace-nowrap">{money(item.amount, item.currency)}</td>

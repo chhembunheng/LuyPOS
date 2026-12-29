@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { guestCookie, publicMenuPath, qrTokenPattern, seatingJoinPath } from "@/features/dining/routes";
 import { guestApi } from "@/features/dining/server";
 import type { GuestSession } from "@/features/dining/types";
+import type { Order } from "@/features/ordering/types";
 import { guestOrderingAllows } from "@/features/ordering/routes";
 import { cookieOptions, forbiddenOrigin, forwardResponse, unavailable, validMutationOrigin } from "@/lib/auth-proxy";
 
@@ -30,6 +31,22 @@ export async function POST(request: Request, context: Context) {
   const parts = (await context.params).resource;
   try {
     const path = parts.join("/");
+    const publicOrder = parts[0] === "tables" && qrTokenPattern.test(parts[1] ?? "") &&
+      (parts.length === 3 && parts[2] === "orders" ||
+        parts.length === 4 && parts[2] === "orders" && parts[3] === "quote");
+    if (publicOrder) {
+      const body = await request.text();
+      if (new TextEncoder().encode(body).length > 524288)
+        return NextResponse.json({ title: "This order request is too large." }, { status: 413 });
+      const response = await guestApi(path, { method: "POST", headers: { "Content-Type": "application/json" }, body });
+      if (!response.ok || parts.length === 4) return forwardResponse(response);
+      const { credential, session, order }: { credential: string; session: GuestSession; order: Order } = await response.json();
+      const age = Math.ceil((Date.parse(session.expiresAt) - Date.now()) / 1000);
+      if (!/^[0-9A-F]{64}$/.test(credential) || !Number.isFinite(age) || age <= 0) return unavailable();
+      const result = NextResponse.json(order, { status: response.status, headers: { "Cache-Control": "no-store" } });
+      result.cookies.set(guestCookie, credential, cookieOptions(request, age));
+      return result;
+    }
     if (guestOrderingAllows(path, "POST")) {
       const init: RequestInit = { method: "POST" };
       if (path !== "bill/request") {

@@ -132,12 +132,18 @@ public sealed partial class RestaurantApiTests
             "expenses", "profit", "cancelled", "refunds", "shifts", "payment-methods", "order-value", "expense-categories", "expense-days", "low-stock" })
         {
             var response = await owner.GetAsync($"/api/reports?kind={kind}&group=week");
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.True(response.IsSuccessStatusCode, $"Report {kind} returned {response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
+            var report = (await response.Content.ReadFromJsonAsync<ReportView>())!;
+            Assert.NotEmpty(report.Columns);
+            Assert.All(report.Rows, row => Assert.Equal(report.Columns.Length, row.Length));
+
+            var workbook = await owner.GetAsync($"/api/reports/excel?kind={kind}&group=week");
+            Assert.True(workbook.IsSuccessStatusCode, $"Excel report {kind} returned {workbook.StatusCode}");
+            Assert.Contains(".xlsx", workbook.Content.Headers.ContentDisposition!.FileName);
+            Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", workbook.Content.Headers.ContentType!.MediaType);
         }
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.GetAsync("/api/reports?kind=invalid")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.GetAsync("/api/reports/excel?kind=invalid")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await owner.GetAsync("/api/reports?from=2024-01-01&to=2026-01-01")).StatusCode);
-        var workbook = await owner.GetAsync("/api/reports/excel?kind=shifts");
-        Assert.Equal(HttpStatusCode.OK, workbook.StatusCode);
-        Assert.Contains(".xlsx", workbook.Content.Headers.ContentDisposition!.FileName);
-        Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", workbook.Content.Headers.ContentType!.MediaType);
     }
 }

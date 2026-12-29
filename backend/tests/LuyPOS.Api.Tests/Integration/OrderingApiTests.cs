@@ -13,6 +13,53 @@ namespace LuyPOS.Api.Tests.Integration;
 public sealed partial class RestaurantApiTests
 {
     [PostgresFact]
+    public async Task Printed_table_qr_opens_only_on_valid_order_and_joins_concurrent_guests()
+    {
+        using var owner = await LoginAsync(Owner, OwnerPassword);
+        var (table, token) = await CreateTableAsync(owner, "QR-MVP");
+        var path = $"/api/guest/tables/{token}";
+        var product = await RoutedProductAsync(owner, "QR-MVP-ITEM", 1, 5, "DIRECT");
+        var settings = (await owner.GetFromJsonAsync<SettingsRequest>("/api/settings"))!;
+        Assert.Equal(HttpStatusCode.OK, (await owner.PutAsJsonAsync("/api/settings", settings with
+        {
+            AutoConfirmOrders = true
+        })).StatusCode);
+        var line = new CartLineRequest(product.Id, null, 1, [], null);
+        var context = (await client.GetFromJsonAsync<GuestOrderingContext>(path + "/ordering"))!;
+        Assert.Equal(Guid.Empty, context.CartKey);
+        Assert.Equal(product.Id, (await client.GetFromJsonAsync<MenuProduct>(path + $"/menu/products/{product.Id}"))!.Product.Id);
+        var quoteResult = await client.PostAsJsonAsync(path + "/orders/quote", new QuoteRequest([line]));
+        Assert.Equal(HttpStatusCode.OK, quoteResult.StatusCode);
+        var quote = (await quoteResult.Content.ReadFromJsonAsync<CartQuote>())!;
+        var first = new PublicOrderRequest(Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
+            new SubmitOrderRequest(Guid.NewGuid(), quote.Version, [line]));
+        var invalid = first with { Order = first.Order with { QuoteVersion = new string('0', 64) } };
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync(path + "/orders", invalid)).StatusCode);
+        Assert.Equal("AVAILABLE", (await owner.GetFromJsonAsync<TableResponse>($"/api/tables/{table.Id}"))!.State);
+        var second = first with
+        {
+            Credential = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
+            Order = first.Order with { IdempotencyKey = Guid.NewGuid() }
+        };
+        var submissions = await Task.WhenAll(client.PostAsJsonAsync(path + "/orders", first),
+            client.PostAsJsonAsync(path + "/orders", second));
+        Assert.All(submissions, result => Assert.Equal(HttpStatusCode.Created, result.StatusCode));
+        var admitted = (await submissions[0].Content.ReadFromJsonAsync<PublicOrderSubmission>())!;
+        Assert.Equal("CONFIRMED", admitted.Order.Status);
+        var occupied = (await owner.GetFromJsonAsync<TableResponse>($"/api/tables/{table.Id}"))!;
+        Assert.Equal("OCCUPIED", occupied.State);
+        Assert.Equal(2, occupied.Session!.GuestCount);
+        Assert.Equal(3, (await owner.GetFromJsonAsync<ProductResponse>($"/api/products/{product.Id}"))!.QuantityOnHand);
+        var replay = await client.PostAsJsonAsync(path + "/orders", first);
+        Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
+        Assert.Equal(admitted.Order.Id, (await replay.Content.ReadFromJsonAsync<PublicOrderSubmission>())!.Order.Id);
+        using var guest = GuestClient(new GuestJoinResponse(admitted.Credential, admitted.Session));
+        Assert.Equal(2, (await guest.GetFromJsonAsync<SharedBill>("/api/guest/bill"))!.OrderCount);
+        Assert.NotEqual(Guid.Empty, (await guest.GetFromJsonAsync<GuestOrderingContext>(path + "/ordering"))!.CartKey);
+        Assert.Single((await guest.GetFromJsonAsync<OrderPage>("/api/guest/orders"))!.Items);
+    }
+
+    [PostgresFact]
     public async Task Guest_menu_quotes_selected_options_and_preserves_order_snapshots_on_replay()
     {
         using var owner = await LoginAsync(Owner, OwnerPassword);

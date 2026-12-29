@@ -1,15 +1,12 @@
 import "server-only";
-import { notFound, redirect } from "next/navigation";
 import { can, type EmployeeSession } from "@/features/identity/access";
 import { reportOptions } from "./routes";
+import { pageResponse } from "@/features/errors/server";
 import { backendRequest, getEmployeeToken } from "@/lib/auth-proxy";
 
 export async function financeRead<T>(path: string, query?: URLSearchParams): Promise<T> {
-  const response = await backendRequest(`/api/${path}${query?.size ? `?${query}` : ""}`, {}, await getEmployeeToken());
+  const response = await pageResponse(backendRequest(`/api/${path}${query?.size ? `?${query}` : ""}`, {}, await getEmployeeToken()));
   if (response.status === 204) return null as T;
-  if (response.status === 404) notFound();
-  if (response.status === 403) redirect("/dashboard");
-  if (!response.ok) throw new Error("The finance workspace could not be loaded.");
   return response.json();
 }
 

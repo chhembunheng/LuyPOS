@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { pageResponse } from "@/features/errors/server";
 import { backendRequest, getEmployeeToken } from "@/lib/auth-proxy";
 import { guestCookie } from "./routes";
 
@@ -13,8 +14,7 @@ export function diningQuery(input: Record<string, string | string[] | undefined>
 }
 
 export async function readDining<T>(resource: string, query?: URLSearchParams): Promise<T> {
-  const response = await backendRequest(`/api/${resource}${query?.size ? `?${query}` : ""}`, {}, await getEmployeeToken());
-  if (!response.ok) throw new Error("The dining workspace could not be loaded.");
+  const response = await pageResponse(backendRequest(`/api/${resource}${query?.size ? `?${query}` : ""}`, {}, await getEmployeeToken()));
   return response.json();
 }
 
