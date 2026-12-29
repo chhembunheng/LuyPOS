@@ -1,6 +1,7 @@
 import { money, readable, tenderNames } from "@/features/billing/display";
 import { Message } from "@/features/preferences/provider";
 import { displayDate } from "@/lib/dates";
+import { recordNumber } from "@/lib/record-number";
 import { tableClass } from "./finance-controls";
 import type { Report } from "./types";
 
@@ -29,13 +30,13 @@ export function ReportTable({ report }: { report: Report }) {
     </div>}
     <div className="max-w-full overflow-x-auto rounded-lg border">
       <table className={tableClass}>
-        <thead className="bg-muted"><tr>{report.columns.map(column => {
+        <thead className="bg-muted"><tr><th scope="col" className="w-14">#</th>{report.columns.map(column => {
           const amount = /^(Unit cost|Value) \((USD|KHR)\)$/.exec(column);
           return <th key={column} scope="col" className={report.rows.some(row => typeof row[report.columns.indexOf(column)] === "number") ? "text-right" : ""}>{amount
             ? <Message text={`${amount[1]} ({currency})`} values={{ currency: amount[2] }} />
             : <Message text={column} />}</th>;
         })}</tr></thead>
-        <tbody className="divide-y">{report.rows.map((row, index) => <tr key={index}>{row.map((cell, position) =>
+        <tbody className="divide-y">{report.rows.map((row, index) => <tr key={index}><td className="w-14 tabular-nums">{recordNumber(index)}</td>{row.map((cell, position) =>
           <td key={position} className={typeof cell === "number" ? "whitespace-nowrap text-right tabular-nums" : ""}>
             {typeof cell === "string" && dateColumns.has(report.columns[position]) ? displayDate(cell) :
               typeof cell === "string" && report.columns[position] === "Method" ? <Message text={tenderNames[cell] ?? readable(cell)} /> :

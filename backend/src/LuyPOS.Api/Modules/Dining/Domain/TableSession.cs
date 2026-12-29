@@ -8,9 +8,9 @@ public sealed class TableSession : AuditableEntity
 {
     public const int MaxGuestCredentials = 100;
 
-    public long TableId { get; set; }
-    public RestaurantTable Table { get; set; } = null!;
-    public long OpenedByUserId { get; set; }
+    public long? TableId { get; set; }
+    public RestaurantTable? Table { get; set; }
+    public long? OpenedByUserId { get; set; }
     public long? ClosedByUserId { get; set; }
     public long? MergedIntoSessionId { get; set; }
     public TableSessionStatus Status { get; set; } = TableSessionStatus.OPEN;
@@ -21,8 +21,9 @@ public sealed class TableSession : AuditableEntity
     public ICollection<TableSessionGuest> Guests { get; set; } = [];
 
     public bool IsActive => Status is TableSessionStatus.OPEN or TableSessionStatus.BILL_REQUESTED;
-    public bool GrantsGuestAccess(DateTime now) => IsActive && ExpiresAt > now;
-    public bool AllowsJoining(DateTime now) => Status == TableSessionStatus.OPEN && ExpiresAt > now && OrderingToken is not null;
+    public string Number => Table?.Number ?? $"TAKEAWAY-{Id:D6}";
+    public bool GrantsGuestAccess(DateTime now) => TableId.HasValue && IsActive && ExpiresAt > now;
+    public bool AllowsJoining(DateTime now) => TableId.HasValue && Status == TableSessionStatus.OPEN && ExpiresAt > now && OrderingToken is not null;
 
     public void Finish(TableSessionStatus outcome, DateTime now, long actorId)
     {
@@ -30,7 +31,7 @@ public sealed class TableSession : AuditableEntity
         ClosedAt = now;
         ClosedByUserId = actorId;
         OrderingToken = null;
-        Table.IdleState = IdleTableState.CLEANING;
+        if (Table is not null) Table.IdleState = IdleTableState.CLEANING;
     }
 }
 

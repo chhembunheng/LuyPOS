@@ -29,7 +29,7 @@ public sealed class ServiceDeskRepository(LuyPosDbContext db, TimeProvider clock
                       join session in db.Set<TableSession>() on request.TableSessionId equals session.Id
                       orderby request.Id descending
                       select new ServiceView(request.Id, request.Kind.ToString(), request.Status.ToString(), request.Note,
-                          session.Table.Number, request.CreatedAt,
+                          session.Table!.Number, request.CreatedAt,
                           guestId == null ? db.Users.Where(u => u.Id == request.AcknowledgedByUserId).Select(u => u.Name).FirstOrDefault() : null,
                           guestId == null ? db.Users.Where(u => u.Id == request.HandledByUserId).Select(u => u.Name).FirstOrDefault() : null))
             .Take(guestId.HasValue ? 30 : 250).ToArrayAsync(ct);

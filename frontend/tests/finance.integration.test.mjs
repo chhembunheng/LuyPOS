@@ -78,3 +78,22 @@ test("cashier reconciles a drawer and opens reports with Excel and printable out
   assert.ok((await metrics.json()).expenses.some(item => item.currency === "USD" && item.amount >= 4));
 });
 
+
+test("every report shown to the development owner loads for viewing, printing and Excel export", {
+  skip: !origin || !username || !password ? "Start a disposable frontend and API first." : false,
+  timeout: 60000,
+}, async () => {
+  const login = await fetch(new URL("/api/auth/login", origin), { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ username, password }) });
+  assert.equal(login.status, 200);
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+  const read = path => fetch(new URL(path, origin), { redirect: "manual", headers: { Cookie: cookie } });
+  for (const [kind, label] of reportOptions) {
+    const query = new URLSearchParams({ kind, group: "week" });
+    const [page, print, excel] = await Promise.all([read(`/reports?${query}`), read(`/reports/print?${query}`), read(`/api/restaurant/reports/excel?${query}`)]);
+    assert.equal(page.status, 200, `${label} page`);
+    assert.equal(print.status, 200, `${label} print`);
+    assert.equal(excel.status, 200, `${label} Excel`);
+    assert.match(excel.headers.get("content-type") ?? "", /spreadsheetml/);
+    assert.match(excel.headers.get("content-disposition") ?? "", /\.xlsx/);
+  }
+});

@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using LuyPOS.Api.Modules.Dining.Application;
+using LuyPOS.Api.Modules.Dining.Application.Contracts;
 using LuyPOS.Api.Modules.Identity.Presentation;
 using LuyPOS.Api.Modules.Ordering.Application;
 using LuyPOS.Api.Modules.Ordering.Application.Contracts;
@@ -12,8 +14,21 @@ namespace LuyPOS.Api.Modules.Ordering.Presentation;
 [Route("api/pos")]
 [Authorize(Policy = "order.manual")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class ManualOrdersController(ManualOrderService service) : ControllerBase
+public sealed class ManualOrdersController(ManualOrderService service, TableSessionService sessions, IWorkspaceUpdates updates) : ControllerBase
 {
+    [HttpGet("takeaways")]
+    public Task<DiningPage<TakeawayResponse>> Takeaways([FromQuery] DiningListQuery query, CancellationToken ct) =>
+        sessions.TakeawaysAsync(query, ct);
+
+    [HttpPost("takeaways")]
+    [Authorize(Policy = "order.create")]
+    public async Task<ActionResult<TakeawayResponse>> OpenTakeaway(CancellationToken ct)
+    {
+        var takeaway = await sessions.OpenTakeawayAsync(User.EmployeeId(), ct);
+        await updates.PublishAsync(new WorkspaceChange(takeaway.Session.Id, Orders: true, Tables: true));
+        return StatusCode(StatusCodes.Status201Created, takeaway);
+    }
+
     [HttpGet("sessions/{sessionId:long}/menu")]
     public Task<RestaurantMenu> Menu(long sessionId, [FromQuery] MenuQuery query, CancellationToken ct) =>
         service.MenuAsync(sessionId, query, ct);

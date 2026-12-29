@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+
 import { Checkbox } from "@/components/ui/checkbox";
 import { languageNames, locales } from "@/features/preferences/locale";
 import { Message, useMessages } from "@/features/preferences/provider";
@@ -39,7 +41,6 @@ export function SettingsForm({ initial }: { initial: RestaurantSettings }) {
   const [editor, setEditor] = useState<SettingSection | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [failed, setFailed] = useState(false);
   const rows = useMemo<SettingRow[]>(() => [
     { id: "restaurant", label: "Restaurant details", details: [
       { label: "Restaurant name (English)", value: savedSettings.nameEn },
@@ -64,7 +65,6 @@ export function SettingsForm({ initial }: { initial: RestaurantSettings }) {
   const openEditor = useCallback((section: SettingSection) => {
     setSettings(savedSettings);
     setMessage("");
-    setFailed(false);
     setEditor(section);
   }, [savedSettings]);
   const getColumns = useCallback((): ColumnDef<SettingRow, unknown>[] => [
@@ -98,10 +98,8 @@ export function SettingsForm({ initial }: { initial: RestaurantSettings }) {
       setSettings(data);
       setSavedSettings(data);
       setEditor(null);
-      setFailed(false);
-      setMessage(t("Restaurant settings saved."));
+      toast.success(t("Restaurant settings saved."));
     } catch (error) {
-      setFailed(true);
       setMessage(getApiErrorMessage(error, t("Unable to save restaurant settings.")));
     } finally {
       setBusy(false);
@@ -135,7 +133,7 @@ export function SettingsForm({ initial }: { initial: RestaurantSettings }) {
   return (
     <section className="max-w-7xl space-y-5">
       <h1 className="text-3xl font-semibold"><Message text="Restaurant settings" /></h1>
-      {message && !editor && <Alert variant={failed ? "destructive" : "success"} role={failed ? "alert" : "status"}>{message}</Alert>}
+      {message && !editor && <Alert variant="destructive" role="alert">{message}</Alert>}
       <DataTable<SettingRow, unknown> getColumns={getColumns} fetchDataFn={fetchDataFn} initialData={initialData} idField="id"
         exportConfig={{ entityName: "settings", columnMapping: {}, columnWidths: [], headers: [], enableCsv: false, enableExcel: false }}
         config={{ columnResizingTableId: "luypos-settings", enableRowSelection: false, enableDateFilter: false, enableExport: false,
@@ -213,7 +211,7 @@ export function SettingsForm({ initial }: { initial: RestaurantSettings }) {
             </FieldSelect>
           </label>
         </fieldset>}
-        {message && <Alert variant={failed ? "destructive" : "success"} role={failed ? "alert" : "status"}>{message}</Alert>}
+        {message && <Alert variant="destructive" role="alert">{message}</Alert>}
         <div className="sticky bottom-0 flex justify-end gap-2 border-t bg-card py-3">
           <Button type="button" variant="outline" disabled={busy} onClick={() => { setEditor(null); setMessage(""); }}><Message text="Cancel" /></Button>
           <Button type="submit" disabled={busy}><Message text={busy ? "Saving…" : "Save settings"} /></Button>

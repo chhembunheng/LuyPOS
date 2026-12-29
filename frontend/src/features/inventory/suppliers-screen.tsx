@@ -1,7 +1,9 @@
 "use client";
 
+import { toast } from "sonner";
+
 import { Checkbox } from "@/components/ui/checkbox";
-import { Message } from "@/features/preferences/provider";
+import { Message, useMessages } from "@/features/preferences/provider";
 import type { ColumnDef } from "@tanstack/react-table";
 import axios from "axios";
 import { Archive, Pencil, Plus } from "lucide-react";
@@ -25,13 +27,13 @@ import { inventoryRoutes } from "./routes";
 import type { Page, Supplier } from "./types";
 
 export function SuppliersScreen({ employee, result, query }: { employee: EmployeeSession; result: Page<Supplier>; query: string }) {
+  const t = useMessages();
   const router = useRouter();
   const params = useMemo(() => new URLSearchParams(query), [query]);
   const [editor, setEditor] = useState<Supplier | "new" | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmation, setConfirmation] = useState<ActionConfirmation | null>(null);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
   const [includeInactive, setIncludeInactive] = useState(params.get("includeInactive") === "true");
   const [mutationVersion, setMutationVersion] = useState(0);
   const selected = editor === "new" ? null : editor;
@@ -47,7 +49,7 @@ export function SuppliersScreen({ employee, result, query }: { employee: Employe
       if (selected) await axios.put(restaurantApi(`suppliers/${selected.id}`), payload);
       else await axios.post(restaurantApi("suppliers"), payload);
       setEditor(null);
-      setMessage("Supplier saved.");
+      toast.success(t("Supplier saved."));
       setMutationVersion((v) => v + 1);
       router.refresh();
     } catch (failure) {
@@ -62,13 +64,13 @@ export function SuppliersScreen({ employee, result, query }: { employee: Employe
       await axios.delete(restaurantApi(`suppliers/${item.id}`));
       setEditor(null);
       setConfirmation(null);
-      setMessage("Supplier archived.");
+      toast.success(t("Supplier archived."));
       setMutationVersion((v) => v + 1);
       router.refresh();
     } catch (failure) {
       setError(getApiErrorMessage(failure, "The supplier could not be archived."));
     } finally { setBusy(false); }
-  }, [router]);
+  }, [router, t]);
 
   const initialData = useMemo(
     () => toDataFetchResult(result, result.pageSize || 24),
@@ -135,7 +137,6 @@ export function SuppliersScreen({ employee, result, query }: { employee: Employe
             {item.isActive && canArchive && (canUpdate ? <DropdownMenuSeparator /> : null)}
             {item.isActive && canArchive && <DropdownMenuItem variant="destructive" onSelect={() => {
               setError("");
-              setMessage("");
               setConfirmation({
                 title: `Archive ${item.name}?`,
                 description: "Archived suppliers are hidden from new purchases. Existing purchases keep their supplier.",
@@ -186,7 +187,6 @@ export function SuppliersScreen({ employee, result, query }: { employee: Employe
     <InventoryNav employee={employee} current={inventoryRoutes.suppliers} />
     <ConfirmActionDialog confirmation={confirmation} busy={busy} error={error} onClose={() => setConfirmation(null)} />
     {error && !confirmation && <Alert variant="destructive" role="alert">{error}</Alert>}
-    {message && <Alert variant="success" role="status">{message}</Alert>}
     {editor && <form className="space-y-4 rounded-lg border bg-card p-4" onSubmit={save} key={selected?.id ?? "new"}>
       <h2 className="font-semibold">{selected ? "Edit supplier" : "New supplier"}</h2>
       <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">

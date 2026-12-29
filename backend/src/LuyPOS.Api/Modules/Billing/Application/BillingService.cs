@@ -62,7 +62,7 @@ public sealed class BillingService(IBillingRepository repository, IDiningReposit
             var draft = new Invoice
             {
                 TableSessionId = session.Id, IssuedByUserId = employee.Id, Cashier = employee.Username,
-                TableNumber = session.Table.Number, Currency = terms.Currency, UsdToKhrRate = terms.UsdToKhrRate,
+                TableNumber = session.Number, Currency = terms.Currency, UsdToKhrRate = terms.UsdToKhrRate,
                 Brand = new ReceiptBrand(settings.NameEn, settings.NameKh, settings.LogoUrl, settings.Address,
                     settings.Phone, settings.ReceiptHeader, settings.ReceiptFooter, settings.TimeZone),
                 Discount = request.Discount, DiscountReason = request.Discount == 0 ? null : reason
@@ -245,6 +245,7 @@ public sealed class BillingService(IBillingRepository repository, IDiningReposit
             bill.CheckedOutByUserId = employee.Id;
             await serviceRequests.CloseAsync(session.Id, employee.Id, ct);
             session.Finish(TableSessionStatus.CLOSED, now, employee.Id);
+            if (session.Table is not null) session.Table.IdleState = IdleTableState.AVAILABLE;
             dining.Audit(employee.Id, "invoice.checkout", "invoice_id", bill.Id);
             await dining.SaveAsync(ct);
             return bill;

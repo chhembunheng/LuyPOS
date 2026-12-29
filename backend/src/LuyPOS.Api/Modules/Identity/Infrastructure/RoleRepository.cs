@@ -105,7 +105,7 @@ public sealed class RoleRepository(LuyPosDbContext db) : IRoleRepository
         if (request.Route is not null && menus.Any(item => item.Id != menu.Id && item.WorkspaceRoute == request.Route))
             throw new ConflictException("That page is already linked. Edit or move the existing page instead.");
         var currentPermission = menu.MenuPermissions.SingleOrDefault()?.Permission.Slug;
-        if (currentPermission == "menu.update" && request.Permission != currentPermission)
+        if (currentPermission == "menu.update" && menu.Slug.StartsWith("access-catalog.", StringComparison.Ordinal) && request.Permission != currentPermission)
             throw new ConflictException("The Menu Management action must keep its permission.");
 
         var existing = id.HasValue;
@@ -151,7 +151,7 @@ public sealed class RoleRepository(LuyPosDbContext db) : IRoleRepository
         var descendants = menus.ToLookup(menu => menu.ParentId);
         var removed = Subtree(root).ToArray();
         if (removed.Any(menu => WorkspaceRouteCatalog.IsProtected(menu.WorkspaceRoute) ||
-            menu.MenuPermissions.Any(link => link.Permission.Slug == "menu.update")))
+            menu.Slug.StartsWith("access-catalog.", StringComparison.Ordinal) && menu.MenuPermissions.Any(link => link.Permission.Slug == "menu.update")))
             throw new ConflictException("Move protected system pages outside this menu before deleting it.");
         var now = DateTime.UtcNow;
         foreach (var menu in removed) menu.DeletedAt = now;

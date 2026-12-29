@@ -41,13 +41,42 @@ public sealed record ShiftRow(long Id, string Cashier, DateTime OpenedAt, DateTi
 public sealed record ShiftView(long Id, string Cashier, DateTime OpenedAt, DateTime? ClosedAt, string? ClosingNote,
     DrawerAmount[] Cash, CashEntry[] Entries);
 
-public sealed class ReportQuery
+public static class ReportCatalog
 {
-    [RegularExpression("^(sales|products|categories|employees|payments|inventory|movements|expenses|profit|cancelled|refunds|shifts)$")]
+    public static IReadOnlyDictionary<string, string> RequiredPermissions { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["sales"] = "report.revenue",
+        ["products"] = "report.revenue",
+        ["categories"] = "report.revenue",
+        ["employees"] = "report.revenue",
+        ["payments"] = "report.revenue",
+        ["refunds"] = "report.revenue",
+        ["payment-methods"] = "report.revenue",
+        ["order-value"] = "report.revenue",
+        ["profit"] = "report.profit",
+        ["inventory"] = "inventory.view",
+        ["movements"] = "inventory.view",
+        ["low-stock"] = "inventory.view",
+        ["expenses"] = "expense.view",
+        ["expense-categories"] = "expense.view",
+        ["expense-days"] = "expense.view",
+        ["shifts"] = "shift.view",
+        ["cancelled"] = "order.view"
+    };
+}
+
+public sealed class ReportQuery : IValidatableObject
+{
     public string Kind { get; set; } = "sales";
     [RegularExpression("^(day|week|month)$")] public string Group { get; set; } = "day";
     public DateOnly? From { get; set; }
     public DateOnly? To { get; set; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (string.IsNullOrEmpty(Kind) || !ReportCatalog.RequiredPermissions.ContainsKey(Kind))
+            yield return new ValidationResult("Choose a supported report type.", [nameof(Kind)]);
+    }
 }
 public sealed record ReportView(string Title, DateOnly From, DateOnly To, string TimeZone, string[] Columns, object?[][] Rows, string? Note = null);
 public sealed record MoneyMetric(string Currency, decimal Amount);

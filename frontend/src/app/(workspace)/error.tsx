@@ -1,14 +1,7 @@
 "use client";
 
-import { Message } from "@/features/preferences/provider";
-import { Button } from "@/components/ui/button";
+import { StatusScreen } from "@/features/errors/status-screen";
 
-export default function WorkspaceError({ reset }: { reset: () => void }) {
-  return (
-    <div className="p-6">
-      <h1 className="text-xl font-semibold"><Message text="Workspace unavailable" /></h1>
-      <p className="my-3"><Message text="Check your connection and try again." /></p>
-      <Button onClick={reset}><Message text="Try again" /></Button>
-    </div>
-  );
+export default function WorkspaceError() {
+  return <StatusScreen status={500} refresh embedded />;
 }

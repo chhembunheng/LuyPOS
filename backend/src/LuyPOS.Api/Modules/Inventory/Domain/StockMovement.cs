@@ -21,7 +21,7 @@ public sealed class StockMovement : AuditableEntity
     public int QuantityChange { get; set; }
     public int BalanceAfter { get; set; }
 
-    public static StockMovement Apply(Product product, StockMovementKind kind, int change, long employeeId)
+    public static StockMovement Apply(Product product, StockMovementKind kind, int change, long? employeeId)
     {
         if (product.StockTrackingMode != StockTrackingMode.DIRECT)
             throw new ConflictException($"{product.Name} does not use DIRECT stock tracking.");
@@ -35,7 +35,7 @@ public sealed class StockMovement : AuditableEntity
     public static StockMovement Opening(Product product, long employeeId) =>
         Record(product, StockMovementKind.OPENING, product.QuantityOnHand, employeeId);
 
-    private static StockMovement Record(Product product, StockMovementKind kind, int change, long employeeId) => new()
+    private static StockMovement Record(Product product, StockMovementKind kind, int change, long? employeeId) => new()
     {
         Product = product, ProductId = product.Id, ProductName = product.Name, Sku = product.Sku,
         EmployeeId = employeeId, Kind = kind, QuantityChange = change, BalanceAfter = product.QuantityOnHand

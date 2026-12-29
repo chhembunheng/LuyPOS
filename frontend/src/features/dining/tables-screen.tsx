@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+
 import { Message, useMessages } from "@/features/preferences/provider";
 import { Armchair, ArrowRightLeft, Ban, Check, ChevronLeft, ChevronRight, CirclePlay, Clock3, DoorClosed, Filter, ListOrdered, MapPin, Merge, Pencil, Plus, QrCode, ReceiptText, RefreshCw, RotateCcw, Settings2, Sparkles, Trash2, UsersRound, X } from "lucide-react";
 import { ConfirmActionDialog, type ActionConfirmation } from "@/components/confirm-action-dialog";
@@ -80,7 +82,7 @@ export function TablesScreen({ session, result, areas, query, initialNow }: {
       const value = await operation();
       setConfirmation(null);
       if (success) success(value);
-      if (message) setNotice({ text: message, error: false });
+      if (message) toast.success(t(message));
       router.refresh();
     } catch (error) {
       setNotice({ text: getApiErrorMessage(error, "Unable to complete this table action."), error: true });
@@ -174,12 +176,12 @@ export function TablesScreen({ session, result, areas, query, initialNow }: {
     </Form>
     <ConfirmActionDialog confirmation={confirmation} busy={busy}
       error={notice?.error ? notice.text : undefined} onClose={() => setConfirmation(null)} />
-    {notice && !confirmation && !panel && <Alert variant={notice.error ? "destructive" : "success"} role={notice.error ? "alert" : "status"}>{notice.text}</Alert>}
+    {notice && !confirmation && !panel && <Alert variant="destructive" role="alert">{notice.text}</Alert>}
     <Dialog open={panel !== null} onOpenChange={open => { if (!open && !busy) show(null); }}>
       {panel && <DialogContent showCloseButton={false} aria-describedby={undefined}
         className="max-h-[90dvh] overflow-y-auto sm:max-w-xl [&>form]:m-0 [&>form]:max-w-none [&>form]:border-0 [&>form]:p-0 [&>section]:m-0 [&>section]:max-w-none [&>section]:border-0 [&>section]:p-0">
         <DialogTitle className="sr-only"><Message text="Table details" /></DialogTitle>
-        {notice && <Alert variant={notice.error ? "destructive" : "success"} role={notice.error ? "alert" : "status"}>{notice.text}</Alert>}
+        {notice && <Alert variant="destructive" role="alert">{notice.text}</Alert>}
         {panel.kind === "editor" && <TableEditor key={panel.table?.id ?? "new"} table={panel.table} areas={areas} busy={busy} save={save} close={() => show(null)} />}
         {panel.kind === "ordering-qr" && <OrderingQrPanel key={panel.sessionId} sessionId={panel.sessionId} tableNumber={panel.number} close={() => show(null)} />}
         {panel.kind === "qr" && <QrPanel key={panel.value.url} info={panel.value} tableId={panel.tableId} close={() => show(null)} />}
@@ -222,10 +224,11 @@ export function TablesScreen({ session, result, areas, query, initialNow }: {
         const open = current?.status === "OPEN" && Date.parse(current.expiresAt) > now;
         const canOpen = table.state === "AVAILABLE" && can(session, "table.open");
         const canReady = table.state === "CLEANING" && can(session, "table.clean");
-        const canOrderingQr = open && current && orderingQrPermissions.some(permission => can(session, permission));
+        const canTableQr = can(session, "table.qr.view");
+        const canOrderingQr = !canTableQr && open && current && orderingQrPermissions.some(permission => can(session, permission));
         const canOrders = current && can(session, orderRoute.permission);
         const openTable = () => void run(() => axios.post<SessionResponse>(endpoint(table, "/sessions")),
-          ({ data }) => show({ kind: "ordering-qr", number: table.number, sessionId: data.id }));
+          canTableQr ? undefined : ({ data }) => show({ kind: "ordering-qr", number: table.number, sessionId: data.id }), "Table opened.");
         const markReady = () => void run(() => axios.post(endpoint(table, "/ready")), undefined, "Table marked ready.");
         const menuQr = () => void run(() => axios.get<QrInfo>(endpoint(table, "/qr")),
           ({ data }) => show({ kind: "qr", tableId: table.id, value: data }));
@@ -238,10 +241,10 @@ export function TablesScreen({ session, result, areas, query, initialNow }: {
                 {canOpen && <DropdownMenuItem onSelect={openTable}><CirclePlay aria-hidden="true" /> <Message text="Open table" /></DropdownMenuItem>}
                 {canReady && <DropdownMenuItem onSelect={markReady}><Check aria-hidden="true" /> <Message text="Mark ready" /></DropdownMenuItem>}
                 {can(session, "table.qr.view") &&
-                  <DropdownMenuItem onSelect={menuQr}><QrCode aria-hidden="true" /> <Message text="Menu QR" /></DropdownMenuItem>}
+                  <DropdownMenuItem onSelect={menuQr}><QrCode aria-hidden="true" /> <Message text="Table QR" /></DropdownMenuItem>}
                 {current && can(session, orderRoute.permission) &&
                   <DropdownMenuItem asChild><Link href={`${orderRoute.page}?sessionId=${current.id}`}><ListOrdered aria-hidden="true" /> <Message text="Orders" /></Link></DropdownMenuItem>}
-                {open && current && orderingQrPermissions.some(permission => can(session, permission)) &&
+                {canOrderingQr && current &&
                   <DropdownMenuItem onSelect={() => show({ kind: "ordering-qr", number: table.number, sessionId: current.id })}>
                     <QrCode aria-hidden="true" /> <Message text="Show ordering QR" />
                   </DropdownMenuItem>}
@@ -307,7 +310,8 @@ export function TablesScreen({ session, result, areas, query, initialNow }: {
             {canOpen ? <Button type="button" size="sm" className="w-full" disabled={busy} onClick={openTable}><CirclePlay aria-hidden="true" /><Message text="Open table" /></Button> :
               canReady ? <Button type="button" size="sm" className="w-full" disabled={busy} onClick={markReady}><Check aria-hidden="true" /><Message text="Mark ready" /></Button> :
               canOrders ? <Button asChild size="sm" variant="outline" className="flex-1"><Link href={`${orderRoute.page}?sessionId=${current.id}`}><ListOrdered aria-hidden="true" /><Message text="Orders" /></Link></Button> :
-              can(session, "table.qr.view") && !canOrderingQr ? <Button type="button" variant="outline" size="sm" className="w-full" disabled={busy} onClick={menuQr}><QrCode aria-hidden="true" /><Message text="Menu QR" /></Button> : null}
+              null}
+            {canTableQr && <Button type="button" variant="outline" size="sm" className="flex-1" disabled={busy} onClick={menuQr}><QrCode aria-hidden="true" /><Message text="Table QR" /></Button>}
             {canOrderingQr && current && <Button type="button" variant="outline" size="sm" className="flex-1" disabled={busy}
               onClick={() => show({ kind: "ordering-qr", number: table.number, sessionId: current.id })}><QrCode aria-hidden="true" /><Message text="Ordering QR" /></Button>}
           </div>

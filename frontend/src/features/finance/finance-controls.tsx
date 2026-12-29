@@ -9,6 +9,8 @@ export const fieldClass = "h-10 w-full min-w-0 rounded-lg border border-input bg
 export const sectionClass = "space-y-4 rounded-xl border bg-card p-5 shadow-xs";
 export const tableClass = "w-full text-left text-sm [&_td]:px-4 [&_td]:py-3 [&_th]:bg-muted/50 [&_th]:px-4 [&_th]:py-3 [&_th]:font-medium [&_th]:text-muted-foreground [&_tbody_tr:hover]:bg-muted/30";
 
+export const financePageSize = 25;
+
 export function DateFields({ query }: { query: URLSearchParams }) {
   return <>
     <label className="grid gap-1 text-sm"><Message text="From" /><DatePicker label="From" name="from" defaultValue={query.get("from") ?? ""} /></label>
@@ -24,7 +26,7 @@ export function FinancePager({ path, page, query }: { path: string; page: Financ
   };
   return <nav className="flex items-center gap-2" aria-label="Pagination">
     {page.page > 1 && <Button size="sm" variant="outline" asChild><Link href={url(page.page - 1)}><Message text="Previous" /></Link></Button>}
-    {page.page * 25 < page.total && <Button size="sm" variant="outline" asChild><Link href={url(page.page + 1)}><Message text="Next" /></Link></Button>}
+    {page.page * financePageSize < page.total && <Button size="sm" variant="outline" asChild><Link href={url(page.page + 1)}><Message text="Next" /></Link></Button>}
   </nav>;
 }
 

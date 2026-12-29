@@ -49,7 +49,7 @@ export function QrPanel({ info, tableId, close }: { info: QrInfo; tableId: numbe
     <div className="dining-qr-print flex flex-col items-center text-center">
       <h2 className="text-xl font-semibold"><Message text="Table" /> {info.tableNumber}</h2>
       <p className="text-sm">{info.displayName}</p>
-      <p className="mt-2 text-sm"><Message text="Scan to view the menu" /></p>
+      <p className="mt-2 text-sm"><Message text="Scan to view the menu and order" /></p>
       <Image src={image} alt={`Scan for table ${info.tableNumber}`} width={224} height={224}
         unoptimized className="mt-3" onLoad={() => setReady(true)} onError={() => setFailed(true)} />
     </div>

@@ -119,7 +119,7 @@ public sealed class ReportRepository(LuyPosDbContext db) : IReportRepository
         var orders = db.Set<GuestOrder>().Where(x => x.DeletedAt == null);
         var placed = await orders.CountAsync(x => x.CreatedAt >= start && x.CreatedAt < end, ct);
         var pending = await orders.CountAsync(x => x.Status == OrderStatus.PENDING, ct);
-        var active = await db.Set<TableSession>().CountAsync(x => x.DeletedAt == null &&
+        var active = await db.Set<TableSession>().CountAsync(x => x.DeletedAt == null && x.TableId.HasValue &&
             (x.Status == TableSessionStatus.OPEN || x.Status == TableSessionStatus.BILL_REQUESTED), ct);
         var available = await db.Set<RestaurantTable>().CountAsync(x => x.IsActive && x.Area.IsActive && x.DeletedAt == null &&
             x.Area.DeletedAt == null && x.IdleState == IdleTableState.AVAILABLE && !x.Sessions.Any(s => s.DeletedAt == null &&

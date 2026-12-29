@@ -1,7 +1,9 @@
 "use client";
 
+import { toast } from "sonner";
+
 import { Message, useMessages } from "@/features/preferences/provider";
-import { FieldSelect, SelectOption } from "@/components/field-select";
+import { Checkbox } from "@/components/ui/checkbox";
 import type { ColumnDef } from "@tanstack/react-table";
 import axios from "axios";
 import { Pencil, Plus, Shield, UserCheck, UserX } from "lucide-react";
@@ -20,7 +22,7 @@ import { Input } from "@/components/ui/input";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { fetchPagedResource, toDataFetchResult } from "@/lib/data-table-adapter";
 import { can, type EmployeeSession } from "./access";
-import { roleAccess, type Employee, type EmployeePage, type PermissionOptions } from "./employee-types";
+import { employeeRolesAccess, type Employee, type EmployeePage, type PermissionOptions } from "./employee-types";
 
 type Editor = { mode: "create" } | { mode: "profile" | "access"; employee: Employee };
 
@@ -28,6 +30,7 @@ export function EmployeeManager({ session, employees, search, options }: {
   session: EmployeeSession; employees: EmployeePage; search: string; options: PermissionOptions | null;
 }) {
   const router = useRouter();
+  const t = useMessages();
   const [editor, setEditor] = useState<Editor | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmation, setConfirmation] = useState<ActionConfirmation | null>(null);
@@ -40,7 +43,7 @@ export function EmployeeManager({ session, employees, search, options }: {
     setNotice(null);
     try {
       await action();
-      setNotice({ text: success, error: false });
+      toast.success(success);
       setEditor(null);
       setConfirmation(null);
       setMutationVersion((v) => v + 1);
@@ -79,9 +82,9 @@ export function EmployeeManager({ session, employees, search, options }: {
     },
     {
       id: "roleName",
-      accessorFn: (row) => row.roleName ?? row.role ?? "Legacy",
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Role" />,
-      cell: ({ row }) => row.original.roleName ?? row.original.role ?? "Legacy",
+      accessorFn: (row) => row.roleNames?.join(", ") || row.roleName || row.role || "Legacy",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Roles" />,
+      cell: ({ row }) => row.original.roleNames?.join(", ") || row.original.roleName || row.original.role || "Legacy",
       size: 160,
     },
     {
@@ -120,7 +123,7 @@ export function EmployeeManager({ session, employees, search, options }: {
                   onSelect={() => {
                     const toggle = () => void run(
                       () => axios.put(`/api/restaurant/employees/${employee.id}/status`, { enabled: !employee.enabled }),
-                      employee.enabled ? "Employee deactivated." : "Employee enabled.",
+                      t(employee.enabled ? "Employee deactivated." : "Employee enabled."),
                     );
                     if (!employee.enabled) {
                       toggle();
@@ -145,7 +148,7 @@ export function EmployeeManager({ session, employees, search, options }: {
       enableSorting: false,
       enableHiding: false,
     },
-  ], [busy, owner, run, session]);
+  ], [busy, owner, run, session, t]);
 
   const exportConfig = useMemo(() => ({
     entityName: "employees",
@@ -160,7 +163,7 @@ export function EmployeeManager({ session, employees, search, options }: {
     transformFunction: (row: Employee) => ({
       username: row.username,
       email: row.email,
-      roleName: row.roleName ?? row.role ?? "Legacy",
+      roleName: row.roleNames?.join(", ") || row.roleName || row.role || "Legacy",
       status: !row.role ? "Pending enrollment" : row.enabled ? "Active" : "Inactive",
     }),
     enableCsv: true,
@@ -181,7 +184,7 @@ export function EmployeeManager({ session, employees, search, options }: {
       <ConfirmActionDialog confirmation={confirmation} busy={busy}
         error={notice?.error ? notice.text : undefined} onClose={() => setConfirmation(null)} />
       {notice && !confirmation && !editor && (
-        <Alert role={notice.error ? "alert" : "status"} variant={notice.error ? "destructive" : "success"}>{notice.text}</Alert>
+        <Alert role="alert" variant="destructive">{notice.text}</Alert>
       )}
       <DataTable<Employee, unknown>
         getColumns={getColumns}
@@ -214,7 +217,8 @@ function EmployeeEditor({ editor, options, busy, error, onCancel, onSave }: {
 }) {
   const t = useMessages();
   const employee = editor.mode === "create" ? null : editor.employee;
-  const [role, setRole] = useState(employee?.role ?? (options?.roles.some(option => option.code === "STAFF") ? "STAFF" : ""));
+  const [roles, setRoles] = useState<string[]>(employee?.roles?.length ? employee.roles : employee?.role ? [employee.role]
+    : options?.roles.some(option => option.code === "STAFF") ? ["STAFF"] : []);
   const profileFields = editor.mode !== "access";
   const passwordField = editor.mode !== "profile";
   const title = editor.mode === "create" ? t("Add employee")
@@ -223,17 +227,17 @@ function EmployeeEditor({ editor, options, busy, error, onCancel, onSave }: {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (passwordField && !role) return;
+    if (passwordField && roles.length === 0) return;
     const form = new FormData(event.currentTarget);
     const profile = { username: form.get("username"), email: form.get("email") };
     const password = form.get("password") || null;
     const base = "/api/restaurant/employees";
     if (editor.mode === "create")
-      return void onSave(() => axios.post(base, { ...profile, password, ...roleAccess(role) }), t("Employee created."));
+      return void onSave(() => axios.post(base, { ...profile, password, ...employeeRolesAccess(roles) }), t("Employee created."));
     if (editor.mode === "profile")
       return void onSave(() => axios.put(`${base}/${editor.employee.id}`, profile), t("Employee updated."));
     return void onSave(() => axios.put(`${base}/${editor.employee.id}/access`, {
-      newPassword: password, ...roleAccess(role),
+      newPassword: password, ...employeeRolesAccess(roles),
     }), t("Employee access saved."));
   }
 
@@ -254,25 +258,29 @@ function EmployeeEditor({ editor, options, busy, error, onCancel, onSave }: {
           </>
         )}
         {passwordField && options && (
-          <label className="grid gap-1 text-sm"><Message text="Role" />
-            <FieldSelect value={role} aria-label={t("Role")} required
-              onValueChange={selectedValue => setRole(selectedValue)}>
-              <SelectOption value=""><Message text="Choose a role" /></SelectOption>
-              {options.roles.map((option) => <SelectOption key={option.code} value={option.code}>{option.name}</SelectOption>)}
-            </FieldSelect>
-          </label>
+          <fieldset className="grid max-h-48 gap-2 overflow-auto rounded-md border p-3 sm:col-span-2">
+            <legend className="px-1 text-sm font-medium"><Message text="Roles" /></legend>
+            {options.roles.map(option => <label key={option.code} className="flex items-center gap-2 text-sm">
+              <Checkbox checked={roles.includes(option.code)} onCheckedChange={checked => setRoles(current => {
+                if (!checked) return current.filter(code => code !== option.code);
+                if (option.code === "OWNER") return ["OWNER"];
+                return [...current.filter(code => code !== "OWNER"), option.code];
+              })} />
+              {option.name}
+            </label>)}
+          </fieldset>
         )}
         {passwordField && (
           <label className="grid gap-1 text-sm"><Message text={employee?.role ? "New password (optional)" : "Initial password"} />
             <Input name="password" type="password" autoComplete="new-password" required={!employee?.role} minLength={12} maxLength={128} />
           </label>
         )}
-        {passwordField && <p className="rounded-md bg-muted p-3 text-sm text-muted-foreground sm:col-span-2"><Message text="Employees inherit permissions from their assigned role." /></p>}
+        {passwordField && <p className="rounded-md bg-muted p-3 text-sm text-muted-foreground sm:col-span-2"><Message text="Employees inherit permissions from their assigned roles." /></p>}
         {passwordField && hasOverrides && <Alert className="border-warning-border bg-warning-surface text-warning sm:col-span-2"><Message text="Saving access will remove existing individual permission overrides." /></Alert>}
         {error && <Alert variant="destructive" role="alert" className="sm:col-span-2">{error}</Alert>}
         <div className="flex justify-end gap-2 border-t pt-4 sm:col-span-2">
           <Button type="button" variant="outline" onClick={onCancel}><Message text="Cancel" /></Button>
-          <Button type="submit" disabled={passwordField && !role}><Message text={busy ? "Saving…" : "Save employee"} /></Button>
+          <Button type="submit" disabled={passwordField && roles.length === 0}><Message text={busy ? "Saving…" : "Save employee"} /></Button>
         </div>
       </fieldset>
     </form>

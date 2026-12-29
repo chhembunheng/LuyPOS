@@ -1,6 +1,7 @@
 import { requirePermission } from "@/features/identity/session";
 import { EmployeeManager } from "@/features/identity/employee-manager";
 import type { EmployeePage, PermissionOptions } from "@/features/identity/employee-types";
+import { pageResponse } from "@/features/errors/server";
 import { backendRequest, getEmployeeToken } from "@/lib/auth-proxy";
 
 export default async function EmployeesPage({ searchParams }: {
@@ -13,12 +14,9 @@ export default async function EmployeesPage({ searchParams }: {
   const token = await getEmployeeToken();
   const params = new URLSearchParams({ search, page: String(page) });
   const [employeesResponse, permissionResponse] = await Promise.all([
-    backendRequest(`/api/employees?${params}`, {}, token),
-    session.role === "OWNER" ? backendRequest("/api/employees/permissions", {}, token) : null,
+    pageResponse(backendRequest(`/api/employees?${params}`, {}, token)),
+    session.role === "OWNER" ? pageResponse(backendRequest("/api/employees/permissions", {}, token)) : null,
   ]);
-  if (!employeesResponse.ok || (permissionResponse && !permissionResponse.ok)) {
-    throw new Error("Unable to load employee data.");
-  }
   const employees: EmployeePage = await employeesResponse.json();
   const options: PermissionOptions | null = permissionResponse
     ? { roles: (await permissionResponse.json() as PermissionOptions).roles } : null;

@@ -69,6 +69,6 @@ public sealed class GuestAccessService(IDiningRepository repository, IDiningCred
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
     private static GuestSessionResponse GuestView(TableSession session, TableSessionGuest guest) =>
-        new(session.Table.Number, session.Table.DisplayName, session.Table.Area.Name, session.Status.ToString(),
+        new(session.Table!.Number, session.Table.DisplayName, session.Table.Area.Name, session.Status.ToString(),
             guest.ExpiresAt < session.ExpiresAt ? guest.ExpiresAt : session.ExpiresAt);
 }

@@ -23,6 +23,10 @@ public sealed record CartQuote(string Version, string Currency, OrderAmounts Amo
 public sealed record OrderSummary(long Id, string Number, string Status, string TableNumber, string Currency,
     OrderAmounts Amounts, DateTime? CreatedAt, string? RejectionReason, LineSnapshot[] Items, string Source = "QR_CODE");
 public sealed record OrderSubmission(OrderSummary Order, bool Replayed);
+public sealed record PublicOrderRequest([Required, RegularExpression("^[0-9A-F]{64}$")] string Credential,
+    [Required] SubmitOrderRequest Order);
+public sealed record PublicOrderSubmission(OrderSummary Order, bool Replayed, string Credential,
+    LuyPOS.Api.Modules.Dining.Application.Contracts.GuestSessionResponse Session);
 public sealed record SharedBill(string TableNumber, string Status, string Currency, int OrderCount, OrderAmounts Amounts,
     decimal Discount = 0, decimal? Paid = null, decimal? Balance = null);
 public sealed record RejectOrderRequest([Required, StringLength(300)] string Reason);

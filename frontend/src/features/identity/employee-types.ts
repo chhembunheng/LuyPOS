@@ -4,6 +4,8 @@ export type Employee = {
   email: string;
   role: string | null;
   roleName: string | null;
+  roles?: string[];
+  roleNames?: string[];
   enabled: boolean;
   permissions: string[];
   excludedPermissions: string[];
@@ -16,4 +18,8 @@ export type PermissionOptions = {
 
 export function roleAccess(role: string) {
   return { role, permissions: [], excludedPermissions: [] };
+}
+
+export function employeeRolesAccess(roles: string[]) {
+  return { ...roleAccess(roles[0] ?? ""), roles };
 }

@@ -9,6 +9,7 @@ public interface IDiningRepository
     Task SaveAsync(CancellationToken ct);
     void Add(DiningArea area);
     void Add(RestaurantTable table);
+    void Add(TableSession session);
     void Audit(long actorId, string action, string key, long id);
 
     Task<DiningPage<DiningArea>> AreasAsync(DiningListQuery query, CancellationToken ct);
@@ -24,8 +25,10 @@ public interface IDiningRepository
     Task<bool> TableNumberInUseAsync(string number, long id, CancellationToken ct);
 
     Task<TableSession?> SessionAsync(long id, DateTime now, CancellationToken ct);
+    Task<DiningPage<TableSession>> TakeawaysAsync(DiningListQuery query, CancellationToken ct);
     Task<SessionTarget[]> TargetsAsync(long sourceTableId, bool transfer, bool merge, DateTime now, CancellationToken ct);
     Task<GuestRestaurant> RestaurantAsync(CancellationToken ct);
+    Task<TableSessionGuest?> GuestByHashAsync(string hash, CancellationToken ct);
     Task<TableSessionGuest?> GuestAsync(string hash, DateTime now, CancellationToken ct);
     Task<TableSessionGuest?> ActiveGuestAsync(long id, DateTime now, CancellationToken ct);
     Task RevokeGuestAsync(long guestId, DateTime now, CancellationToken ct);

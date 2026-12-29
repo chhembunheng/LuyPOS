@@ -36,8 +36,9 @@ public sealed class EmployeeService(IEmployeeRepository employees, IAuthReposito
         var user = new User { Enabled = true };
         await SetProfileAsync(user, request.Username, request.Email, ct);
         user.Password = hasher.HashPassword(user, request.Password);
-        await AssignRoleAsync(user, request.Role, ct);
-        await SetPermissionsAsync(user, request.Role, request.Permissions, request.ExcludedPermissions ?? [], ct);
+        var roles = request.Roles ?? [request.Role];
+        await AssignRolesAsync(user, roles, ct);
+        await SetPermissionsAsync(user, EmployeeAccess.RoleOf(user)!, request.Permissions, request.ExcludedPermissions ?? [], ct);
         employees.Add(user);
         await employees.SaveAsync(ct);
         await SaveAuditAsync(actor, "employee.create", user.Id, ct);
@@ -63,7 +64,10 @@ public sealed class EmployeeService(IEmployeeRepository employees, IAuthReposito
         await AuthorizeAsync(actor, sid, null, ct);
         var user = await FindAsync(id, ct);
         var currentRole = EmployeeAccess.RoleOf(user);
-        var role = request.Role ?? currentRole ?? PermissionCatalog.Staff;
+        var currentRoles = EmployeeAccess.RolesOf(user);
+        var roles = request.Roles ?? (request.Role is { } selected ? [selected] :
+            currentRoles.Length > 0 ? currentRoles : [PermissionCatalog.Staff]);
+        var role = PermissionCatalog.RoleOf(roles);
         if (currentRole is null)
         {
             if (!EmployeeRules.ValidPassword(request.NewPassword))
@@ -73,14 +77,14 @@ public sealed class EmployeeService(IEmployeeRepository employees, IAuthReposito
             user.Enabled = true;
         }
 
-        if (currentRole != role)
+        if (currentRoles.Length != roles.Length || !currentRoles.ToHashSet().SetEquals(roles))
         {
-            if (currentRole == PermissionCatalog.Owner && user.Enabled)
+            if (currentRole == PermissionCatalog.Owner && role != PermissionCatalog.Owner && user.Enabled)
                 EmployeeRules.EnsureOwnerRemains(true, await employees.ActiveOwnerCountAsync(ct));
-            await AssignRoleAsync(user, role, ct);
+            await AssignRolesAsync(user, roles, ct);
         }
 
-        await SetPermissionsAsync(user, role, request.Permissions, request.ExcludedPermissions ?? [], ct);
+        await SetPermissionsAsync(user, EmployeeAccess.RoleOf(user)!, request.Permissions, request.ExcludedPermissions ?? [], ct);
         if (request.NewPassword is not null)
         {
             if (!EmployeeRules.ValidPassword(request.NewPassword))
@@ -130,13 +134,20 @@ public sealed class EmployeeService(IEmployeeRepository employees, IAuthReposito
             throw new ForbiddenException();
     }
 
-    private async Task AssignRoleAsync(User user, string code, CancellationToken ct)
+    private async Task AssignRolesAsync(User user, string[] codes, CancellationToken ct)
     {
-        var role = await employees.RoleAsync(code, ct)
-            ?? throw new RequestValidationException(["Choose a role that exists."]);
-        foreach (var link in user.UserRoles.Where(x => x.DeletedAt == null && x.Role.Code != null))
+        if (codes.Length == 0 || codes.Distinct().Count() != codes.Length ||
+            codes.Any(code => code is null || code.Length > 40 ||
+                (code != PermissionCatalog.Owner && code != PermissionCatalog.Staff && !PermissionCatalog.IsCustomRole(code))) ||
+            (codes.Contains(PermissionCatalog.Owner) && codes.Length != 1))
+            throw new RequestValidationException(["Choose valid, distinct roles. The owner role must be assigned alone."]);
+        var roles = new List<Role>();
+        foreach (var code in codes)
+            roles.Add(await employees.RoleAsync(code, ct) ?? throw new RequestValidationException(["Choose a role that exists."]));
+        foreach (var link in user.UserRoles.Where(x => x.DeletedAt == null && x.Role.Code != null && !codes.Contains(x.Role.Code)))
             link.DeletedAt = DateTime.UtcNow;
-        user.UserRoles.Add(new UserRole { Role = role });
+        foreach (var role in roles.Where(role => !user.UserRoles.Any(link => link.DeletedAt == null && link.Role.Code == role.Code)))
+            user.UserRoles.Add(new UserRole { Role = role });
     }
 
     private async Task SetProfileAsync(User user, string username, string email, CancellationToken ct)
@@ -189,8 +200,11 @@ public sealed class EmployeeService(IEmployeeRepository employees, IAuthReposito
         var role = EmployeeAccess.RoleOf(user);
         var roleName = user.UserRoles.FirstOrDefault(x => x.DeletedAt == null && x.Role.Code == role)
             ?.Role.Translations.FirstOrDefault()?.Name;
+        var roles = EmployeeAccess.RolesOf(user);
+        var roleNames = roles.Select(code => user.UserRoles.First(x => x.DeletedAt == null && x.Role.Code == code)
+            .Role.Translations.FirstOrDefault()?.Name ?? code).ToArray();
         return new EmployeeResponse(user.Id, user.Name, user.Email, role, roleName, user.Enabled,
             includeGrants ? EmployeeAccess.DirectPermissions(user) : [],
-            includeGrants ? EmployeeAccess.DeniedPermissions(user) : []);
+            includeGrants ? EmployeeAccess.DeniedPermissions(user) : [], roles, roleNames);
     }
 }

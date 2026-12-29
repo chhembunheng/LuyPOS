@@ -2,14 +2,14 @@ import { isLocale, translate } from "@/features/preferences/locale";
 import { PreferencesMenu } from "@/features/preferences/preferences-menu";
 import { GuestStatus } from "@/features/dining/guest-status";
 import { GuestEntry } from "@/features/ordering/guest-ui";
+import { pageResponse } from "@/features/errors/server";
 import { guestApi } from "@/features/dining/server";
 import type { GuestSession } from "@/features/dining/types";
 
 export default async function GuestSessionPage({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
   const { lang } = await searchParams;
   const locale = isLocale(lang) ? lang : "en";
-  const result = await guestApi("session", {}, true);
-  if (!result.ok && result.status !== 401) throw new Error("The table session could not be loaded.");
+  const result = await pageResponse(guestApi("session", {}, true), [401]);
   const session: GuestSession | null = result.ok ? await result.json() : null;
   return <GuestEntry lang={locale}>
     <div className="mb-4 flex justify-end"><PreferencesMenu guestLocale={locale} /></div>

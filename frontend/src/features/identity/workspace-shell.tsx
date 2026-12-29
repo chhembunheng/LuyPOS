@@ -11,6 +11,8 @@ import { sidebarCookie, sidebarGroupsCookie } from "@/features/preferences/local
 import { PreferencesMenu } from "@/features/preferences/preferences-menu";
 import { savePreference, useMessages } from "@/features/preferences/provider";
 import { activeWorkspace, dashboardRoute, orderedWorkspaceGroups, type WorkspaceGroup, type WorkspaceLink } from "./access";
+import { menuManagementRoute } from "./role-routes";
+import { cn } from "@/lib/utils";
 import { WorkspaceAccount } from "./workspace-account";
 import { WorkspaceIcon } from "./workspace-icon";
 import { WorkspaceSidebar, WorkspaceSidebarDrawer } from "./workspace-sidebar";
@@ -27,6 +29,7 @@ export function WorkspaceShell({ links, username, initialSidebarCollapsed, initi
   const t = useMessages();
   const active = activeWorkspace(links, pathname);
   const atDashboard = pathname === dashboardRoute;
+  const fullWidth = pathname === menuManagementRoute;
   const dashboardLabel = links.find(link => link.href === dashboardRoute)?.label ?? "Your workspace";
   const [collapsed, setCollapsed] = useState(initialSidebarCollapsed);
   const activeGroup = active?.groupKey ?? active?.group;
@@ -93,7 +96,7 @@ export function WorkspaceShell({ links, username, initialSidebarCollapsed, initi
     }} />
     <div className="min-w-0 flex-1">
       <header className="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur-sm">
-        <div className="mx-auto flex min-h-[72px] w-full max-w-[96rem] items-center justify-between gap-3 px-4 sm:px-7 lg:px-8">
+        <div className={cn("mx-auto flex min-h-[72px] w-full items-center justify-between gap-3 px-4 sm:px-7 lg:px-8", !fullWidth && "max-w-[96rem]")}>
           <div className="flex min-w-0 items-center gap-3 sm:gap-4">
             <Button type="button" variant="outline" size="icon"
               aria-label={toggleLabel} title={toggleLabel} aria-expanded={!collapsed}
@@ -168,7 +171,7 @@ export function WorkspaceShell({ links, username, initialSidebarCollapsed, initi
           </div>
         </div>
       </header>
-      <main id="workspace-content" className="mx-auto w-full max-w-[96rem] px-4 py-6 sm:px-7 lg:px-8 lg:py-8">
+      <main id="workspace-content" className={cn("mx-auto w-full px-4 py-6 sm:px-7 lg:px-8 lg:py-8", !fullWidth && "max-w-[96rem]")}>
         {children}
       </main>
     </div>

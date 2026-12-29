@@ -30,14 +30,14 @@ public static class PermissionCatalog
     };
     public static IReadOnlyDictionary<string, string[]> Presets { get; } = new Dictionary<string, string[]>
     {
-        ["Cashier"] = ["dashboard.view", "product.view", "table.view", "table.open", "table.close", "table.bill", "table.pin", "table.clean", "order.view", "order.create", "order.update", "order.confirm", "payment.view", "payment.create", ManualKhqr,
+        ["Cashier"] = ["dashboard.view", "product.view", "table.view", "table.open", "table.close", "table.bill", "table.pin", "table.qr.view", "table.clean", "order.view", "order.create", "order.update", "order.confirm", "payment.view", "payment.create", ManualKhqr,
             "shift.view", "shift.open", "shift.cash", "shift.close"],
-        ["Waiter"] = ["dashboard.view", "product.view", "table.view", "table.open", "table.transfer", "table.pin", "table.clean", "order.view", "order.create", "order.confirm", "order.serve", "service.view", "service.acknowledge", "service.complete"],
+        ["Waiter"] = ["dashboard.view", "product.view", "table.view", "table.open", "table.transfer", "table.pin", "table.qr.view", "table.clean", "order.view", "order.create", "order.confirm", "order.serve", "service.view", "service.acknowledge", "service.complete"],
         ["Kitchen"] = ["kitchen.view", "kitchen.prepare", "kitchen.ready"],
         ["Bartender"] = ["bar.view", "bar.prepare", "bar.ready"],
         ["Inventory Staff"] = ["dashboard.view", "product.view", "inventory.view", "inventory.manage",
             "supplier.view", "supplier.create", "supplier.update", "purchase.view", "purchase.create", "purchase.update", "purchase.receive"],
-        ["Manager"] = ["dashboard.view", "staff.view", "category.view", "product.view", "table.view", "table.open", "table.close", "table.transfer", "table.merge", "order.view", "order.confirm", "order.reject", "order.cancel", "order.serve", "payment.view", "discount.apply", "inventory.view", "report.view"]
+        ["Manager"] = ["dashboard.view", "staff.view", "category.view", "product.view", "table.view", "table.open", "table.close", "table.transfer", "table.merge", "table.qr.view", "order.view", "order.confirm", "order.reject", "order.cancel", "order.serve", "payment.view", "discount.apply", "inventory.view", "report.view", "station.view", "station.assign", "kitchen.view", "bar.view"]
     };
 
     public static string? RoleOf(IEnumerable<string?> roles)

@@ -13,6 +13,32 @@ namespace LuyPOS.Api.Tests.Integration;
 public sealed partial class RestaurantApiTests
 {
     [PostgresFact]
+    public async Task Takeaway_orders_use_preparation_and_checkout_without_occupying_a_table()
+    {
+        using var owner = await LoginAsync(Owner, OwnerPassword);
+        var (table, _) = await CreateTableAsync(owner, "TAKEOUT");
+        var takeaway = await CreateAsync<TakeawayResponse>(owner, "/api/pos/takeaways", new {});
+        var other = await CreateAsync<TakeawayResponse>(owner, "/api/pos/takeaways", new {});
+        Assert.Null(takeaway.Session.TableId);
+        Assert.NotEqual(takeaway.Number, other.Number);
+        Assert.Equal("AVAILABLE", (await owner.GetFromJsonAsync<TableResponse>($"/api/tables/{table.Id}"))!.State);
+        Assert.Equal(HttpStatusCode.Conflict, (await owner.GetAsync($"/api/table-sessions/{takeaway.Session.Id}/ordering-qr")).StatusCode);
+        var product = await RoutedProductAsync(owner, "TAKEOUT-ITEM", 1, 0, "NONE");
+        var order = await ManualOrderAsync(owner, takeaway.Session.Id, [new(product.Id, null, 1, [], null)]);
+        Assert.Equal(takeaway.Number, order.TableNumber);
+        await ServeOrderAsync(owner, order, 1, "kitchen");
+        var invoiceResult = await owner.PostAsJsonAsync($"/api/invoices/sessions/{takeaway.Session.Id}", new IssueInvoiceRequest(0, null));
+        Assert.Equal(HttpStatusCode.OK, invoiceResult.StatusCode);
+        var invoice = (await invoiceResult.Content.ReadFromJsonAsync<InvoiceView>())!;
+        Assert.Equal(takeaway.Number, invoice.TableNumber);
+        var payment = new RecordPaymentRequest(Guid.NewGuid(), "CASH_USD", "TABLE", null, null, null, null, invoice.Total, null, false);
+        Assert.Equal(HttpStatusCode.OK, (await owner.PostAsJsonAsync($"/api/invoices/{invoice.Id}/payments", payment)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await owner.PostAsync($"/api/invoices/{invoice.Id}/checkout", null)).StatusCode);
+        var active = (await owner.GetFromJsonAsync<DiningPage<TakeawayResponse>>("/api/pos/takeaways"))!;
+        Assert.Equal(other.Session.Id, Assert.Single(active.Items).Session.Id);
+        Assert.Equal("AVAILABLE", (await owner.GetFromJsonAsync<TableResponse>($"/api/tables/{table.Id}"))!.State);
+    }
+    [PostgresFact]
     public async Task New_khqr_grant_starts_disabled_in_production_until_settings_are_enabled()
     {
         var productionDatabase = databaseName + "_prod";
@@ -135,7 +161,7 @@ public sealed partial class RestaurantApiTests
         Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync($"/api/guest/seatings/{session.OrderingToken}/join", null)).StatusCode);
         Assert.Equal("COMPLETED", (await owner.GetFromJsonAsync<OrderSummary>($"/api/orders/{order.Id}"))!.Status);
         Assert.Equal(HttpStatusCode.Unauthorized, (await guest.GetAsync("/api/guest/session")).StatusCode);
-        Assert.Equal("CLEANING", (await owner.GetFromJsonAsync<TableResponse>($"/api/tables/{table.Id}"))!.State);
+        Assert.Equal("AVAILABLE", (await owner.GetFromJsonAsync<TableResponse>($"/api/tables/{table.Id}"))!.State);
     }
 
     [PostgresFact]

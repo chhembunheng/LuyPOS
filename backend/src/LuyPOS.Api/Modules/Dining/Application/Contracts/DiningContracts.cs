@@ -27,7 +27,8 @@ public sealed record TableResponse(long Id, string Number, string DisplayName, l
     int SeatCapacity, bool IsActive, string State, DateTime? CreatedAt, DateTime? UpdatedAt, SessionResponse? Session);
 public sealed record TablePage(TableResponse[] Items, int Page, int PageSize, int Total, DateTime ServerTime);
 public sealed record TableStateRequest([Required, StringLength(16)] string State);
-public sealed record SessionResponse(long Id, long TableId, string Status, DateTime OpenedAt, DateTime ExpiresAt, int GuestCount);
+public sealed record SessionResponse(long Id, long? TableId, string Status, DateTime OpenedAt, DateTime ExpiresAt, int GuestCount);
+public sealed record TakeawayResponse(string Number, SessionResponse Session);
 public sealed record CloseSessionRequest(bool Cancelled = false);
 public sealed record TransferRequest([Range(1, long.MaxValue)] long TableId);
 public sealed record MergeRequest([Range(1, long.MaxValue)] long TargetSessionId);

@@ -7,6 +7,16 @@ export function guestHref(path: string, lang: GuestLocale, query?: URLSearchPara
   return `${path}?${params}`;
 }
 
+export function tableQuery(tableQr?: string, query?: URLSearchParams) {
+  const params = new URLSearchParams(query);
+  if (tableQr) params.set("tableQr", tableQr);
+  return params;
+}
+
+export function guestOrderPath(tableQr?: string) {
+  return tableQr ? `tables/${tableQr}/orders` : "orders";
+}
+
 export function guestOrderingAllows(path: string, method: string) {
   if (["ordering", "menu", "orders", "bill", "service-requests"].includes(path) && method === "GET") return true;
   if (/^menu\/products\/[1-9]\d*$/.test(path)) return method === "GET";

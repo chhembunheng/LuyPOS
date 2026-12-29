@@ -15,6 +15,7 @@ export function GuestFrame({ context, lang, page, active = page, query, children
   query?: URLSearchParams; children: ReactNode;
 }) {
   const joined = "cartKey" in context;
+  const tableQr = "tableQr" in context ? context.tableQr : undefined;
   const restaurant = localized(lang, context.restaurantNameEn, context.restaurantNameKh);
   const table = translate(lang, "Table {name}", { name: context.tableNumber });
   const tableLabel = <><MapPin className="size-3.5 shrink-0" aria-hidden="true" /> {table}</>;
@@ -31,7 +32,7 @@ export function GuestFrame({ context, lang, page, active = page, query, children
           </div>
           <div className="min-w-0">
             <p className="text-base font-bold leading-tight [overflow-wrap:anywhere] sm:text-lg">{restaurant}</p>
-            {joined ? <Link className={`mt-1 ${tableClass} hover:underline`} href={guestHref(guestSessionPage, lang)}>
+            {joined && !tableQr ? <Link className={`mt-1 ${tableClass} hover:underline`} href={guestHref(guestSessionPage, lang)}>
               {tableLabel}<ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
             </Link> : <span className={`mt-1 ${tableClass}`}>{tableLabel}</span>}
           </div>
@@ -43,7 +44,7 @@ export function GuestFrame({ context, lang, page, active = page, query, children
       </div>
     </header>
     <div className={`mx-auto w-full px-4 pt-5 sm:px-8 sm:pt-8 ${active === guestRoutes.menu ? "max-w-6xl" : "max-w-3xl"}`}>{children}</div>
-    {joined && <GuestNav cartKey={context.cartKey} lang={lang} active={active} />}
+    {joined && <GuestNav cartKey={context.cartKey} lang={lang} active={active} tableQr={tableQr} />}
   </main>;
 }
 

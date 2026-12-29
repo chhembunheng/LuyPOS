@@ -1,10 +1,10 @@
 import "server-only";
+import { pageResponse } from "@/features/errors/server";
 import { backendRequest, getEmployeeToken } from "@/lib/auth-proxy";
 import type { QueryParams } from "./types";
 
 export async function readCatalog<T>(resource: string, query?: URLSearchParams): Promise<T> {
-  const response = await backendRequest(`/api/${resource}${query?.size ? `?${query}` : ""}`, {}, await getEmployeeToken());
-  if (!response.ok) throw new Error("The catalog could not be loaded.");
+  const response = await pageResponse(backendRequest(`/api/${resource}${query?.size ? `?${query}` : ""}`, {}, await getEmployeeToken()));
   return response.json();
 }
 

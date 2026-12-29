@@ -24,7 +24,7 @@ The four catalog levels use existing `menus` rows distinguished by `kind`. `menu
 | Management / Dashboard | dashboard.view |
 | Management / Employees | staff.view, staff.update, staff.deactivate. staff.create is owner-only. |
 | Administration / Roles | role.manage is owner-only. |
-| Administration / Menu Management | menu.view and menu.update are owner-only. The page edits the shared menu hierarchy and icon selection. |
+| Administration / Menu Management | menu.view and menu.update are owner-only. The page creates, renames, moves, reorders and deletes shared navigation items and edits icons. Pages can link to existing workspace routes, and page actions can link to registered permissions. Removing navigation items retains existing role grants. Dashboard, Roles and Menu Management are protected navigation destinations. |
 | Management / Restaurant settings | setting.manage |
 | Catalog / Products | product.view for listing and details. product.create, product.update, product.delete gate writes. product.cost.view gates reading and writing cost. |
 | Catalog / Categories | category.view, category.create, category.update, category.delete |
