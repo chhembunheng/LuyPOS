@@ -71,6 +71,7 @@ function ProductEditor({ context, item, lang, store, editing }: FormProps & { st
           variantId: variant?.id ?? null, variantName: variant?.name ?? null, variantNameKh: variant?.nameKh ?? null,
           modifierIds: chosen.map((option) => option.id), options: chosen.map(({ name, nameKh }) => ({ name, nameKh })),
           quantity: units, instructions: String(form.get("instructions") ?? "").trim() || null,
+          imageUrl: product.imageUrl, unitPrice: price,
         };
         return { ...previous, items: editing ? previous.items.map((current) => current.key === editing.key ? row : current) : [...previous.items, row] };
       });

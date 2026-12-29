@@ -49,8 +49,13 @@ public sealed class BillingRepository(LuyPosDbContext db) : IBillingRepository, 
             .OrderBy(x => x.Id).ToArrayAsync(ct);
     }
 
-    public Task<RestaurantSetting> SettingsAsync(CancellationToken ct) =>
-        db.RestaurantSettings.AsNoTracking().SingleAsync(x => x.Id == RestaurantSetting.SingletonId, ct);
+    public async Task<RestaurantSetting> SettingsAsync(CancellationToken ct)
+    {
+        var settings = await db.RestaurantSettings.AsNoTracking().SingleAsync(x => x.Id == RestaurantSetting.SingletonId, ct);
+        var address = await db.Branches.Where(x => x.Id == db.ActiveBranchId).Select(x => x.Address).SingleOrDefaultAsync(ct);
+        if (!string.IsNullOrWhiteSpace(address)) settings.Address = address;
+        return settings;
+    }
 
     public Task<bool> ReferenceUsedAsync(TenderMethod method, string reference, CancellationToken ct) =>
         db.Set<Payment>().AnyAsync(x => x.Method == method && x.Reference == reference && x.Status == PaymentStatus.SUCCESS, ct);

@@ -10,6 +10,7 @@ public static class CapabilityTree
             ["role"] = ("Management", "Employees and access", "Roles"),
             ["menu"] = ("Management", "Configuration", "Menu Management"),
             ["setting"] = ("Management", "Configuration", "Restaurant settings"),
+            ["branch"] = ("Management", "Configuration", "Branches"),
             ["audit"] = ("Management", "Compliance", "Audit logs"),
             ["category"] = ("Catalog", "Menu setup", "Categories"),
             ["product"] = ("Catalog", "Menu setup", "Products"),
@@ -35,10 +36,10 @@ public static class CapabilityTree
     public static bool IsAssignable(string? permission) =>
         permission is not null && PermissionCatalog.All.Contains(permission) &&
         permission is not ("staff.create" or PermissionCatalog.ManageRoles) &&
-        !permission.StartsWith("menu.", StringComparison.Ordinal);
+        !permission.StartsWith("menu.", StringComparison.Ordinal) && !permission.StartsWith("branch.", StringComparison.Ordinal);
 
     public static bool RequiresActivation(string permission) =>
         PermissionCatalog.All.Contains(permission) && (permission.StartsWith("supplier.", StringComparison.Ordinal) ||
             permission.StartsWith("purchase.", StringComparison.Ordinal) || permission.StartsWith("shift.", StringComparison.Ordinal) ||
-            permission == "report.export" || permission.StartsWith("menu.", StringComparison.Ordinal));
+            permission == "report.export" || permission.StartsWith("menu.", StringComparison.Ordinal) || permission.StartsWith("branch.", StringComparison.Ordinal));
 }

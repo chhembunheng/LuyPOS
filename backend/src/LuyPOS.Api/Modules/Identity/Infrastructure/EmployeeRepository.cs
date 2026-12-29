@@ -2,6 +2,7 @@ using LuyPOS.Api.Infrastructure.Persistence;
 using LuyPOS.Api.Modules.Identity.Application;
 using LuyPOS.Api.Modules.Identity.Domain;
 using LuyPOS.Api.Modules.Identity.Domain.Entities;
+using LuyPOS.Api.Modules.RestaurantSettings.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -11,9 +12,11 @@ public sealed class EmployeeRepository(LuyPosDbContext db) : IEmployeeRepository
 {
     public Task<IEmployeeTransaction> LockAsync(CancellationToken ct) => EmployeeWriteLock.BeginAsync(db, false, ct);
 
-    public async Task<(List<User> Users, int Total)> ListAsync(string search, int page, int pageSize, CancellationToken ct)
+    public async Task<(List<User> Users, int Total)> ListAsync(string search, int page, int pageSize, bool allBranches, CancellationToken ct)
     {
         var filter = db.Users.AsNoTracking().Where(x => x.Name.ToLower().Contains(search) || x.Email.ToLower().Contains(search));
+        if (!allBranches)
+            filter = filter.Where(x => db.EmployeeBranches.Any(link => link.UserId == x.Id && link.BranchId == db.ActiveBranchId));
         var count = await filter.CountAsync(ct);
         var users = await WithAccess(filter).OrderBy(x => x.Name).ThenBy(x => x.Id)
             .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
@@ -42,6 +45,15 @@ public sealed class EmployeeRepository(LuyPosDbContext db) : IEmployeeRepository
     public Task<int> ActiveOwnerCountAsync(CancellationToken ct) =>
         db.Users.CountAsync(x => x.Enabled && x.UserRoles.Any(link =>
             link.DeletedAt == null && link.Role.DeletedAt == null && link.Role.Code == PermissionCatalog.Owner), ct);
+
+    public Task<bool> InCurrentBranchAsync(long id, CancellationToken ct) =>
+        db.EmployeeBranches.AnyAsync(x => x.UserId == id && x.BranchId == db.ActiveBranchId, ct);
+
+    public async Task AssignCurrentBranchAsync(long id, CancellationToken ct)
+    {
+        if (!await InCurrentBranchAsync(id, ct))
+            db.EmployeeBranches.Add(new EmployeeBranch { UserId = id, BranchId = db.ActiveBranchId });
+    }
 
     public async Task RevokeSessionsAsync(long id, CancellationToken ct)
     {

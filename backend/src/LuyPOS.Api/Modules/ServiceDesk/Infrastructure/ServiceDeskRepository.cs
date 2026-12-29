@@ -40,8 +40,15 @@ public sealed class ServiceDeskRepository(LuyPosDbContext db, TimeProvider clock
 
     public async Task RecordBillAsync(TableSessionGuest guest, CancellationToken ct)
     {
-        if (await RecentAsync(guest.TableSessionId, ServiceKind.BILL, clock.GetUtcNow().UtcDateTime.AddSeconds(-30), ct) is null)
+        if (!await Pending(guest.TableSessionId).AnyAsync(x => x.Kind == ServiceKind.BILL, ct))
             Add(new ServiceRequest { TableSessionId = guest.TableSessionId, GuestId = guest.Id, Kind = ServiceKind.BILL });
+    }
+
+    public async Task CancelBillAsync(long sessionId, CancellationToken ct)
+    {
+        var requests = await Pending(sessionId).Where(x => x.Kind == ServiceKind.BILL).ToArrayAsync(ct);
+        foreach (var request in requests)
+            request.Finish(ServiceStatus.CANCELLED, null, clock.GetUtcNow().UtcDateTime);
     }
 
     public async Task CloseAsync(long sessionId, long actor, CancellationToken ct)

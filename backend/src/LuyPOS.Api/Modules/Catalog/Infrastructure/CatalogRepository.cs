@@ -15,6 +15,8 @@ public sealed class CatalogRepository(LuyPosDbContext db) : ICatalogRepository
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         // Serialize catalog edits so that deleting a definition cannot race with attaching it.
         await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(241017, 2)", ct);
+        if (!await db.Branches.AnyAsync(x => x.Id == db.ActiveBranchId && x.IsActive, ct))
+            throw new ConflictException("This branch is unavailable.");
         var result = await operation();
         await transaction.CommitAsync(ct);
         return result;
@@ -70,10 +72,12 @@ public sealed class CatalogRepository(LuyPosDbContext db) : ICatalogRepository
 
     public Task<StationEmployee[]> StationEmployeesAsync(long[] assignedIds, CancellationToken ct) =>
         db.Users.AsNoTracking().Where(x => assignedIds.Contains(x.Id) ||
-            (x.Enabled && x.UserRoles.Any(link => link.DeletedAt == null && link.Role.DeletedAt == null &&
+            (x.Enabled && db.EmployeeBranches.Any(branch => branch.UserId == x.Id && branch.BranchId == db.ActiveBranchId) &&
+                x.UserRoles.Any(link => link.DeletedAt == null && link.Role.DeletedAt == null &&
                 link.Role.Code != null && link.Role.Code != PermissionCatalog.Owner)))
             .OrderBy(x => x.Name).ThenBy(x => x.Id)
             .Select(x => new StationEmployee(x.Id, x.Name, x.Enabled &&
+                db.EmployeeBranches.Any(branch => branch.UserId == x.Id && branch.BranchId == db.ActiveBranchId) &&
                 x.UserRoles.Any(link => link.DeletedAt == null && link.Role.DeletedAt == null &&
                     link.Role.Code != null && link.Role.Code != PermissionCatalog.Owner))).ToArrayAsync(ct);
 

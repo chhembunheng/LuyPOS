@@ -14,15 +14,20 @@ import { activeWorkspace, dashboardRoute, orderedWorkspaceGroups, type Workspace
 import { menuManagementRoute } from "./role-routes";
 import { cn } from "@/lib/utils";
 import { WorkspaceAccount } from "./workspace-account";
+import { accountRoute } from "./account-routes";
 import { WorkspaceIcon } from "./workspace-icon";
 import { WorkspaceSidebar, WorkspaceSidebarDrawer } from "./workspace-sidebar";
+import { BranchSelector, type BranchOption } from "./branch-selector";
 
-export function WorkspaceShell({ links, username, initialSidebarCollapsed, initialOpenGroup, children }: {
+export function WorkspaceShell({ links, username, avatar, initialSidebarCollapsed, initialOpenGroup, children, branches = [], branchId = 1 }: {
   links: WorkspaceLink[];
   username: string;
+  avatar?: string | null;
   initialSidebarCollapsed: boolean;
   initialOpenGroup?: WorkspaceGroup | null;
   children: ReactNode;
+  branches?: BranchOption[];
+  branchId?: number;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -127,12 +132,13 @@ export function WorkspaceShell({ links, username, initialSidebarCollapsed, initi
                     </li>
                   </>
                 )}
-                <li className="truncate font-semibold" aria-current="page">{t(atDashboard ? dashboardLabel : active?.label ?? "Workspace")}</li>
+                <li className="truncate font-semibold" aria-current="page">{t(pathname === accountRoute ? "My account" : atDashboard ? dashboardLabel : active?.label ?? "Workspace")}</li>
               </ol>
             </nav>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+            <BranchSelector branches={branches} active={branchId} />
             {links.length > 0 && (
               <Dialog open={searchOpen} onOpenChange={open => { if (open) setQuery(""); setSearchOpen(open); }}>
                 <DialogTrigger asChild>
@@ -167,7 +173,7 @@ export function WorkspaceShell({ links, username, initialSidebarCollapsed, initi
               </Dialog>
             )}
             <PreferencesMenu showLabel />
-            <WorkspaceAccount username={username} />
+            <WorkspaceAccount username={username} avatar={avatar} />
           </div>
         </div>
       </header>

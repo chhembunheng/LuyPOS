@@ -3,12 +3,14 @@ using LuyPOS.Api.Modules.Identity.Application;
 using LuyPOS.Api.Modules.Identity.Domain;
 using LuyPOS.Api.Modules.Ordering.Application;
 using LuyPOS.Api.Shared.Application;
+using LuyPOS.Api.Infrastructure.Persistence;
+using LuyPOS.Api.Modules.RestaurantSettings.Application;
 using Microsoft.AspNetCore.SignalR;
 
 namespace LuyPOS.Api.Infrastructure.Realtime;
 
 public sealed class WorkspaceUpdates(WorkspaceSubscriptions subscriptions, IHubContext<WorkspaceHub> hub,
-    IServiceScopeFactory scopes, TimeProvider clock, ILogger<WorkspaceUpdates> logger) : IWorkspaceUpdates
+    IServiceScopeFactory scopes, TimeProvider clock, ILogger<WorkspaceUpdates> logger, LuyPosDbContext current) : IWorkspaceUpdates
 {
     public async Task PublishAsync(WorkspaceChange change)
     {
@@ -20,6 +22,10 @@ public sealed class WorkspaceUpdates(WorkspaceSubscriptions subscriptions, IHubC
             try
             {
                 using var scope = scopes.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<LuyPosDbContext>();
+                var branchId = current.ActiveBranchId;
+                db.ActiveBranchId = branchId;
+                var branches = scope.ServiceProvider.GetRequiredService<BranchScope>();
                 var auth = scope.ServiceProvider.GetRequiredService<IAuthRepository>();
                 var dining = scope.ServiceProvider.GetRequiredService<IDiningRepository>();
                 var prep = scope.ServiceProvider.GetRequiredService<IFulfillmentRepository>();
@@ -33,6 +39,7 @@ public sealed class WorkspaceUpdates(WorkspaceSubscriptions subscriptions, IHubC
                 var now = clock.GetUtcNow().UtcDateTime;
                 foreach (var (id, subscriber) in subscriptions.Subscribers)
                 {
+                    if (subscriber.BranchId != branchId) continue;
                     var allowed = new HashSet<string>();
                     if (subscriber.EmployeeSession == null)
                     {
@@ -41,7 +48,8 @@ public sealed class WorkspaceUpdates(WorkspaceSubscriptions subscriptions, IHubC
                             allowed.Add($"session:{session}");
                     }
                     else if (subscriber.ExpiresAt > now &&
-                        await auth.GetEmployeeAsync(subscriber.Id, subscriber.EmployeeSession, timeout.Token) is { } staff)
+                        await auth.GetEmployeeAsync(subscriber.Id, subscriber.EmployeeSession, timeout.Token) is { } staff &&
+                        await branches.CanAccessAsync(staff.Id, staff.Role, branchId, timeout.Token))
                     {
                         if (change.Orders && (staff.Permissions.Contains("order.view") || staff.Permissions.Contains("order.serve"))) allowed.Add("orders");
                         if (change.Service && staff.Permissions.Contains("service.view")) allowed.Add("service");
@@ -53,29 +61,31 @@ public sealed class WorkspaceUpdates(WorkspaceSubscriptions subscriptions, IHubC
                             foreach (var bar in new[] { false, true })
                             {
                                 if (!staff.Permissions.Contains(bar ? "bar.view" : "kitchen.view")) continue;
-                                var assigned = await prep.StationsAsync(staff.Role == PermissionCatalog.Owner ? null : staff.Id, bar, timeout.Token);
+                                var assigned = await prep.StationsAsync(staff.Role == PermissionCatalog.Owner || staff.Permissions.Contains("station.assign")
+                                    ? null : staff.Id, bar, timeout.Token);
                                 foreach (var station in assigned.Where(x => stations.Contains(x.Id))) allowed.Add($"station:{station.Id}");
                             }
                         }
                     }
                     foreach (var channel in channels)
                     {
+                        var scopedChannel = $"branch:{branchId}:{channel}";
                         if (allowed.Contains(channel))
                         {
-                            if (!subscriber.Channels.Contains(channel))
+                            if (!subscriber.Channels.Contains(scopedChannel))
                             {
-                                await hub.Groups.AddToGroupAsync(id, channel, timeout.Token);
-                                subscriber.Channels.Add(channel);
+                                await hub.Groups.AddToGroupAsync(id, scopedChannel, timeout.Token);
+                                subscriber.Channels.Add(scopedChannel);
                             }
                         }
-                        else if (subscriber.Channels.Contains(channel))
+                        else if (subscriber.Channels.Contains(scopedChannel))
                         {
-                            await hub.Groups.RemoveFromGroupAsync(id, channel, timeout.Token);
-                            subscriber.Channels.Remove(channel);
+                            await hub.Groups.RemoveFromGroupAsync(id, scopedChannel, timeout.Token);
+                            subscriber.Channels.Remove(scopedChannel);
                         }
                     }
                 }
-                await hub.Clients.Groups(channels).SendAsync("WorkspaceChanged", timeout.Token);
+                await hub.Clients.Groups(channels.Select(channel => $"branch:{branchId}:{channel}").ToArray()).SendAsync("WorkspaceChanged", timeout.Token);
             }
             finally { subscriptions.Gate.Release(); }
         }

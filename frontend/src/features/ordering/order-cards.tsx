@@ -17,7 +17,8 @@ export function OrderCards({ orders, lang, action, lineAction }: {
           <p className="text-sm text-muted-foreground">{translate(lang, "Table")} {order.tableNumber}
             {order.createdAt && <time dateTime={order.createdAt}> · {displayDateTime(order.createdAt, "UTC")} UTC</time>}</p>
         </div>
-        <span className="rounded-full bg-accent px-3 py-1.5 text-sm font-semibold text-accent-foreground">{orderStatus(order.status, lang)}</span>
+        <span className={`rounded-full px-3 py-1.5 text-sm font-semibold ${["READY", "SERVED", "COMPLETED"].includes(order.status)
+          ? "bg-success/10 text-success" : order.status === "PREPARING" ? "bg-blue-500/10 text-blue-600 dark:text-blue-300" : "bg-accent text-accent-foreground"}`}>{orderStatus(order.status, lang)}</span>
       </header>
       <ul className="my-3 divide-y border-y">
         {order.items.map((item, index) => <li key={index} className="flex items-start justify-between gap-3 py-2 text-sm">

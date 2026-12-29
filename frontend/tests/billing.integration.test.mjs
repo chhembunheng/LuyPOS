@@ -5,6 +5,9 @@ import { billingProxyAllows } from "../src/features/billing/routes.ts";
 
 test("the POS proxy accepts declared routes and rejects unrecognized methods and paths", () => {
   assert.ok(billingProxyAllows("pos/sessions/12/orders", "POST"));
+  assert.ok(billingProxyAllows("pos/takeaways", "GET"));
+  assert.ok(billingProxyAllows("pos/takeaways", "POST"));
+  assert.equal(billingProxyAllows("pos/takeaways", "DELETE"), false);
   assert.ok(billingProxyAllows("invoices/4/payments/1/refund-quote", "GET"));
   assert.ok(billingProxyAllows("invoices/4/payments/1/refunds", "POST"));
   assert.equal(billingProxyAllows("invoices/4/payments/1/refunds", "GET"), false);
@@ -97,13 +100,15 @@ test("cashier confirms, splits, prints and checks out a manual order through the
   assert.match(await checkoutReceipt.text(), /src="\/brand\/receipt-black\.svg"/);
   assert.match(markup, /Paper width/);
   assert.match(markup, /data-paper="80"/);
-  const stylesheets = [...new Set([...markup.matchAll(/href="([^"]+\.css)"/g)].map(match => match[1]))];
+  const stylesheets = [...new Set([...markup.matchAll(/href="([^"]+\.css(?:\?[^"]*)?)"/g)]
+    .map(match => match[1].replaceAll("&amp;", "&")))];
   const printStyles = await Promise.all(stylesheets.map(async path => {
     const response = await request(path, "GET", undefined, owner);
     assert.equal(response.status, 200);
     return response.text();
   }));
-  assert.ok(printStyles.some(css => /width:\s*58mm/.test(css) && /width:\s*80mm/.test(css)),
+  const css = printStyles.join("\n");
+  assert.ok(/width:\s*58mm/.test(css) && /width:\s*80mm/.test(css),
     "The receipt serves print styles for both paper widths.");
   assert.match(markup, new RegExp(bill.number));
   assert.equal((await request("/api/guest/session", "GET", undefined, guest)).status, 401);

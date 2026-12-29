@@ -32,6 +32,7 @@ services:
       Bootstrap__Owner__Password: ${LUYPOS_OWNER_PASSWORD:-}
       Bootstrap__Owner__ExistingUserId: ${LUYPOS_OWNER_EXISTING_USER_ID:-}
       DOTNET_USE_POLLING_FILE_WATCHER: 1
+      Identity__AvatarDirectory: /app/avatars
       DOTNET_WATCH_RESTART_ON_RUDE_EDIT: 1
     ports:
       - "127.0.0.1:5178:8080"
@@ -39,6 +40,7 @@ services:
       - ./backend:/src
       - luypos_backend_bin:/src/src/LuyPOS.Api/bin
       - luypos_backend_obj:/src/src/LuyPOS.Api/obj
+      - luypos_avatars:/app/avatars
     depends_on:
       postgres:
         condition: service_healthy
@@ -62,3 +64,4 @@ volumes:
   luypos_postgres_data:
   luypos_backend_bin:
   luypos_backend_obj:
+  luypos_avatars:

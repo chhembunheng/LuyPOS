@@ -26,7 +26,7 @@ public sealed class ServiceRequest : AuditableEntity
         AcknowledgedAt = now;
     }
 
-    public void Finish(ServiceStatus status, long actor, DateTime now, bool allowUnacknowledged = false)
+    public void Finish(ServiceStatus status, long? actor, DateTime now, bool allowUnacknowledged = false)
     {
         if (Status == status) return;
         if (Status is ServiceStatus.COMPLETED or ServiceStatus.CANCELLED ||

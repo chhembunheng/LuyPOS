@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { newCartId } from "../src/features/ordering/cart-id.ts";
+import { newCartId, newGuestCredential } from "../src/features/ordering/cart-id.ts";
 import { cartPayload, parseCart } from "../src/features/ordering/cart-model.ts";
-import { guestOrderingAllows, guestHref, guestRoutes, staffOrderingAllows } from "../src/features/ordering/routes.ts";
+import { guestOrderingAllows, guestHref, guestRoutes, guestOrderPath, staffOrderingAllows, tableQuery } from "../src/features/ordering/routes.ts";
 import { can, workspaces } from "../src/features/identity/access.ts";
 
 test("cart checkout sends item references and selections without client prices", () => {
@@ -14,6 +14,9 @@ test("cart checkout sends item references and selections without client prices",
   assert.deepEqual(parseCart("{"), { items: [], attempt: null });
   assert.deepEqual(parseCart(JSON.stringify({ items: [item], attempt: { idempotencyKey: "id" } })).attempt, { idempotencyKey: "id" });
   assert.match(newCartId(), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.match(newGuestCredential(), /^[A-F0-9]{64}$/);
+  assert.equal(guestOrderPath("token"), "tables/token/orders");
+  assert.equal(guestHref(guestRoutes.cart, "km", tableQuery("token")), "/cart?tableQr=token&lang=km");
 });
 
 test("guest and staff proxies expose different allowed order actions", () => {

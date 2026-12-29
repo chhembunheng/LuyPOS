@@ -4,12 +4,18 @@ import { NextResponse } from "next/server";
 import { isSameOrigin } from "@/features/identity/origin";
 
 export const employeeCookie = "luypos.employee";
+export const branchCookie = "luypos.branch";
+export const branchHeader = "X-LuyPOS-Branch";
 const apiBaseUrl = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5178";
 
 export async function backendRequest(path: string, init: RequestInit = {}, token?: string, timeout = 10000) {
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
   if (token) headers.set("Authorization", `Bearer ${token}`);
+  if (headers.get("Authorization")?.startsWith("Bearer ") && !headers.has(branchHeader)) {
+    const branch = (await cookies()).get(branchCookie)?.value;
+    if (branch && /^[1-9]\d{0,14}$/.test(branch)) headers.set(branchHeader, branch);
+  }
   const signal = AbortSignal.timeout(timeout);
   return fetch(`${apiBaseUrl}${path}`, { ...init, headers, cache: "no-store", redirect: "error",
     signal: init.signal ? AbortSignal.any([init.signal, signal]) : signal });

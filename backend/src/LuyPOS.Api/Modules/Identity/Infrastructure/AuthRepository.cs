@@ -26,6 +26,7 @@ public sealed class AuthRepository(LuyPosDbContext db) : IAuthRepository
     public async Task<EmployeeSession?> GetEmployeeAsync(long userId, string sessionId, CancellationToken ct)
     {
         var user = await db.Users.AsNoTracking().AsSingleQuery()
+            .Include(x => x.Profile)
             .Include(x => x.UserRoles).ThenInclude(x => x.Role).ThenInclude(x => x.RolePermissions).ThenInclude(x => x.Permission)
             .Include(x => x.UserPermissions).ThenInclude(x => x.Permission)
             .SingleOrDefaultAsync(x => x.Id == userId && x.Enabled &&
@@ -41,7 +42,7 @@ public sealed class AuthRepository(LuyPosDbContext db) : IAuthRepository
             ? await db.Permissions.Where(p => p.DeletedAt == null && OwnerPermissionCodes.Contains(p.Slug))
                 .Select(p => p.Slug).OrderBy(p => p).ToArrayAsync(ct)
             : EmployeeAccess.EffectivePermissions(user);
-        return new EmployeeSession(user.Id, user.Name, role, permissions);
+        return new EmployeeSession(user.Id, user.Name, role, permissions, Avatar: AvatarRules.ContentType(user.Profile?.Avatar) is null ? null : user.Profile!.Avatar);
     }
 
     public async Task AddSessionAsync(User user, string sessionId, string? ip, string? agent, CancellationToken ct)
@@ -60,6 +61,26 @@ public sealed class AuthRepository(LuyPosDbContext db) : IAuthRepository
         var now = DateTime.UtcNow;
         await db.UserSessions.Where(x => x.UserId == userId && x.SessionId == sessionId && x.DeletedAt == null)
             .ExecuteUpdateAsync(x => x.SetProperty(s => s.DeletedAt, now).SetProperty(s => s.UpdatedAt, now), ct);
+    }
+    public Task<User?> FindAccountAsync(long userId, string sessionId, CancellationToken ct) =>
+        db.Users.Include(x => x.Profile).Include(x => x.UserRoles).ThenInclude(x => x.Role)
+            .ThenInclude(x => x.Translations.Where(t => t.DeletedAt == null && t.Language.Code == "en"))
+            .SingleOrDefaultAsync(x => x.Id == userId && x.Enabled &&
+                x.Sessions.Any(s => s.SessionId == sessionId && s.DeletedAt == null), ct);
+
+    public async Task RevokeOtherSessionsAsync(long userId, string sessionId, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        await db.UserSessions.Where(x => x.UserId == userId && x.SessionId != sessionId && x.DeletedAt == null)
+            .ExecuteUpdateAsync(x => x.SetProperty(s => s.DeletedAt, now).SetProperty(s => s.UpdatedAt, now), ct);
+        await db.RefreshTokens.Where(x => x.UserId == userId && !x.Revoked)
+            .ExecuteUpdateAsync(x => x.SetProperty(t => t.Revoked, true).SetProperty(t => t.UpdatedAt, now), ct);
+    }
+
+    public Task SaveAccountAsync(long userId, string action, CancellationToken ct)
+    {
+        db.AuditLogs.Add(AccessChangeAudit.Create(userId, action, "employee_id", userId));
+        return db.SaveChangesAsync(ct);
     }
 }
 

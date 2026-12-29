@@ -1,6 +1,6 @@
 # LuyPOS
 
-LuyPOS is a restaurant POS for one installation, one location and one PostgreSQL database. The employee workspace includes dynamic roles, restaurant settings, catalog management, dining room operations and the incoming order queue. Guests scan the printed table QR to browse the menu and use a seating-specific ordering QR to customize products, submit orders and see the shared bill.
+LuyPOS is a restaurant POS for one business with multiple branches in one PostgreSQL database. Owners configure branches and employee memberships, and each operational workspace is scoped to the selected branch. Guests scan the printed table QR to browse, customize products and submit orders. The first valid order automatically opens the table and subsequent orders join its active dining session.
 
 ## Stack and structure
 
@@ -97,13 +97,15 @@ The HTTP workflow tests also run when `LUYPOS_FRONTEND_TEST_ORIGIN`, `LUYPOS_FRO
 
 To verify Phase 2 manually, grant catalog permissions in **Roles and permissions**, create a category and modifier group, and attach both to a product. Assign a station, add a variant, then sign in as an employee with the role and check the available actions.
 
-To verify guest ordering, scan the printed **Menu QR** before opening a table. Open the table from **Tables** or **Cashier POS**, then scan its **Ordering QR** from two phones. Close the session, mark the table ready, and open it again. The printed menu QR still works, and the old ordering QR can no longer join.
+To verify guest ordering, print the **Table QR** from **Tables**. Scan it on two phones and submit an order from each. The table remains available while guests browse and becomes occupied on the first successful submission. After checkout, the same printed QR can be used for a new dining session. Existing seating-specific ordering QR codes remain supported until their sessions end.
 
 To verify Phase 4 manually, join the same table from two guest browsers. Add a product with a variant and modifier, review the server quote and submit. Verify **My orders** on both browsers and the shared amount under **Table bill**. Use an employee role with **Orders** permission to see the incoming ticket.
 
 To verify Phase 5 manually, confirm a guest order containing a DIRECT product and check the item quantity against the stock balance in **Products**. In separate sessions, move tickets through **Kitchen** or **Bar**, mark the items served in **Waiter**, and follow their live progress in **My orders**. Send a request from the guest's **Service** page and complete it in **Waiter**.
 
-To verify Phase 6 manually, open a table in **Cashier POS**, place and fulfill a manual order, issue the invoice, and record a partial payment followed by the remainder. Check out, confirm the table moves to cleaning, and reprint through **Invoices**. For manual KHQR, first enable KHQR in **Restaurant settings** and grant the cashier the KHQR action through **Roles and permissions**. Choose the matching 58 mm or 80 mm paper in the printer dialog.
+To verify Phase 6 manually, open a table in **Cashier POS**, place and fulfill a manual order, issue the invoice, and record a partial payment followed by the remainder. Check out, confirm the table becomes available, and reprint through **Invoices**. Use **New takeaway** to place an order without opening a physical table. For manual KHQR, first enable KHQR in **Restaurant settings** and grant the cashier the KHQR action through **Roles and permissions**. Choose the matching 58 mm or 80 mm paper in the printer dialog.
+
+To verify branch isolation, open **Administration → Branches**, create another branch and assign employees. Switch to that branch from the workspace header and configure its products, stations, inventory and dining tables. Return to the main branch to see its separate records and reports. Restaurant settings, role definitions and menu management are shared across the business. Existing operational records and employees are assigned to the main branch during the upgrade.
 
 To verify Phase 7 manually, set a product to **Direct** and create a supplier and purchase. Save the purchase as a draft, then receive it. Confirm a guest order for the same product and review both movements in **Inventory**. Check the low-stock filter and record a damage or expiry adjustment. In production, an owner enables the required Suppliers and Purchases capabilities in **Roles and permissions** before assigning them.
 

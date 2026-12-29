@@ -16,7 +16,8 @@ internal static class DiningConfiguration
         area.Property(x => x.Name).HasMaxLength(120);
         area.Property(x => x.NameKh).HasMaxLength(120);
         area.Property(x => x.NormalizedName).HasMaxLength(240);
-        area.HasIndex(x => x.NormalizedName).IsUnique().HasFilter("deleted_at IS NULL");
+        area.Property<long>("BranchId");
+        area.HasIndex("BranchId", nameof(DiningArea.NormalizedName)).IsUnique().HasFilter("deleted_at IS NULL");
 
         var table = model.Entity<RestaurantTable>();
         table.ToTable("restaurant_tables", t =>
@@ -28,7 +29,8 @@ internal static class DiningConfiguration
         table.Property(x => x.Number).HasMaxLength(32);
         table.Property(x => x.DisplayName).HasMaxLength(120);
         table.Property(x => x.IdleState).HasConversion<string>().HasMaxLength(16);
-        table.HasIndex(x => x.Number).IsUnique().HasFilter("deleted_at IS NULL");
+        table.Property<long>("BranchId");
+        table.HasIndex("BranchId", nameof(RestaurantTable.Number)).IsUnique().HasFilter("deleted_at IS NULL");
         table.HasOne(x => x.Area).WithMany().HasForeignKey(x => x.DiningAreaId).OnDelete(DeleteBehavior.Restrict);
 
         var qr = model.Entity<TableQrCode>();

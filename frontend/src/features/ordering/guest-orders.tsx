@@ -13,7 +13,8 @@ export function GuestOrders({ initial, lang }: { initial: OrderPage; lang: Guest
     return guestHref(guestRoutes.orders, lang, new URLSearchParams({ page: String(page) }));
   }
   return <section>
-    <h1 className="guest-title mb-5 text-4xl font-semibold sm:text-5xl">{translate(lang, "My orders")}</h1>
+    <div className="mb-4 flex items-center justify-between"><h1 className="text-2xl font-semibold">{translate(lang, "My orders")}</h1>
+      <a className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-foreground" href="#table-bill">{translate(lang, "View bill")}</a></div>
     <OrderCards orders={data.items} lang={lang} />
     {(data.page > 1 || data.total > data.pageSize * data.page) &&
       <nav className="mt-5 flex items-center gap-4 text-sm" aria-label={translate(lang, "Order pages")}>

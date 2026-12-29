@@ -7,6 +7,11 @@
 | POST | /api/auth/login | Employee credentials |
 | GET | /api/auth/me | Live employee session |
 | POST | /api/auth/logout | Employee session revocation |
+| GET | /api/branches/options | Active branches accessible to the signed-in employee. |
+| GET | /api/branches | OWNER with `branch.view`. List business branches. |
+| POST | /api/branches | OWNER with `branch.create`. Create a branch and its default preparation stations. |
+| PUT | /api/branches/{id} | OWNER with `branch.update`. Edit branch details and availability. |
+| GET, PUT | /api/branches/{id}/employees | OWNER with `branch.assign`. Read or replace branch memberships. |
 | GET | /api/employees | staff.view. Supports search and pagination. |
 | GET | /api/employees/permissions | OWNER. Assignable overrides, presets and roles. |
 | POST | /api/employees | OWNER |
@@ -71,7 +76,11 @@ Catalog lists support `search`, `active`, `page` and `pageSize`. The existing un
 | POST | /api/table-sessions/{id}/transfer | table.transfer. Send destination `tableId`. |
 | POST | /api/table-sessions/{id}/merge | table.merge. Send destination `targetSessionId`. |
 | GET | /api/guest/tables/{token} | Anonymous table lookup by current public QR identifier. |
-| GET | /api/guest/tables/{token}/menu | Anonymous read-only menu. Supports `search`, `categoryId` and `page`. |
+| GET | /api/guest/tables/{token}/menu | Anonymous menu scoped to the table's branch. Supports `search`, `categoryId` and `page`. |
+| GET | /api/guest/tables/{token}/ordering | Public ordering context, including whether the table accepts orders. |
+| GET | /api/guest/tables/{token}/menu/products/{id} | Public product configuration. |
+| POST | /api/guest/tables/{token}/orders/quote | Public cart quote. No table session is opened. |
+| POST | /api/guest/tables/{token}/orders | Atomically opens or joins a table session and submits the reviewed order. A retry uses the same guest credential and idempotency key. |
 | POST | /api/guest/seatings/{token}/join | Exchanges the current seating QR token for a temporary guest credential. |
 | GET, POST | /api/guest/session, /api/guest/logout | Active guest with `Authorization: Guest <credential>`. |
 
@@ -89,6 +98,7 @@ The table list supports `search`, `active`, `areaId`, `page` and `pageSize`, and
 | GET | /api/guest/orders | Active guest. Lists the guest's own orders with `page` support. |
 | GET | /api/guest/bill | Active guest. Shared totals and order count for the current table session. |
 | POST | /api/guest/bill/request | Active guest. Requests the bill and stops new submissions. |
+| POST | /api/guest/bill/cancel | Active guest. Cancels the pending bill request and reopens ordering before an invoice is issued. |
 | GET | /api/orders, /api/orders/{id} | order.view. Staff can filter by `page`, `sessionId`, `status` and `table`. |
 | POST | /api/orders/{id}/reject | order.reject. Pending orders only, with a required `reason`. |
 
@@ -119,15 +129,16 @@ Staff use `/orders`, `/kitchen`, `/bar` and `/waiter`. Guests use `/service`, an
 | Method | API | Access |
 | --- | --- | --- |
 | GET | `/api/pos/sessions/{sessionId}/menu`, `/api/pos/products/{id}` | `order.create` or `order.update`. Uses the current server catalog. |
+| GET, POST | `/api/pos/takeaways` | List active takeaway sessions or create a new one with `order.create`. No physical table is occupied. |
 | GET | `/api/pos/orders/{id}/draft?sessionId={sessionId}` | `order.update`. Loads the pending manual order at the selected table. |
 | POST | `/api/pos/sessions/{sessionId}/quote`, `/api/pos/sessions/{sessionId}/orders` | `order.create` for new orders or `order.update` when replacing a pending manual order. |
 | GET | `/api/invoices`, `/api/invoices/{id}`, `/api/invoices/sessions/{sessionId}` | `payment.view`. Invoice list takes `page`. Session lookup returns 204 until an invoice is issued. |
-| POST | `/api/invoices/sessions/{sessionId}` | `payment.view` and `payment.create`. A nonzero discount also requires `discount.apply` and a reason. |
+| POST | `/api/invoices/sessions/{sessionId}` | `payment.view` and `payment.create`. Supply a fixed `discount` or `discountPercent` from 0 to 100. A nonzero discount requires `discount.apply` and a reason. Percentages use the server-calculated subtotal. |
 | POST | `/api/invoices/{id}/payments` | `payment.view` and `payment.create`. Manual KHQR also requires `payment.khqr`. |
 | GET, POST | `/api/invoices/{id}/payments/{paymentId}/refund-quote?amount=…`, `/api/invoices/{id}/payments/{paymentId}/refunds` | `payment.view` and `payment.refund`. Review the refund in the original tender currency and supply `expectedTenderAmount` when recording it. |
 | POST | `/api/invoices/{id}/checkout` | `payment.view` and `table.close`. Requires a settled balance and resolved items. |
 
-Order submissions take the reviewed quote version, cart item references and a UUID idempotency key. Payments and refunds use a UUID `requestKey`. Retry the same request with the same key. Payment scopes are `TABLE`, `ORDER` and `ITEMS`. Use `equalParts` with `TABLE` to pay one share of the remaining balance. Supply `amount` in invoice currency for a partial payment or the amount verified with the merchant. Cash `received` uses the tender currency. KHQR and bank transfers require the verified merchant reference.
+Order submissions take the server quote version, cart item references and a UUID idempotency key. The customer and POS carts calculate quotes automatically. Payments and refunds use a UUID `requestKey`. Retry the same request with the same key. The MVP cashier interface uses `TABLE` for full and partial payment. Existing API clients can also use `ORDER`, `ITEMS` and `equalParts`. Supply `amount` in invoice currency for a partial payment or the amount verified with the merchant. Cash `received` uses the tender currency. KHQR and bank transfers require the verified merchant reference.
 
 Screens are `/pos`, `/invoices` and `/invoices/{id}`. Print views are `/invoices/{id}/receipt` with optional `payment`, and `/preparation-ticket/{id}` with queue and station filters.
 

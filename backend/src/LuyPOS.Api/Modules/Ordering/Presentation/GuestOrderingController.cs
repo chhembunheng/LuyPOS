@@ -94,5 +94,8 @@ public sealed class GuestOrderingController(GuestOrderingService service) : Cont
     [HttpPost("bill/request")]
     public Task<SharedBill> RequestBill(CancellationToken ct) => service.RequestBillAsync(GuestId, ct);
 
+    [HttpPost("bill/cancel")]
+    public Task<SharedBill> CancelBill(CancellationToken ct) => service.CancelBillAsync(GuestId, ct);
+
     private long GuestId => HttpContext.Features.Get<AuthenticatedGuest>()!.GuestId;
 }

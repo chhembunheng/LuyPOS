@@ -31,6 +31,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
+
                     b.Property<string>("Brand")
                         .IsRequired()
                         .HasColumnType("jsonb")
@@ -118,6 +124,8 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("CheckedOutAt");
 
                     b.HasIndex("CheckedOutByUserId");
@@ -143,6 +151,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
 
                     b.Property<DateTime?>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -226,6 +240,8 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("InvoiceId");
 
                     b.HasIndex("OrderId");
@@ -252,6 +268,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("amount");
+
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
 
                     b.Property<string>("Cashier")
                         .IsRequired()
@@ -323,6 +345,8 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("CreatedAt");
 
                     b.HasIndex("EmployeeId");
@@ -356,6 +380,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("amount");
 
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
+
                     b.Property<DateTime?>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -377,6 +407,8 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnName("updated_at");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
 
                     b.HasIndex("InvoiceItemId");
 
@@ -402,6 +434,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("amount");
+
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
 
                     b.Property<string>("Cashier")
                         .IsRequired()
@@ -450,6 +488,8 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("CreatedAt");
 
                     b.HasIndex("EmployeeId");
@@ -479,6 +519,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("amount");
 
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
+
                     b.Property<DateTime?>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -500,6 +546,8 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnName("updated_at");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
 
                     b.HasIndex("InvoiceItemId");
 
@@ -525,6 +573,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("additional_price");
+
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
 
                     b.Property<DateTime?>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -567,6 +621,8 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("DeletedAt");
 
                     b.HasIndex("DisplayOrder");
@@ -587,6 +643,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
 
                     b.Property<DateTime?>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -639,11 +701,13 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("DeletedAt");
 
                     b.HasIndex("DisplayOrder");
 
-                    b.HasIndex("NormalizedName")
+                    b.HasIndex("BranchId", "NormalizedName")
                         .IsUnique()
                         .HasFilter("deleted_at IS NULL");
 
@@ -661,6 +725,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
 
                     b.Property<string>("Code")
                         .IsRequired()
@@ -711,13 +781,15 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Code")
-                        .IsUnique()
-                        .HasFilter("deleted_at IS NULL");
+                    b.HasIndex("BranchId");
 
                     b.HasIndex("DeletedAt");
 
                     b.HasIndex("DisplayOrder");
+
+                    b.HasIndex("BranchId", "Code")
+                        .IsUnique()
+                        .HasFilter("deleted_at IS NULL");
 
                     b.ToTable("preparation_stations", null, t =>
                         {
@@ -728,6 +800,7 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         new
                         {
                             Id = 1L,
+                            BranchId = 1L,
                             Code = "KITCHEN",
                             DisplayOrder = 0,
                             IsActive = true,
@@ -738,6 +811,7 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         new
                         {
                             Id = 2L,
+                            BranchId = 1L,
                             Code = "BAR",
                             DisplayOrder = 1,
                             IsActive = true,
@@ -748,6 +822,7 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         new
                         {
                             Id = 3L,
+                            BranchId = 1L,
                             Code = "DESSERT",
                             DisplayOrder = 2,
                             IsActive = true,
@@ -765,6 +840,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
 
                     b.Property<long?>("CategoryId")
                         .HasColumnType("bigint")
@@ -884,6 +965,8 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("CategoryId");
 
                     b.HasIndex("DeletedAt")
@@ -899,12 +982,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                     b.HasIndex("Name")
                         .HasDatabaseName("idx_products_name");
 
-                    b.HasIndex("Sku")
+                    b.HasIndex("StationId");
+
+                    b.HasIndex("BranchId", "Sku")
                         .IsUnique()
                         .HasDatabaseName("idx_products_sku_active")
                         .HasFilter("deleted_at IS NULL");
-
-                    b.HasIndex("StationId");
 
                     b.ToTable("products", null, t =>
                         {
@@ -926,6 +1009,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
 
                     b.Property<DateTime?>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -975,11 +1064,13 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("DeletedAt");
 
                     b.HasIndex("DisplayOrder");
 
-                    b.HasIndex("NormalizedName")
+                    b.HasIndex("BranchId", "NormalizedName")
                         .IsUnique()
                         .HasFilter("deleted_at IS NULL");
 
@@ -994,6 +1085,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
 
                     b.Property<DateTime?>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -1025,6 +1122,8 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("DeletedAt");
 
                     b.HasIndex("ModifierGroupId");
@@ -1044,6 +1143,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
 
                     b.Property<DateTime?>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -1097,6 +1202,8 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("DeletedAt");
 
                     b.HasIndex("DisplayOrder");
@@ -1119,6 +1226,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
 
                     b.Property<DateTime?>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -1146,6 +1259,8 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("DeletedAt");
 
                     b.HasIndex("UserId");
@@ -1165,6 +1280,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
 
                     b.Property<DateTime?>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -1209,7 +1330,9 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("NormalizedName")
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("BranchId", "NormalizedName")
                         .IsUnique()
                         .HasFilter("deleted_at IS NULL");
 
@@ -1227,6 +1350,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
 
                     b.Property<DateTime?>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -1276,9 +1405,11 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("DiningAreaId");
 
-                    b.HasIndex("Number")
+                    b.HasIndex("BranchId", "Number")
                         .IsUnique()
                         .HasFilter("deleted_at IS NULL");
 
@@ -1298,6 +1429,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
 
                     b.Property<DateTime?>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -1331,6 +1468,8 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("PublicToken")
                         .IsUnique();
 
@@ -1352,6 +1491,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
 
                     b.Property<DateTime?>("ClosedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1410,6 +1555,8 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("ClosedByUserId");
 
                     b.HasIndex("MergedIntoSessionId");
@@ -1445,6 +1592,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
 
                     b.Property<Guid>("CartKey")
                         .ValueGeneratedOnAdd()
@@ -1488,6 +1641,8 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("CartKey")
                         .IsUnique();
 
@@ -1513,6 +1668,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("amount");
+
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
 
                     b.Property<DateTime?>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1569,6 +1730,8 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("PaymentId")
                         .IsUnique();
 
@@ -1607,6 +1770,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("actual_usd");
+
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
 
                     b.Property<string>("Cashier")
                         .IsRequired()
@@ -1668,11 +1837,13 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("EmployeeId")
-                        .IsUnique()
-                        .HasFilter("closed_at IS NULL");
+                    b.HasIndex("BranchId");
 
                     b.HasIndex("OpenedAt");
+
+                    b.HasIndex("BranchId", "EmployeeId")
+                        .IsUnique()
+                        .HasFilter("closed_at IS NULL");
 
                     b.HasIndex("EmployeeId", "RequestKey")
                         .IsUnique();
@@ -1696,6 +1867,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("amount");
+
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
 
                     b.Property<DateOnly>("BusinessDay")
                         .HasColumnType("date")
@@ -1768,6 +1945,8 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnName("voided_by_user_id");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
 
                     b.HasIndex("ShiftId");
 
@@ -3167,6 +3346,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
+
                     b.Property<string>("CancellationReason")
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)")
@@ -3267,6 +3452,8 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("CancelledByUserId");
 
                     b.HasIndex("ReceivedByUserId");
@@ -3294,6 +3481,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
 
                     b.Property<DateTime?>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -3343,6 +3536,8 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("ProductId");
 
                     b.HasIndex("PurchaseId", "ProductId")
@@ -3366,6 +3561,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                     b.Property<int>("BalanceAfter")
                         .HasColumnType("integer")
                         .HasColumnName("balance_after");
+
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
 
                     b.Property<DateTime?>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -3432,6 +3633,8 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("OrderItemId")
                         .IsUnique()
                         .HasFilter("kind = 'RETURN'");
@@ -3473,6 +3676,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)")
                         .HasColumnName("address");
+
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
 
                     b.Property<string>("Code")
                         .IsRequired()
@@ -3519,7 +3728,9 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Code")
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("BranchId", "Code")
                         .IsUnique();
 
                     b.HasIndex("IsActive", "Name");
@@ -3555,6 +3766,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("adjusted_total");
+
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
 
                     b.Property<DateTime?>("ConfirmedAt")
                         .HasColumnType("timestamp with time zone")
@@ -3668,6 +3885,8 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("RejectedByUserId");
 
                     b.HasIndex("EnteredByUserId", "IdempotencyKey")
@@ -3700,6 +3919,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
 
                     b.Property<string>("CancellationReason")
                         .HasMaxLength(300)
@@ -3814,6 +4039,8 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("OrderId");
 
                     b.HasIndex("VariantId");
@@ -3841,6 +4068,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("additional_price");
+
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
 
                     b.Property<DateTime?>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -3875,6 +4108,8 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("ModifierId");
 
                     b.HasIndex("OrderItemId", "ModifierId")
@@ -3891,6 +4126,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
 
                     b.Property<DateTime?>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -3929,6 +4170,8 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("EmployeeId");
 
                     b.HasIndex("OrderId");
@@ -3936,6 +4179,70 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                     b.HasIndex("OrderItemId");
 
                     b.ToTable("order_transitions", (string)null);
+                });
+
+            modelBuilder.Entity("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("address");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("code");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("branches", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1L,
+                            Code = "MAIN",
+                            IsActive = true,
+                            Name = "Main branch"
+                        });
+                });
+
+            modelBuilder.Entity("LuyPOS.Api.Modules.RestaurantSettings.Domain.EmployeeBranch", b =>
+                {
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("user_id");
+
+                    b.Property<long>("BranchId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("branch_id");
+
+                    b.HasKey("UserId", "BranchId");
+
+                    b.HasIndex("BranchId");
+
+                    b.ToTable("employee_branches", (string)null);
                 });
 
             modelBuilder.Entity("LuyPOS.Api.Modules.RestaurantSettings.Domain.RestaurantSetting", b =>
@@ -4114,6 +4421,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("acknowledged_by_user_id");
 
+                    b.Property<long>("BranchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("branch_id");
+
                     b.Property<DateTime?>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -4163,6 +4476,8 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("AcknowledgedByUserId");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("GuestId");
 
                     b.HasIndex("HandledByUserId");
@@ -4178,6 +4493,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LuyPOS.Api.Modules.Billing.Domain.Invoice", b =>
                 {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LuyPOS.Api.Modules.Identity.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("CheckedOutByUserId")
@@ -4198,6 +4519,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LuyPOS.Api.Modules.Billing.Domain.InvoiceItem", b =>
                 {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LuyPOS.Api.Modules.Billing.Domain.Invoice", null)
                         .WithMany("Items")
                         .HasForeignKey("InvoiceId")
@@ -4219,6 +4546,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LuyPOS.Api.Modules.Billing.Domain.Payment", b =>
                 {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LuyPOS.Api.Modules.Identity.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("EmployeeId")
@@ -4234,6 +4567,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LuyPOS.Api.Modules.Billing.Domain.PaymentAllocation", b =>
                 {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LuyPOS.Api.Modules.Billing.Domain.InvoiceItem", null)
                         .WithMany()
                         .HasForeignKey("InvoiceItemId")
@@ -4249,6 +4588,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LuyPOS.Api.Modules.Billing.Domain.Refund", b =>
                 {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LuyPOS.Api.Modules.Identity.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("EmployeeId")
@@ -4264,6 +4609,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LuyPOS.Api.Modules.Billing.Domain.RefundAllocation", b =>
                 {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LuyPOS.Api.Modules.Billing.Domain.InvoiceItem", null)
                         .WithMany()
                         .HasForeignKey("InvoiceItemId")
@@ -4279,6 +4630,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LuyPOS.Api.Modules.Catalog.Domain.Modifier", b =>
                 {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LuyPOS.Api.Modules.Catalog.Domain.ModifierGroup", null)
                         .WithMany("Options")
                         .HasForeignKey("ModifierGroupId")
@@ -4286,8 +4643,32 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("LuyPOS.Api.Modules.Catalog.Domain.ModifierGroup", b =>
+                {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LuyPOS.Api.Modules.Catalog.Domain.PreparationStation", b =>
+                {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LuyPOS.Api.Modules.Catalog.Domain.Product", b =>
                 {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LuyPOS.Api.Modules.Catalog.Domain.ProductCategory", null)
                         .WithMany()
                         .HasForeignKey("CategoryId")
@@ -4299,8 +4680,23 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("LuyPOS.Api.Modules.Catalog.Domain.ProductCategory", b =>
+                {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LuyPOS.Api.Modules.Catalog.Domain.ProductModifierGroup", b =>
                 {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LuyPOS.Api.Modules.Catalog.Domain.ModifierGroup", null)
                         .WithMany()
                         .HasForeignKey("ModifierGroupId")
@@ -4316,6 +4712,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LuyPOS.Api.Modules.Catalog.Domain.ProductVariant", b =>
                 {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LuyPOS.Api.Modules.Catalog.Domain.Product", null)
                         .WithMany()
                         .HasForeignKey("ProductId")
@@ -4325,6 +4727,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LuyPOS.Api.Modules.Catalog.Domain.StaffStation", b =>
                 {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LuyPOS.Api.Modules.Catalog.Domain.PreparationStation", null)
                         .WithMany("Staff")
                         .HasForeignKey("StationId")
@@ -4338,8 +4746,23 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("LuyPOS.Api.Modules.Dining.Domain.DiningArea", b =>
+                {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LuyPOS.Api.Modules.Dining.Domain.RestaurantTable", b =>
                 {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LuyPOS.Api.Modules.Dining.Domain.DiningArea", "Area")
                         .WithMany()
                         .HasForeignKey("DiningAreaId")
@@ -4351,6 +4774,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LuyPOS.Api.Modules.Dining.Domain.TableQrCode", b =>
                 {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LuyPOS.Api.Modules.Dining.Domain.RestaurantTable", "Table")
                         .WithMany("QrCodes")
                         .HasForeignKey("TableId")
@@ -4362,6 +4791,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LuyPOS.Api.Modules.Dining.Domain.TableSession", b =>
                 {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LuyPOS.Api.Modules.Identity.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("ClosedByUserId")
@@ -4387,6 +4822,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LuyPOS.Api.Modules.Dining.Domain.TableSessionGuest", b =>
                 {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LuyPOS.Api.Modules.Dining.Domain.TableSession", "Session")
                         .WithMany("Guests")
                         .HasForeignKey("TableSessionId")
@@ -4398,6 +4839,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LuyPOS.Api.Modules.Finance.Domain.CashMovement", b =>
                 {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LuyPOS.Api.Modules.Identity.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("EmployeeId")
@@ -4428,6 +4875,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LuyPOS.Api.Modules.Finance.Domain.CashierShift", b =>
                 {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LuyPOS.Api.Modules.Identity.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("EmployeeId")
@@ -4437,6 +4890,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LuyPOS.Api.Modules.Finance.Domain.OperatingExpense", b =>
                 {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LuyPOS.Api.Modules.Identity.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("EmployeeId")
@@ -4716,6 +5175,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LuyPOS.Api.Modules.Inventory.Domain.Purchase", b =>
                 {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LuyPOS.Api.Modules.Identity.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("CancelledByUserId")
@@ -4741,6 +5206,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LuyPOS.Api.Modules.Inventory.Domain.PurchaseItem", b =>
                 {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LuyPOS.Api.Modules.Catalog.Domain.Product", null)
                         .WithMany()
                         .HasForeignKey("ProductId")
@@ -4756,6 +5227,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LuyPOS.Api.Modules.Inventory.Domain.StockMovement", b =>
                 {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LuyPOS.Api.Modules.Identity.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("EmployeeId")
@@ -4785,8 +5262,23 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("LuyPOS.Api.Modules.Inventory.Domain.Supplier", b =>
+                {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LuyPOS.Api.Modules.Ordering.Domain.GuestOrder", b =>
                 {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LuyPOS.Api.Modules.Identity.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("EnteredByUserId")
@@ -4811,6 +5303,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LuyPOS.Api.Modules.Ordering.Domain.OrderItem", b =>
                 {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LuyPOS.Api.Modules.Ordering.Domain.GuestOrder", null)
                         .WithMany("Items")
                         .HasForeignKey("OrderId")
@@ -4836,6 +5334,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LuyPOS.Api.Modules.Ordering.Domain.OrderItemModifier", b =>
                 {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LuyPOS.Api.Modules.Catalog.Domain.Modifier", null)
                         .WithMany()
                         .HasForeignKey("ModifierId")
@@ -4851,6 +5355,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LuyPOS.Api.Modules.Ordering.Domain.OrderTransition", b =>
                 {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LuyPOS.Api.Modules.Identity.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("EmployeeId")
@@ -4868,12 +5378,35 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("LuyPOS.Api.Modules.RestaurantSettings.Domain.EmployeeBranch", b =>
+                {
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LuyPOS.Api.Modules.Identity.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Branch");
+                });
+
             modelBuilder.Entity("LuyPOS.Api.Modules.ServiceDesk.Domain.ServiceRequest", b =>
                 {
                     b.HasOne("LuyPOS.Api.Modules.Identity.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("AcknowledgedByUserId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("LuyPOS.Api.Modules.RestaurantSettings.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.HasOne("LuyPOS.Api.Modules.Dining.Domain.TableSessionGuest", null)
                         .WithMany()

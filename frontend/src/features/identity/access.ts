@@ -9,6 +9,8 @@ export type EmployeeSession = {
   username: string;
   role: string;
   permissions: string[];
+  avatar?: string | null;
+  branchId?: number;
 };
 
 export const catalogRoutes = {
@@ -65,16 +67,17 @@ export const workspaces: Workspace[] = [
   { href: "/bar", label: "Bar", permission: "bar.view", group: "Service" },
   { href: waiterRoute, label: "Waiter", permission: "service.view", group: "Service" },
   { href: "/settings", label: "Restaurant settings", permission: "setting.manage", group: "Administration" },
+  { href: "/branches", label: "Branches", permission: "branch.view", group: "Administration" },
 ];
 
 export function can(session: EmployeeSession, permission: string) {
   const requiresActiveGrant = permission.startsWith("supplier.") || permission.startsWith("purchase.") ||
-    permission.startsWith("shift.") || permission.startsWith("menu.") || permission === "payment.khqr" || permission === "report.export";
+    permission.startsWith("shift.") || permission.startsWith("menu.") || permission.startsWith("branch.") || permission === "payment.khqr" || permission === "report.export";
   return session.permissions.includes(permission) || (session.role === "OWNER" && !requiresActiveGrant);
 }
 
 export function canOpenWorkspace(session: EmployeeSession, workspace: Workspace) {
-  return (workspace.href !== menuManagementRoute || session.role === "OWNER") && can(session, workspace.permission) && (!workspace.anyOf || workspace.anyOf.some(permission => can(session, permission)));
+  return (![menuManagementRoute, "/branches"].includes(workspace.href) || session.role === "OWNER") && can(session, workspace.permission) && (!workspace.anyOf || workspace.anyOf.some(permission => can(session, permission)));
 }
 
 export type WorkspaceLink = Pick<Workspace, "href" | "label" | "group"> & { groupKey?: string; submenu?: string; submenuKey?: string; icon?: string | null; groupIcon?: string | null; submenuIcon?: string | null };

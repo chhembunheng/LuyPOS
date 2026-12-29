@@ -5,11 +5,17 @@ import { cookies } from "next/headers";
 import { getWorkspaceLinks, orderedWorkspaceLinks } from "@/features/identity/access";
 import { requireEmployee } from "@/features/identity/session";
 import { WorkspaceShell } from "@/features/identity/workspace-shell";
+import type { BranchOption } from "@/features/identity/branch-selector";
 import { sidebarCookie, sidebarGroupsCookie } from "@/features/preferences/locale";
 
 export default async function WorkspaceLayout({ children }: { children: ReactNode }) {
   const employee = await requireEmployee();
-  const menu = await backendRequest("/api/workspace/menu", {}, await getEmployeeToken()).catch(() => null);
+  const token = await getEmployeeToken();
+  const [menu, branchResponse] = await Promise.all([
+    backendRequest("/api/workspace/menu", {}, token).catch(() => null),
+    backendRequest("/api/branches/options", {}, token).catch(() => null),
+  ]);
+  const branches: BranchOption[] = branchResponse?.ok ? await branchResponse.json() : [];
   const links = menu?.ok ? orderedWorkspaceLinks(employee, await menu.json() as CapabilityNode[]) : getWorkspaceLinks(employee);
   const preferences = await cookies();
   const collapsed = preferences.get(sidebarCookie)?.value === "collapsed";
@@ -21,7 +27,7 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
     .find(group => group !== undefined);
 
   return (
-    <WorkspaceShell links={links} username={employee.username}
+    <WorkspaceShell links={links} username={employee.username} avatar={employee.avatar} branches={branches} branchId={employee.branchId}
       initialSidebarCollapsed={collapsed} initialOpenGroup={savedGroup === "" ? null : lastOpenGroup}>
       {children}
     </WorkspaceShell>

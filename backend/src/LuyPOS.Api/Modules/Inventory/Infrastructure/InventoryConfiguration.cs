@@ -18,7 +18,8 @@ internal static class InventoryConfiguration
         supplier.Property(x => x.Email).HasMaxLength(254);
         supplier.Property(x => x.Phone).HasMaxLength(40);
         supplier.Property(x => x.Address).HasMaxLength(300);
-        supplier.HasIndex(x => x.Code).IsUnique();
+        supplier.Property<long>("BranchId");
+        supplier.HasIndex("BranchId", nameof(Supplier.Code)).IsUnique();
         supplier.HasIndex(x => new { x.IsActive, x.Name });
 
         var purchase = model.Entity<Purchase>();

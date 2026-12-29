@@ -22,7 +22,7 @@ public sealed class EmployeeService(IEmployeeRepository employees, IAuthReposito
 
     public async Task<EmployeePage> ListAsync(string? search, int page, int pageSize, bool includeGrants, CancellationToken ct)
     {
-        var (users, total) = await employees.ListAsync(search?.Trim().ToLowerInvariant() ?? "", page, pageSize, ct);
+        var (users, total) = await employees.ListAsync(search?.Trim().ToLowerInvariant() ?? "", page, pageSize, includeGrants, ct);
         return new EmployeePage(users.Select(x => ToDto(x, includeGrants)).ToArray(), page, pageSize, total);
     }
 
@@ -41,6 +41,8 @@ public sealed class EmployeeService(IEmployeeRepository employees, IAuthReposito
         await SetPermissionsAsync(user, EmployeeAccess.RoleOf(user)!, request.Permissions, request.ExcludedPermissions ?? [], ct);
         employees.Add(user);
         await employees.SaveAsync(ct);
+        if (EmployeeAccess.RoleOf(user) != PermissionCatalog.Owner)
+            await employees.AssignCurrentBranchAsync(user.Id, ct);
         await SaveAuditAsync(actor, "employee.create", user.Id, ct);
         await transaction.CommitAsync(ct);
         return ToDto(user, true);
@@ -51,7 +53,7 @@ public sealed class EmployeeService(IEmployeeRepository employees, IAuthReposito
         await using var transaction = await employees.LockAsync(ct);
         var editor = await AuthorizeAsync(actor, sid, "staff.update", ct);
         var user = await FindAsync(id, ct);
-        EnsureTargetAllowed(editor, user);
+        await EnsureTargetAllowedAsync(editor, user, ct);
         await SetProfileAsync(user, request.Username, request.Email, ct);
         await SaveAuditAsync(actor, "employee.update", id, ct);
         await transaction.CommitAsync(ct);
@@ -75,6 +77,7 @@ public sealed class EmployeeService(IEmployeeRepository employees, IAuthReposito
 
             await SetProfileAsync(user, user.Name, user.Email, ct);
             user.Enabled = true;
+            await employees.AssignCurrentBranchAsync(user.Id, ct);
         }
 
         if (currentRoles.Length != roles.Length || !currentRoles.ToHashSet().SetEquals(roles))
@@ -82,6 +85,8 @@ public sealed class EmployeeService(IEmployeeRepository employees, IAuthReposito
             if (currentRole == PermissionCatalog.Owner && role != PermissionCatalog.Owner && user.Enabled)
                 EmployeeRules.EnsureOwnerRemains(true, await employees.ActiveOwnerCountAsync(ct));
             await AssignRolesAsync(user, roles, ct);
+            if (currentRole == PermissionCatalog.Owner && role != PermissionCatalog.Owner)
+                await employees.AssignCurrentBranchAsync(user.Id, ct);
         }
 
         await SetPermissionsAsync(user, EmployeeAccess.RoleOf(user)!, request.Permissions, request.ExcludedPermissions ?? [], ct);
@@ -103,7 +108,7 @@ public sealed class EmployeeService(IEmployeeRepository employees, IAuthReposito
         await using var transaction = await employees.LockAsync(ct);
         var editor = await AuthorizeAsync(actor, sid, enabled ? null : "staff.deactivate", ct);
         var user = await FindAsync(id, ct);
-        EnsureTargetAllowed(editor, user);
+        await EnsureTargetAllowedAsync(editor, user, ct);
         var role = EmployeeAccess.RoleOf(user);
         if (enabled && role is null)
             throw new ConflictException("Enroll this account and set a new password before enabling it.");
@@ -128,9 +133,10 @@ public sealed class EmployeeService(IEmployeeRepository employees, IAuthReposito
         return employee;
     }
 
-    private static void EnsureTargetAllowed(EmployeeSession editor, User target)
+    private async Task EnsureTargetAllowedAsync(EmployeeSession editor, User target, CancellationToken ct)
     {
-        if (editor.Role != PermissionCatalog.Owner && EmployeeAccess.RoleOf(target) is null or PermissionCatalog.Owner)
+        if (editor.Role != PermissionCatalog.Owner && (EmployeeAccess.RoleOf(target) is null or PermissionCatalog.Owner ||
+            !await employees.InCurrentBranchAsync(target.Id, ct)))
             throw new ForbiddenException();
     }
 
