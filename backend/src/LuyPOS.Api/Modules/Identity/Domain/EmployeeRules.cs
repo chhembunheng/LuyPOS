@@ -5,8 +5,12 @@ namespace LuyPOS.Api.Modules.Identity.Domain;
 
 public static class EmployeeRules
 {
+    public const int MinimumPasswordLength = 8;
+    public const int MaximumPasswordLength = 128;
+    public const string PasswordLengthMessage = "Use a password of 8 to 128 characters.";
+
     public static bool ValidPassword(string? password) =>
-        password is { Length: >= 12 and <= 128 } && !string.IsNullOrWhiteSpace(password);
+        password is { Length: >= MinimumPasswordLength and <= MaximumPasswordLength } && !string.IsNullOrWhiteSpace(password);
 
     public static void ValidateIdentity(string name, string email)
     {

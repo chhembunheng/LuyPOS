@@ -39,7 +39,7 @@ export type Product = {
   catalog: ProductCatalog;
 };
 export type StationAssignments = {
-  employees: { id: number; username: string; enabled: boolean }[];
+  employees: { id: number; username: string; enabled: boolean; displayName?: string | null; displayNameEn?: string | null }[];
   employeeIds: number[];
 };
 export type QueryParams = Record<string, string | string[] | undefined>;

@@ -4,7 +4,7 @@ import { catalogQuery, readCatalog } from "@/features/catalog/server";
 import type { CatalogPage, QueryParams, ModifierGroup } from "@/features/catalog/types";
 import { requirePermission } from "@/features/identity/session";
 
-export default async function ModifiersPage({ searchParams }: { searchParams: Promise<QueryParams> }) {
+export default async function AddOnsPage({ searchParams }: { searchParams: Promise<QueryParams> }) {
   const session = await requirePermission("modifier.view");
   const query = catalogQuery(await searchParams);
   const result = await readCatalog<CatalogPage<ModifierGroup>>(catalogRoutes.modifiers.resource, query);

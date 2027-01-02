@@ -249,6 +249,21 @@ public sealed class GuestOrderingService(IDiningRepository dining, IOrderReposit
         return new OrderPage(orders.Select(ToSummary).ToArray(), page, OrdersPageSize, total);
     }
 
+    public async Task<ReorderDraft> ReorderAsync(long guestId, long orderId, CancellationToken ct)
+    {
+        var guest = await RequireGuestAsync(guestId, ct);
+        EnsureOpen(guest);
+        var order = await repository.FindAsync(orderId, ct);
+        if (order is null || order.GuestId != guestId || order.TableSessionId != guest.TableSessionId)
+            throw new NotFoundException("Order was not found.");
+        var items = order.Items.Where(x => x.Status is not (OrderStatus.CANCELLED or OrderStatus.REJECTED))
+            .OrderBy(x => x.Id).Select(x => new CartLineRequest(x.ProductId, x.VariantId, x.Quantity,
+                x.Modifiers.Select(m => m.ModifierId).ToArray(), x.Instructions)).ToArray();
+        if (order.Status is OrderStatus.CANCELLED or OrderStatus.REJECTED || items.Length == 0)
+            throw new ConflictException("This order cannot be ordered again.");
+        return new ReorderDraft(items, await QuoteAsync(guestId, new QuoteRequest(items), ct));
+    }
+
     public async Task<SharedBill> BillAsync(long guestId, CancellationToken ct) =>
         await BillForAsync(await RequireGuestAsync(guestId, ct), ct);
 

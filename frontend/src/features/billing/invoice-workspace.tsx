@@ -1,5 +1,8 @@
 "use client";
 
+import { QuickReason, refundReasons } from "@/components/quick-reason";
+
+import { PageHeader } from "@/components/page-header";
 import { toast } from "sonner";
 
 import { Checkbox } from "@/components/ui/checkbox";
@@ -72,16 +75,12 @@ export function InvoiceWorkspace({ initial, employee }: { initial: Invoice; empl
   });
 
   return <section className="max-w-7xl space-y-4">
-    <header className="flex flex-wrap items-start justify-between gap-3">
-      <div><h1 className="text-3xl font-semibold">{invoice.number}</h1>
-        <p className="text-muted-foreground"><Message text="Table" /> {invoice.tableNumber} · {readable(invoice.state)}{invoice.checkedOutAt && " · Checked out"}</p></div>
-      <div className="flex flex-wrap gap-2">
-        <Button asChild variant="outline"><Link href={invoiceRoute}><Message text="Invoices" /></Link></Button>
-        <Button asChild variant="secondary"><Link href={receiptPage(id)} target="_blank" rel="noopener"><Message text="Print receipt" /></Link></Button>
-        {!invoice.checkedOutAt && invoice.balance === 0 && can(employee, "table.close") &&
-          <Button type="button" disabled={busy || !!pending} onClick={checkout}><Message text="Check out table" /></Button>}
-      </div>
-    </header>
+    <PageHeader title={invoice.number} description={<><Message text="Table" /> {invoice.tableNumber} · {readable(invoice.state)}{invoice.checkedOutAt && " · Checked out"}</>}>
+      <Button asChild variant="outline"><Link href={invoiceRoute}><Message text="Invoices" /></Link></Button>
+      <Button asChild variant="secondary"><Link href={receiptPage(id)} target="_blank" rel="noopener"><Message text="Print receipt" /></Link></Button>
+      {!invoice.checkedOutAt && invoice.balance === 0 && can(employee, "table.close") &&
+        <Button type="button" disabled={busy || !!pending} onClick={checkout}><Message text="Check out table" /></Button>}
+    </PageHeader>
     {error && <Alert role="alert" variant="destructive">{error}</Alert>}
     {pending && <Alert className="flex flex-wrap items-center justify-between gap-3" role="status">
       <span><Message text="A payment or refund may have been recorded. Recover its result before submitting another." /></span>
@@ -258,8 +257,7 @@ function RefundForm({ invoice, payment, busy, onClose, onRefund }: {
         onChange={event => { setAmount(event.target.value); setQuote(null); setVerified(false); }} /></label>
       {quote && <>
         <p className="font-semibold"><Message text="Return" /> {money(quote.tenderAmount, quote.tenderCurrency)}</p>
-        <label className="grid gap-1 text-sm"><Message text="Refund reason" /><input required maxLength={300} className={input}
-          value={reason} onChange={event => setReason(event.target.value)} /></label>
+        <QuickReason label="Refund reason" reasons={refundReasons} value={reason} onChange={setReason} />
         {electronic(payment.method) && <>
           <label className="grid gap-1 text-sm"><Message text="Refund transaction reference" /><input required maxLength={100} className={input}
             value={reference} onChange={event => setReference(event.target.value)} /></label>

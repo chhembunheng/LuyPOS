@@ -45,6 +45,7 @@ public static class ReportCatalog
 {
     public static IReadOnlyDictionary<string, string> RequiredPermissions { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
+        ["daily-closing"] = "report.revenue",
         ["sales"] = "report.revenue",
         ["products"] = "report.revenue",
         ["categories"] = "report.revenue",

@@ -51,7 +51,7 @@ public sealed class AccountService(IAuthRepository repository, AvatarStorage sto
     public async Task ChangePasswordAsync(long id, string sid, ChangePasswordRequest request, CancellationToken ct)
     {
         if (!EmployeeRules.ValidPassword(request.NewPassword))
-            throw new RequestValidationException(["Use a password of 12 to 128 characters."]);
+            throw new RequestValidationException([EmployeeRules.PasswordLengthMessage]);
         if (request.NewPassword != request.ConfirmPassword)
             throw new RequestValidationException(["Passwords do not match."]);
         await using var transaction = await repository.LockAsync(shared: false, ct);
@@ -75,8 +75,13 @@ public sealed class AccountService(IAuthRepository repository, AvatarStorage sto
         return user;
     }
 
-    private static AccountProfile ToProfile(User user) => new(user.Name, user.Email,
-        string.Join(", ", EmployeeAccess.RolesOf(user).Select(code => user.UserRoles.First(x => x.DeletedAt == null && x.Role.Code == code)
-            .Role.Translations.FirstOrDefault()?.Name ?? code)),
-        AvatarRules.ContentType(user.Profile?.Avatar) is null ? null : user.Profile!.Avatar);
+    private static AccountProfile ToProfile(User user)
+    {
+        var assigned = EmployeeAccess.RolesOf(user).Select(code => user.UserRoles.First(x => x.DeletedAt == null && x.Role.Code == code).Role).ToArray();
+        return new AccountProfile(user.Name, user.Email,
+            string.Join(", ", assigned.Select(role => EmployeeAccess.RoleLabel(role, "en") ?? role.Code)),
+            AvatarRules.ContentType(user.Profile?.Avatar) is null ? null : user.Profile!.Avatar,
+            EmployeeAccess.DisplayName(user),
+            string.Join(", ", assigned.Select(role => EmployeeAccess.RoleLabel(role, "km") ?? EmployeeAccess.RoleLabel(role, "en") ?? role.Code)), EmployeeAccess.DisplayName(user, "en"));
+    }
 }

@@ -12,6 +12,7 @@ export type RestaurantSettings = {
   serviceChargePercent: number;
   receiptHeader: string | null;
   receiptFooter: string | null;
+  receiptPaperWidth: number;
   paymentMethods: string[];
   autoConfirmOrders: boolean;
   tableSessionTimeoutMinutes: number;

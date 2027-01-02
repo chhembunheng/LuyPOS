@@ -14,6 +14,6 @@ export default async function MyOrdersPage({ searchParams }: { searchParams: Pro
   ]);
   const lang = guestLanguage(context, input.lang);
   return <GuestFrame context={context} lang={lang} page={guestRoutes.orders}>
-    <div className="space-y-6"><GuestOrders initial={orders} lang={lang} /><BillScreen initial={bill} lang={lang} /></div>
+    <div className="space-y-6"><GuestOrders initial={orders} lang={lang} context={context} /><BillScreen initial={bill} lang={lang} /></div>
   </GuestFrame>;
 }

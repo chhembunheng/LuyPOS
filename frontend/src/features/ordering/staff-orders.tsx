@@ -1,5 +1,8 @@
 "use client";
 
+import { QuickReason, cancellationReasons } from "@/components/quick-reason";
+
+import { PageHeader } from "@/components/page-header";
 import { displayDateTime } from "@/lib/dates";
 
 import { Message, useMessages, usePreferences } from "@/features/preferences/provider";
@@ -39,7 +42,7 @@ export function StaffOrders({ result, session, query }: { result: OrderPage; ses
   const { locale } = usePreferences();
   const filters = new URLSearchParams(query);
   const sessionId = filters.get("sessionId");
-  const filtered = filters.has("table") || filters.has("status");
+  const filtered = filters.has("search") || filters.has("table") || filters.has("status");
   const resetLink = sessionId ? `${orderRoute.page}?${new URLSearchParams({ sessionId })}` : orderRoute.page;
   const [selected, setSelected] = useState<Change | null>(null);
   const [busy, setBusy] = useState(false);
@@ -108,15 +111,19 @@ export function StaffOrders({ result, session, query }: { result: OrderPage; ses
   }
 
   return <section className="@container space-y-4">
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-3xl font-semibold tracking-tight"><Message text="Orders" /></h1>
+    <PageHeader title={<Message text="Orders" />}>
       <Button type="button" variant="outline" onClick={() => router.refresh()}>
         <RefreshCw aria-hidden="true" /><Message text="Refresh" />
       </Button>
-    </header>
+    </PageHeader>
 
     <Form className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4" action={orderRoute.page} key={query}>
       {sessionId && <input type="hidden" name="sessionId" value={sessionId} />}
+      <div className="min-w-36 flex-1 @min-[34rem]:max-w-64">
+        <Field label="Order number">
+          <Input className="h-10" name="search" maxLength={100} defaultValue={filters.get("search") ?? ""} />
+        </Field>
+      </div>
       <div className="min-w-36 flex-1 @min-[34rem]:max-w-64">
         <Field label="Table number">
           <Input className="h-10" name="table" maxLength={32} defaultValue={filters.get("table") ?? ""} />
@@ -276,9 +283,7 @@ export function StaffOrders({ result, session, query }: { result: OrderPage; ses
           <DialogDescription><Message text="Order {number}" values={{ number: selected.order.number }} /></DialogDescription>
         </DialogHeader>
         <form className="space-y-3" onSubmit={submit}>
-          <Field label="Reason shown to the guest">
-            <textarea name="reason" className="min-h-24 rounded-lg border border-input bg-background p-2" required maxLength={300} disabled={busy} />
-          </Field>
+          <QuickReason key={selected.order.id + ":" + (selected.itemId ?? "")} label="Reason shown to the guest" reasons={cancellationReasons} disabled={busy} />
           {formError && <Alert variant="destructive">{formError}</Alert>}
           <DialogFooter>
             <Button type="button" variant="outline" disabled={busy} onClick={() => setSelected(null)}><Message text="Back" /></Button>

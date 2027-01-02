@@ -18,6 +18,7 @@ public sealed class RestaurantSetting : AuditableEntity
     public decimal ServiceChargePercent { get; set; }
     public string? ReceiptHeader { get; set; }
     public string? ReceiptFooter { get; set; }
+    public int ReceiptPaperWidth { get; set; } = 80;
     public string[] PaymentMethods { get; set; } = ["CASH_USD", "CASH_KHR"];
     public bool AutoConfirmOrders { get; set; }
     public int TableSessionTimeoutMinutes { get; set; } = 240;

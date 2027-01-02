@@ -88,6 +88,10 @@ public sealed class GuestOrderingController(GuestOrderingService service) : Cont
     public Task<OrderPage> Orders(CancellationToken ct, [FromQuery, Range(1, 1000000)] int page = 1) =>
         service.MyOrdersAsync(GuestId, page, ct);
 
+    [HttpGet("orders/{id:long}/again")]
+    public Task<ReorderDraft> Reorder(long id, CancellationToken ct) =>
+        service.ReorderAsync(GuestId, id, ct);
+
     [HttpGet("bill")]
     public Task<SharedBill> Bill(CancellationToken ct) => service.BillAsync(GuestId, ct);
 

@@ -29,7 +29,7 @@ public sealed record StationRequest([Required, StringLength(160)] string Name, [
     [Range(0, 1000000)] int DisplayOrder, bool IsActive = true);
 public sealed record StationResponse(long Id, string Name, string? NameKh, string Code, string Kind, int DisplayOrder, bool IsActive);
 public sealed record StationAssignmentRequest([Required, MaxLength(500)] long[] EmployeeIds);
-public sealed record StationEmployee(long Id, string Username, bool Enabled);
+public sealed record StationEmployee(long Id, string Username, bool Enabled, string? DisplayName = null, string? DisplayNameEn = null);
 public sealed record StationAssignments(StationEmployee[] Employees, long[] EmployeeIds);
 
 public sealed record ModifierRequest([Range(1, long.MaxValue)] long? Id, [Required, StringLength(160)] string Name,

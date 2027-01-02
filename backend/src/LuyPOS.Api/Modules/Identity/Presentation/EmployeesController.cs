@@ -30,7 +30,7 @@ public sealed class EmployeesController(IEmployeeService service, IRoleService r
         {
             Permissions = available.Order(),
             Presets = PermissionCatalog.Presets.ToDictionary(x => x.Key, x => x.Value.Where(available.Contains).ToArray()),
-            Roles = (await roles.ListAsync(ct)).Select(role => new RoleOption(role.Code, role.Name))
+            Roles = (await roles.ListAsync(ct)).Select(role => new RoleOption(role.Code, role.Name, role.NameKh))
         });
     }
 

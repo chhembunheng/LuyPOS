@@ -1,5 +1,6 @@
+import { PageHeader } from "@/components/page-header";
 import Form from "next/form";
-import { ChartNoAxesCombined, Download, Printer, SlidersHorizontal } from "lucide-react";
+import { Download, Printer, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -25,25 +26,20 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const download = result && can(employee, "report.export");
 
   const groups = [
-    ["Sales", ["sales", "products", "categories", "order-value", "employees", "payments", "payment-methods", "refunds"]],
+    ["Sales", ["daily-closing", "sales", "products", "categories", "order-value", "employees", "payments", "payment-methods", "refunds"]],
     ["Finance", ["profit", "expenses", "expense-categories", "expense-days", "shifts"]],
     ["Inventory", ["inventory", "low-stock", "movements"]],
     ["Orders", ["cancelled"]],
   ] as const;
 
   return <section className="w-full min-w-0 space-y-5">
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex items-center gap-3">
-        <div className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary"><ChartNoAxesCombined className="size-6" /></div>
-        <div><h1 className="text-3xl font-semibold tracking-tight"><Message text="Reports" /></h1>
-          <p className="text-sm text-muted-foreground"><Message text="Analyze sales, expenses, inventory and cash activity." /></p></div>
-      </div>
-      {download && <div className="flex flex-wrap gap-2">
+    <PageHeader title={<Message text="Reports" />} description={<Message text="Analyze sales, expenses, inventory and cash activity." />}>
+      {download && <>
         <Button asChild variant="outline"><a href={`${restaurantApi("reports/excel")}?${filters}`}><Download className="size-4" /><Message text="Download Excel" /></a></Button>
         <Button asChild variant="outline"><Link href={`${financeRoutes.print}?${filters}`} target="_blank" rel="noopener">
           <Printer className="size-4" /><Message text="Print or save PDF" /></Link></Button>
-      </div>}
-    </header>
+      </>}
+    </PageHeader>
     {chosen ? <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[15rem_minmax(0,1fr)]">
       <nav aria-label="Reports" className="hidden space-y-4 rounded-xl border bg-card p-3 shadow-xs xl:block">
         {groups.map(([label, kinds]) => {

@@ -4,9 +4,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Message, useMessages, usePreferences } from "@/features/preferences/provider";
 import { FieldSelect, SelectOption } from "@/components/field-select";
 import axios from "axios";
-import { Search, ShoppingBasket } from "lucide-react";
+import { Search, ShoppingBasket, Star } from "lucide-react";
 import Image from "next/image";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -19,11 +19,37 @@ import { billingApi, restaurantApi } from "./routes";
 type Entry = { line: LineInput; label: string };
 const inputClass = "min-h-11 w-full rounded-md border border-input bg-card px-3 py-2";
 
-export function ManualCart({ sessionId, initial, canCreate, canEdit, onSaved }: {
-  sessionId: number; initial: Menu; canCreate: boolean; canEdit: boolean; onSaved: (order: Order) => void;
+const favoriteEvent = "luypos:product-favorites";
+function subscribeFavorites(listener: () => void) {
+  window.addEventListener("storage", listener);
+  window.addEventListener(favoriteEvent, listener);
+  return () => {
+    window.removeEventListener("storage", listener);
+    window.removeEventListener(favoriteEvent, listener);
+  };
+}
+export function ManualCart({ sessionId, initial, canCreate, canEdit, onSaved, favoriteScope }: {
+  favoriteScope: string; sessionId: number; initial: Menu; canCreate: boolean; canEdit: boolean; onSaved: (order: Order) => void;
 }) {
   const t = useMessages();
   const { locale } = usePreferences();
+  const favoriteKey = `luypos.product-favorites.${favoriteScope}`;
+  const snapshot = useSyncExternalStore(subscribeFavorites, () => {
+    try { return localStorage.getItem(favoriteKey) ?? "[]"; } catch { return "[]"; }
+  }, () => "[]");
+  const favorites: number[] = (() => {
+    try { const ids = JSON.parse(snapshot); return Array.isArray(ids) ? ids.filter(Number.isSafeInteger).slice(0, 50) : []; }
+    catch { return []; }
+  })();
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
+  function toggleFavorite(id: number) {
+    const next = favorites.includes(id) ? favorites.filter(x => x !== id) : [...favorites, id].slice(0, 50);
+    try {
+      localStorage.setItem(favoriteKey, JSON.stringify(next));
+      window.dispatchEvent(new Event(favoriteEvent));
+      if (onlyFavorites) searchMenu(1, category, true, next);
+    } catch { setError(t("Unable to save favorites.")); }
+  }
   const [menu, setMenu] = useState(initial);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
@@ -63,11 +89,17 @@ export function ManualCart({ sessionId, initial, canCreate, canEdit, onSaved }: 
     finally { setBusy(false); }
   }
 
-  function searchMenu(page = 1, nextCategory = category) {
+  function searchMenu(page = 1, nextCategory = category, favoriteOnly = onlyFavorites, ids = favorites) {
     void run(async () => {
-      const result = await axios.get<Menu>(restaurantApi(billingApi.menu(sessionId)), {
-        params: { page, search: search || undefined, categoryId: nextCategory || undefined },
-      });
+      if (favoriteOnly && ids.length === 0) {
+        setMenu(current => ({ ...current, products: [], total: 0, page: 1 }));
+        return;
+      }
+      const params = new URLSearchParams({ page: String(page) });
+      if (search) params.set("search", search);
+      if (nextCategory) params.set("categoryId", nextCategory);
+      if (favoriteOnly) ids.forEach(id => params.append("favoriteIds", String(id)));
+      const result = await axios.get<Menu>(restaurantApi(billingApi.menu(sessionId)), { params });
       setMenu(result.data);
     });
   }
@@ -120,6 +152,10 @@ export function ManualCart({ sessionId, initial, canCreate, canEdit, onSaved }: 
           onChange={event => setSearch(event.target.value)} maxLength={100} />
         <Button disabled={busy} type="submit" variant="outline" className="h-11"><Search aria-hidden="true" /><Message text="Search" /></Button>
       </form>
+      <Button type="button" variant={onlyFavorites ? "secondary" : "outline"} disabled={busy}
+        onClick={() => { setOnlyFavorites(!onlyFavorites); setCategory(""); searchMenu(1, "", !onlyFavorites); }}>
+        <Star className={onlyFavorites ? "fill-current" : ""} /><Message text="Favorite products" /> ({favorites.length})
+      </Button>
       {menu.categories.length > 0 && <div className="flex flex-wrap gap-2">
         <Button variant={category === "" ? "secondary" : "outline"} size="sm" type="button" disabled={busy}
           onClick={() => { setCategory(""); searchMenu(1, ""); }}><Message text="All" /></Button>
@@ -135,7 +171,7 @@ export function ManualCart({ sessionId, initial, canCreate, canEdit, onSaved }: 
         </DialogContent>}
       </Dialog>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,8.75rem),1fr))] gap-3">
-        {menu.products.map(item => <button className="flex min-h-20 flex-col overflow-hidden rounded-lg border bg-background text-left enabled:hover:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-55"
+        {menu.products.map(item => <div key={item.id} className="relative"><button className="flex h-full w-full min-h-20 flex-col overflow-hidden rounded-lg border bg-background text-left enabled:hover:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-55"
           key={item.id} type="button" onClick={() => void openProduct(item.id)} disabled={busy || uncertain || cart.length >= 30 || (!canCreate && replaceOrderId === null)}>
           {item.imageUrl && <Image src={item.imageUrl} alt="" width={240} height={144} unoptimized
             referrerPolicy="no-referrer" className="aspect-5/3 w-full bg-muted object-cover" />}
@@ -144,7 +180,10 @@ export function ManualCart({ sessionId, initial, canCreate, canEdit, onSaved }: 
             <span className="mt-auto text-sm text-muted-foreground">{money(item.unitPrice, menu.currency)}</span>
             {item.soldOut && replaceOrderId === null && <span className="text-xs text-warning"><Message text="Check stock" /></span>}
           </span>
-        </button>)}
+        </button><Button size="icon" type="button" variant="outline" className="absolute right-1 top-1 size-8 bg-card"
+          aria-label={t(favorites.includes(item.id) ? "Remove favorite product" : "Add favorite product")}
+          aria-pressed={favorites.includes(item.id)} disabled={busy || (!favorites.includes(item.id) && favorites.length >= 50)}
+          onClick={() => toggleFavorite(item.id)}><Star className={favorites.includes(item.id) ? "fill-amber-400 text-amber-500" : ""} /></Button></div>)}
       </div>
       {!menu.products.length && <p><Message text="No menu products match the selection." /></p>}
       <div className="flex gap-2">

@@ -4334,6 +4334,12 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("receipt_header");
 
+                    b.Property<int>("ReceiptPaperWidth")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(80)
+                        .HasColumnName("receipt_paper_width");
+
                     b.Property<decimal>("ServiceChargePercent")
                         .HasPrecision(5, 2)
                         .HasColumnType("numeric(5,2)")
@@ -4395,6 +4401,7 @@ namespace LuyPOS.Api.Infrastructure.Persistence.Migrations
                             NameEn = "LuyPOS",
                             NameKh = "ភោជនីយដ្ឋាន",
                             PaymentMethods = new[] { "CASH_USD", "CASH_KHR" },
+                            ReceiptPaperWidth = 80,
                             ServiceChargePercent = 0m,
                             TableSessionTimeoutMinutes = 240,
                             TaxPercent = 0m,

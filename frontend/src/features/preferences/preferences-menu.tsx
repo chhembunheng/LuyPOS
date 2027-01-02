@@ -41,3 +41,40 @@ export function PreferencesMenu({ guestLocale, showLabel = false }: { guestLocal
     </DropdownMenuContent>
   </DropdownMenu>;
 }
+
+export function WorkspacePreferences() {
+  const preferences = usePreferences();
+  const t = (message: string) => translate(preferences.locale, message);
+  const ThemeIcon = preferences.theme === "dark" ? Moon : preferences.theme === "light" ? Sun : Monitor;
+  return <div className="flex shrink-0 items-center gap-0.5">
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="ghost" size="icon" title={t("Language")} aria-label={t("Language")}
+          className="size-9 shrink-0">
+          <Languages aria-hidden="true" className="size-[19px]" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-40 rounded-xl">
+        <DropdownMenuLabel>{t("Language")}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={preferences.locale} onValueChange={value => { if (isLocale(value)) preferences.setLocale(value); }}>
+          {locales.map(language => <DropdownMenuRadioItem key={language} value={language} lang={language}>{languageNames[language]}</DropdownMenuRadioItem>)}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="ghost" size="icon" title={t("Appearance")} aria-label={t("Appearance")} className="size-9 shrink-0">
+          <ThemeIcon aria-hidden="true" className="size-[19px]" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-36 rounded-xl">
+        <DropdownMenuLabel>{t("Appearance")}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={preferences.theme ?? "system"} onValueChange={value => preferences.setTheme(readTheme(value))}>
+          <DropdownMenuRadioItem value="light"><Sun className="size-4" />{t("Light")}</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="dark"><Moon className="size-4" />{t("Dark")}</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="system"><Monitor className="size-4" />{t("System")}</DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  </div>;
+}

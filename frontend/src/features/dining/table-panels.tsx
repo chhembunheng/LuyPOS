@@ -95,9 +95,9 @@ export function TargetPanel({ kind, source, targets, busy, close, submit }: {
     if (target) submit(target);
   }}>
     <h2 className="text-xl font-semibold"><Message text={kind === "transfer" ? "Transfer" : "Merge"} /> <Message text="table" /> {source}</h2>
-    <p className="my-3 text-sm text-muted-foreground">{kind === "transfer"
+    <p className="my-3 text-sm text-muted-foreground"><Message text={kind === "transfer"
       ? "Move to an available table. Joined guests keep access and new guests scan the new ordering QR."
-      : "Move joined guests to another open session and put this table into cleaning."}</p>
+      : "Move joined guests to another open session and put this table into cleaning."} /></p>
     {targets.length > 0 ? <Field label="Target table">
       <FieldSelect value={selected} onValueChange={selectedValue => setSelected(selectedValue)} required disabled={busy}>
         <SelectOption value=""><Message text="Choose a table" /></SelectOption>
@@ -105,7 +105,7 @@ export function TargetPanel({ kind, source, targets, busy, close, submit }: {
       </FieldSelect>
     </Field> : <p className="text-sm"><Message text="No eligible tables are available." /></p>}
     <div className="mt-4 flex gap-2">
-      <Button type="submit" disabled={!target || busy}>{kind === "transfer" ? "Transfer session" : "Merge sessions"}</Button>
+      <Button type="submit" disabled={!target || busy}><Message text={kind === "transfer" ? "Transfer session" : "Merge sessions"} /></Button>
       <Button type="button" variant="outline" disabled={busy} onClick={close}><Message text="Cancel" /></Button>
     </div>
   </form>;

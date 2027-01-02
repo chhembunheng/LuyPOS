@@ -22,7 +22,7 @@ export type Invoice = {
   brand: ReceiptBrand; cashier: string; createdAt: string; checkedOutAt: string | null;
   subtotal: number; discount: number; discountReason: string | null; tax: number; serviceCharge: number;
   total: number; totalUsd: number; totalKhr: number; netPaid: number; refunded: number; balance: number;
-  state: string; items: InvoiceLine[]; payments: Payment[]; paymentMethods: string[];
+  state: string; items: InvoiceLine[]; payments: Payment[]; paymentMethods: string[]; receiptPaperWidth?: number;
 };
 export type InvoiceRow = Pick<Invoice, "id" | "number" | "tableNumber" | "currency" | "total" | "balance" | "state" | "createdAt" | "checkedOutAt">;
 export type InvoicePage = { items: InvoiceRow[]; page: number; total: number };

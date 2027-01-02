@@ -18,7 +18,7 @@ public static class RestaurantPreferences
             errors.Add("Choose English, Khmer or Chinese and enable the default language.");
         if (!TimeZoneInfo.TryConvertIanaIdToWindowsId(timeZone, out _) || !TimeZoneInfo.TryFindSystemTimeZoneById(timeZone, out _))
             errors.Add("Use an IANA time zone, such as Asia/Phnom_Penh.");
-        if (logo is not null &&
+        if (logo is not null && !Application.RestaurantLogoStorage.IsLogoUrl(logo) &&
             (!Uri.TryCreate(logo, UriKind.Absolute, out var url) || url.Scheme != Uri.UriSchemeHttps ||
              string.IsNullOrEmpty(url.Host) || !string.IsNullOrEmpty(url.UserInfo)))
             errors.Add("Use an HTTPS logo URL without embedded credentials.");

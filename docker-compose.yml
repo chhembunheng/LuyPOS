@@ -31,6 +31,7 @@ services:
       Bootstrap__Owner__Email: ${LUYPOS_OWNER_EMAIL:-}
       Bootstrap__Owner__Password: ${LUYPOS_OWNER_PASSWORD:-}
       Bootstrap__Owner__ExistingUserId: ${LUYPOS_OWNER_EXISTING_USER_ID:-}
+      Bootstrap__DemoStaff__Password: ${LUYPOS_DEMO_STAFF_PASSWORD:-}
       DOTNET_USE_POLLING_FILE_WATCHER: 1
       Identity__AvatarDirectory: /app/avatars
       DOTNET_WATCH_RESTART_ON_RUDE_EDIT: 1

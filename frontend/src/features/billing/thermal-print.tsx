@@ -6,8 +6,8 @@ import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import "./thermal.css";
 
-export function ThermalPrint({ children }: { children: ReactNode }) {
-  const [width, setWidth] = useState("80");
+export function ThermalPrint({ children, defaultWidth = 80 }: { children: ReactNode; defaultWidth?: number }) {
+  const [width, setWidth] = useState(String(defaultWidth));
   return <main className="thermal-preview" data-paper={width}>
     <div className="thermal-controls">
       <label className="flex items-center gap-2"><Message text="Paper width" />

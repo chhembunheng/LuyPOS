@@ -22,4 +22,5 @@ public sealed record SettingsRequest(
     [Required, StringLength(100)] string TimeZone,
     [Required] string DefaultLanguage,
     [Required, MinLength(1), MaxLength(3)] string[] EnabledLanguages,
-    uint Version);
+    uint Version,
+    int? ReceiptPaperWidth = null);

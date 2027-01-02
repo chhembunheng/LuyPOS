@@ -64,6 +64,7 @@ public partial class Program
         builder.Services.AddSingleton<AvatarStorage>();
         builder.Services.AddScoped<IEmployeeService, EmployeeService>();
         builder.Services.AddScoped<ISettingsService, SettingsService>();
+        builder.Services.AddSingleton<RestaurantLogoStorage>();
         builder.Services.AddScoped<BranchScope>();
         builder.Services.AddScoped<BranchService>();
         builder.Services.AddScoped<IRoleService, RoleService>();

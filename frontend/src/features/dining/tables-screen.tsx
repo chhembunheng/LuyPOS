@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/page-header";
 import { toast } from "sonner";
 
 import { Message, useMessages } from "@/features/preferences/provider";
@@ -150,16 +151,10 @@ export function TablesScreen({ session, result, areas, query, initialNow }: {
   }
 
   return <section className="max-w-7xl space-y-5">
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 className="text-3xl font-semibold"><Message text="Tables" /></h1>
-        <p className="mt-1 text-sm text-muted-foreground"><Message text="Manage tables, seating and QR codes." /></p>
-      </div>
-      <div className="flex gap-2">
-        <Button type="button" variant="outline" disabled={busy} onClick={() => router.refresh()}><RefreshCw aria-hidden="true" /><Message text="Refresh" /></Button>
-        {can(session, "table.manage") && <Button type="button" disabled={busy || areas.length === 0} onClick={() => show({ kind: "editor" })}><Plus aria-hidden="true" /> <Message text="Add table" /></Button>}
-      </div>
-    </header>
+    <PageHeader title={<Message text="Tables" />} description={<Message text="Manage tables, seating and QR codes." />}>
+      <Button type="button" variant="outline" disabled={busy} onClick={() => router.refresh()}><RefreshCw aria-hidden="true" /><Message text="Refresh" /></Button>
+      {can(session, "table.manage") && <Button type="button" disabled={busy || areas.length === 0} onClick={() => show({ kind: "editor" })}><Plus aria-hidden="true" /> <Message text="Add table" /></Button>}
+    </PageHeader>
     {can(session, "table.manage") && areas.length === 0 && <Alert>
       <Message text="A table needs an active dining area." /> {can(session, "area.view") && <Link className="underline" href={diningRoutes.areas.page}><Message text="Dining areas" /></Link>}
     </Alert>}

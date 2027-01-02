@@ -95,7 +95,9 @@ public sealed class RoleRepository(LuyPosDbContext db) : IRoleRepository
             : new Menu { Slug = $"custom-menu.{Guid.NewGuid():N}", Kind = request.Kind };
         var parent = menus.SingleOrDefault(menu => menu.Id == request.ParentId);
         var parentKind = WorkspaceRouteCatalog.ParentKind(request.Kind);
-        if (menu.Kind != request.Kind || (parentKind is null ? request.ParentId is not null : parent?.Kind != parentKind))
+        var validParent = request.Kind == "PAGE" ? parent?.Kind is "MODULE" or "SUBMODULE" :
+            parentKind is null ? request.ParentId is null : parent?.Kind == parentKind;
+        if (menu.Kind != request.Kind || !validParent)
             throw new RequestValidationException(["Choose a parent of the correct menu level."]);
         if (menus.Any(item => item.Id != menu.Id && item.ParentId == request.ParentId &&
             item.Translations.Any(t => string.Equals(t.Name, request.Name, StringComparison.OrdinalIgnoreCase))))
@@ -184,6 +186,6 @@ public sealed class RoleRepository(LuyPosDbContext db) : IRoleRepository
 
     private static IQueryable<Role> WithDetails(IQueryable<Role> source) => source
         .Where(x => x.Code != null && x.DeletedAt == null)
-        .Include(x => x.Translations.Where(t => t.DeletedAt == null && t.Language.Code == "en"))
+        .Include(x => x.Translations.Where(t => t.DeletedAt == null && (t.Language.Code == "en" || t.Language.Code == "km"))).ThenInclude(t => t.Language)
         .Include(x => x.RolePermissions.Where(p => p.DeletedAt == null)).ThenInclude(x => x.Permission);
 }

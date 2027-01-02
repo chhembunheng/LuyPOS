@@ -19,8 +19,30 @@ public sealed class ReportService(IReportRepository reports, IFinanceRepository 
 
         ReportView View(string title, string[] columns, IEnumerable<object?[]> rows, string? note = null) =>
             new(title, dates.From, dates.To, dates.TimeZone.Id, columns, rows.ToArray(), note);
+        if (query.Kind == "daily-closing" && employee.Role != "OWNER")
+            throw new ForbiddenException();
         switch (query.Kind)
         {
+            case "daily-closing":
+                var closingSales = await reports.TendersAsync(dates, false, ct);
+                var closingRefunds = await reports.TendersAsync(dates, true, ct);
+                var closingExpenses = await reports.ExpensesAsync(dates, ct);
+                var closingDays = closingSales.Select(x => (Day: dates.Day(x.Time), x.Currency))
+                    .Concat(closingRefunds.Select(x => (Day: dates.Day(x.Time), x.Currency)))
+                    .Concat(closingExpenses.Select(x => (x.Day, x.Currency)))
+                    .Distinct().OrderBy(x => x.Day).ThenBy(x => x.Currency);
+                return View("Daily closing report", ["Business day", "Currency", "Cash sales", "Other collections", "Collected",
+                    "Refunded", "Net collections", "Operating expenses", "Collections after expenses"],
+                    closingDays.Select(day =>
+                    {
+                        var receipts = closingSales.Where(x => dates.Day(x.Time) == day.Day && x.Currency == day.Currency).ToArray();
+                        var collected = receipts.Sum(x => x.Amount);
+                        var cash = receipts.Where(x => x.Method is "CASH_USD" or "CASH_KHR").Sum(x => x.Amount);
+                        var refunded = closingRefunds.Where(x => dates.Day(x.Time) == day.Day && x.Currency == day.Currency).Sum(x => x.Amount);
+                        var spent = closingExpenses.Where(x => x.Day == day.Day && x.Currency == day.Currency).Sum(x => x.Amount);
+                        return new object?[] { Day(day.Day), day.Currency, cash, collected - cash, collected, refunded,
+                            collected - refunded, spent, collected - refunded - spent };
+                    }), "Collections and refunds use invoice currency; expenses use their recorded currency.");
             case "sales":
             case "payment-methods":
             case "employees":

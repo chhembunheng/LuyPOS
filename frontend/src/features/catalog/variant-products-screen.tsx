@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/page-header";
 import { Layers } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -34,15 +35,12 @@ export function VariantProductsScreen({ result, search }: {
       cell: ({ row }) => <span className="font-mono text-xs">{row.original.sku}</span>, size: 150 },
     { id: "actions", header: () => <div className="text-right"><Message text="Actions" /></div>, enableSorting: false, enableHiding: false, size: 170,
       cell: ({ row }) => <div className="flex justify-end"><Button asChild variant="outline" size="sm">
-        <Link href={variantPage(row.original.id)}><Layers aria-hidden="true" /><Message text="Manage variants" /></Link>
+        <Link href={variantPage(row.original.id)}><Layers aria-hidden="true" /><Message text="Manage options" /></Link>
       </Button></div> },
   ], []);
 
   return <section className="max-w-7xl space-y-5">
-    <header>
-      <h1 className="text-3xl font-semibold"><Message text="Variants" /></h1>
-      <p className="mt-1 text-sm text-muted-foreground"><Message text="Choose a product to manage its variants." /></p>
-    </header>
+    <PageHeader title={<Message text={route.label} />} />
     <DataTable<VariantProduct, unknown> idField="id" getColumns={getColumns} fetchDataFn={fetchDataFn}
       initialData={initialData} initialPage={result.page} initialPageSize={result.pageSize} initialSearch={search}
       pageSizeOptions={[10, 25, 50, 100]}

@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/page-header";
 import { toast } from "sonner";
 
 import { Checkbox } from "@/components/ui/checkbox";
@@ -202,7 +203,7 @@ export function StockScreen({ employee, result, query }: { employee: EmployeeSes
   }), [canCost]);
 
   return <section className="max-w-7xl space-y-4">
-    <h1 className="text-3xl font-semibold"><Message text="Inventory" /></h1>
+    <PageHeader title={<Message text="Inventory" />} />
     <InventoryNav employee={employee} current={inventoryRoutes.stock} />
     <div className="flex flex-wrap gap-3">
       <Link className="rounded-lg border bg-card px-4 py-3 hover:border-ring" href={`${inventoryRoutes.stock}?lowStock=true`}>

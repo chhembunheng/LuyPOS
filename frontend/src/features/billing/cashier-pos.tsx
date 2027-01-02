@@ -1,10 +1,13 @@
 "use client";
 
+import { QuickReason, discountReasons } from "@/components/quick-reason";
+
+import { PageHeader } from "@/components/page-header";
 import { toast } from "sonner";
 
 import { Message, useMessages, usePreferences } from "@/features/preferences/provider";
 import axios from "axios";
-import { Armchair, ArrowLeft, ArrowRight, Check, Expand, LayoutGrid, Minimize, Plus, QrCode, ReceiptText, RefreshCw } from "lucide-react";
+import { Armchair, ArrowLeft, ArrowRight, Check, Expand, Minimize, Plus, QrCode, ReceiptText, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
@@ -13,8 +16,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { orderingQrPermissions } from "@/features/dining/routes";
-import { OrderingQrPanel, QrPanel } from "@/features/dining/table-panels";
-import type { AreaOption, DiningPage, DiningTable, QrInfo, SessionResponse, TakeawaySession } from "@/features/dining/types";
+import { OrderingQrPanel, QrPanel, TargetPanel } from "@/features/dining/table-panels";
+import type { AreaOption, DiningPage, DiningTable, QrInfo, SessionResponse, SessionTarget, TakeawaySession } from "@/features/dining/types";
 import { can, orderRoute, type EmployeeSession } from "@/features/identity/access";
 import type { Menu, Order, OrderPage } from "@/features/ordering/types";
 import { formatMoney, localized, orderStatus } from "@/features/ordering/guest-ui";
@@ -57,6 +60,7 @@ export function CashierPos({ employee, initial, areas }: {
   const [orderPage, setOrderPage] = useState<OrderPage | null>(null);
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [menu, setMenu] = useState<{ sessionId: number; data: Menu } | null>(null);
+  const [targetPanel, setTargetPanel] = useState<{ kind: "transfer" | "merge"; sessionId: number; targets: SessionTarget[] } | null>(null);
   const [discount, setDiscount] = useState("");
   const [discountMode, setDiscountMode] = useState<"fixed" | "percent">("fixed");
   const [discountReason, setDiscountReason] = useState("");
@@ -175,6 +179,7 @@ export function CashierPos({ employee, initial, areas }: {
     setShowMenu(false);
     setQrSessionId(null);
     setQrInfo(null);
+    setTargetPanel(null);
     setDiscount("");
     setDiscountReason("");
     if (table) void run(() => loadSelected(table));
@@ -182,6 +187,22 @@ export function CashierPos({ employee, initial, areas }: {
   }
 
   const table = [...page.items, ...takeaways.items.map(takeawayCard)].find(x => x.id === selected);
+  function chooseTableTarget(kind: "transfer" | "merge", sessionId: number) {
+    void run(async () => {
+      const { data } = await axios.get<SessionTarget[]>(restaurantApi(`table-sessions/${sessionId}/targets`));
+      setTargetPanel({ kind, sessionId, targets: data.filter(x => kind === "merge" ? x.sessionId !== null : x.sessionId === null) });
+    });
+  }
+  function moveTable(target: SessionTarget) {
+    if (!targetPanel) return;
+    void run(async () => {
+      await axios.post(restaurantApi(`table-sessions/${targetPanel.sessionId}/${targetPanel.kind}`),
+        targetPanel.kind === "transfer" ? { tableId: target.tableId } : { targetSessionId: target.sessionId });
+      toast.success(t(targetPanel.kind === "transfer" ? "Session transferred." : "Sessions merged."));
+      select(null);
+      await loadTables(page.page, area);
+    });
+  }
   const takeaway = (table?.id ?? 0) < 0;
   const seating = table?.session;
   const currentMenu = menu && menu.sessionId === seating?.id && seating.status === "OPEN" ? menu.data : null;
@@ -359,14 +380,7 @@ export function CashierPos({ employee, initial, areas }: {
               <label className="grid gap-1 text-sm"><Message text={discountMode === "percent" ? "Percentage" : "Discount in order currency"} />
                 <input type="number" min="0" max={discountMode === "percent" ? 100 : undefined} step={discountMode === "fixed" && orderPage?.items[0]?.currency === "KHR" ? 1 : 0.01} className={inputClass} value={discount} onChange={event => setDiscount(event.target.value)} />
               </label>
-              {Number(discount) > 0 && <div className="flex flex-wrap gap-2">
-                {["Promotion", "Regular customer", "Staff discount", "Manager approval", "Service issue"].map(reason =>
-                  <Button type="button" size="sm" key={reason} variant={discountReason === reason ? "secondary" : "outline"} onClick={() => setDiscountReason(reason)}><Message text={reason} /></Button>)}
-              </div>}
-              <label className="grid gap-1 text-sm"><Message text="Discount reason" />
-                <input className={inputClass} maxLength={300} value={discountReason} required={Number(discount) > 0}
-                  onChange={event => setDiscountReason(event.target.value)} />
-              </label>
+              <QuickReason label="Discount reason" reasons={discountReasons} required={Number(discount) > 0} value={discountReason} onChange={setDiscountReason} />
               <DialogClose asChild><Button type="button" disabled={invalidDiscount || (discountValue > 0 && !discountReason.trim())}><Message text="Apply discount" /></Button></DialogClose>
             </div>
             </DialogContent>
@@ -379,29 +393,18 @@ export function CashierPos({ employee, initial, areas }: {
   </section>;
 
   return <section className={`@container ${fullscreen ? "fixed inset-0 z-40 overflow-auto overscroll-contain bg-background px-4 sm:px-6" : ""}`}>
-    <header className={`mb-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 rounded-2xl border bg-card p-3 shadow-xs sm:flex sm:flex-wrap sm:p-4
-      ${fullscreen ? "sticky top-0 z-20" : ""}`}>
-      <div className="flex min-w-0 items-center gap-3">
-        <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand text-brand-foreground">
-          <LayoutGrid className="size-5" />
-        </span>
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl"><Message text="Cashier POS" /></h1>
-      </div>
-      <div className="order-3 col-span-2 flex flex-wrap gap-2 empty:hidden sm:order-none sm:ml-auto">
-        {canCreate && <Button disabled={busy} onClick={newTakeaway}><Plus aria-hidden="true" /><Message text="New takeaway" /></Button>}
-        {can(employee, "shift.view") && <Button variant="outline" asChild><Link href={financeRoutes.shifts}><Message text="Cashier shifts" /></Link></Button>}
-        {hasInvoice && <Button variant="outline" asChild><Link href={invoiceRoute}><Message text="Invoice history" /></Link></Button>}
-      </div>
-      <div className="flex items-center gap-2">
-        <Button type="button" variant="outline" size="icon" aria-label={t("Refresh")} title={t("Refresh")} disabled={busy}
-          onClick={() => void run(() => loadTables(page.page, area))}><RefreshCw aria-hidden="true" /></Button>
-        <Button type="button" variant="outline" className="w-9 px-0 sm:w-auto sm:px-4"
-          aria-label={t(fullscreen ? "Exit fullscreen" : "Fullscreen")} aria-pressed={fullscreen} onClick={() => void toggleFullscreen()}>
-          {fullscreen ? <Minimize aria-hidden="true" /> : <Expand aria-hidden="true" />}
-          <span className="hidden sm:inline"><Message text={fullscreen ? "Exit fullscreen" : "Fullscreen"} /></span>
-        </Button>
-      </div>
-    </header>
+    <PageHeader title={<Message text="Cashier POS" />} className={`mb-4 ${fullscreen ? "sticky top-0 z-20 bg-background pt-3" : ""}`}>
+      {canCreate && <Button disabled={busy} onClick={newTakeaway}><Plus aria-hidden="true" /><Message text="New takeaway" /></Button>}
+      {can(employee, "shift.view") && <Button variant="outline" asChild><Link href={financeRoutes.shifts}><Message text="Cashier shifts" /></Link></Button>}
+      {hasInvoice && <Button variant="outline" asChild><Link href={invoiceRoute}><Message text="Invoice history" /></Link></Button>}
+      <Button type="button" variant="outline" size="icon" aria-label={t("Refresh")} title={t("Refresh")} disabled={busy}
+        onClick={() => void run(() => loadTables(page.page, area))}><RefreshCw aria-hidden="true" /></Button>
+      <Button type="button" variant="outline" className="w-9 px-0 sm:w-auto sm:px-4"
+        aria-label={t(fullscreen ? "Exit fullscreen" : "Fullscreen")} aria-pressed={fullscreen} onClick={() => void toggleFullscreen()}>
+        {fullscreen ? <Minimize aria-hidden="true" /> : <Expand aria-hidden="true" />}
+        <span className="hidden sm:inline"><Message text={fullscreen ? "Exit fullscreen" : "Fullscreen"} /></span>
+      </Button>
+    </PageHeader>
 
     {error && <Alert variant="destructive" className="mb-4" role="alert">{error}</Alert>}
     {!productView && <div className="grid items-start gap-4 pb-4 @min-[57rem]:grid-cols-[minmax(0,1fr)_minmax(19rem,22rem)]">
@@ -469,6 +472,10 @@ export function CashierPos({ employee, initial, areas }: {
               {seating?.status === "OPEN" && (canEdit || canCreate) && <Button type="button" className="min-h-11" disabled={busy} onClick={openMenu}>
                 <Plus aria-hidden="true" /><Message text="Manual order" />
               </Button>}
+              {!takeaway && seating?.status === "OPEN" && !invoice && <>
+                {can(employee, "table.transfer") && <Button type="button" variant="outline" disabled={busy} onClick={() => chooseTableTarget("transfer", seating.id)}><Message text="Transfer table" /></Button>}
+                {can(employee, "table.merge") && <Button type="button" variant="outline" disabled={busy} onClick={() => chooseTableTarget("merge", seating.id)}><Message text="Merge tables" /></Button>}
+              </>}
               {!takeaway && canTableQr && <Button type="button" variant="outline" className="min-h-11" disabled={busy}
                 onClick={() => void run(async () => {
                   const { data } = await axios.get<QrInfo>(restaurantApi(`tables/${table.id}/qr`));
@@ -488,6 +495,8 @@ export function CashierPos({ employee, initial, areas }: {
                   await loadTables(page.page, area);
                 })}><Message text="Cancel takeaway" /></Button>}
             </div>
+            {targetPanel && seating?.id === targetPanel.sessionId && <TargetPanel key={targetPanel.kind} kind={targetPanel.kind}
+              source={table.number} targets={targetPanel.targets} busy={busy} close={() => setTargetPanel(null)} submit={moveTable} />}
             {seating?.status === "OPEN" && seating.id === qrSessionId &&
               <OrderingQrPanel key={seating.id} sessionId={seating.id} tableNumber={table.number} close={() => setQrSessionId(null)} />}
             {qrInfo?.tableId === table.id && <QrPanel key={qrInfo.tableId} info={qrInfo.info} tableId={qrInfo.tableId} close={() => setQrInfo(null)} />}
@@ -512,7 +521,7 @@ export function CashierPos({ employee, initial, areas }: {
       </Button>
     </header>}
     {seating && currentMenu && <div hidden={!productView} className="pb-4">
-      <ManualCart key={seating.id} sessionId={seating.id} initial={currentMenu} canCreate={canCreate} canEdit={canEdit} onSaved={orderSaved} />
+      <ManualCart favoriteScope={`${employee.id}.${employee.branchId ?? 1}`} key={seating.id} sessionId={seating.id} initial={currentMenu} canCreate={canCreate} canEdit={canEdit} onSaved={orderSaved} />
     </div>}
   </section>;
 }

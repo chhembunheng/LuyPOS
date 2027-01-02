@@ -13,8 +13,8 @@ namespace LuyPOS.Api.Modules.Billing.Presentation;
 public sealed class InvoicesController(BillingService billing) : ControllerBase
 {
     [HttpGet]
-    public Task<InvoicePage> List([FromQuery, Range(1, 1000000)] int page = 1, CancellationToken ct = default) =>
-        billing.ListAsync(page, ct);
+    public Task<InvoicePage> List([FromQuery, Range(1, 1000000)] int page = 1, [FromQuery, StringLength(100)] string? search = null, CancellationToken ct = default) =>
+        billing.ListAsync(page, ct, search);
 
     [HttpGet("{id:long}")]
     public Task<InvoiceView> Get(long id, CancellationToken ct) => billing.GetAsync(id, ct);

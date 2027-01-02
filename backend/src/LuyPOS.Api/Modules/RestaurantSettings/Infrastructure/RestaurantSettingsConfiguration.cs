@@ -29,6 +29,7 @@ internal sealed class RestaurantSettingsConfiguration : IEntityTypeConfiguration
         entity.Property(x => x.ServiceChargePercent).HasPrecision(5, 2);
         entity.Property(x => x.ReceiptHeader).HasMaxLength(1000);
         entity.Property(x => x.ReceiptFooter).HasMaxLength(1000);
+        entity.Property(x => x.ReceiptPaperWidth).HasDefaultValue(80);
         entity.Property(x => x.TimeZone).HasMaxLength(100);
         entity.Property(x => x.DefaultLanguage).HasMaxLength(10);
         entity.Property(x => x.Version).HasColumnName("xmin").IsRowVersion();

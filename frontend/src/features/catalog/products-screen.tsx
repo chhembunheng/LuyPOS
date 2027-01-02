@@ -130,7 +130,7 @@ export function ProductsScreen({ options, session, result, query }: CatalogScree
       ...(costAccess ? [item.costPrice === undefined ? "—" : money(item.costPrice)] : []), item.catalog.stockTrackingMode,
     ]}
     extraActions={can(session, "variant.view") ? (item) =>
-      <DropdownMenuItem asChild><Link href={`${catalogRoutes.variants.page}?productId=${item.id}`}><Layers aria-hidden="true" /> <Message text="Variants" /></Link></DropdownMenuItem> : undefined}
+      <DropdownMenuItem asChild><Link href={`${catalogRoutes.variants.page}?productId=${item.id}`}><Layers aria-hidden="true" /> <Message text={catalogRoutes.variants.label} /></Link></DropdownMenuItem> : undefined}
     renderFields={(item) => <ProductFields item={item} options={options} costAccess={costAccess} canViewStock={can(session, "inventory.view")} />}
     filters={values => <>
       <ReferenceSelect label="Category" field="categoryId" items={options.categories} value={values.categoryId} empty="All categories" />

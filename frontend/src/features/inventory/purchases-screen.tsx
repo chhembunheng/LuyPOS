@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/page-header";
 import { displayDate } from "@/lib/dates";
 
 import { Message, useMessages } from "@/features/preferences/provider";
@@ -140,14 +141,13 @@ export function PurchasesScreen({
 
   return (
     <section className="max-w-7xl space-y-4">
-      <header className="flex items-center justify-between gap-2">
-        <h1 className="text-3xl font-semibold"><Message text="Purchases" /></h1>
+      <PageHeader title={<Message text="Purchases" />}>
         {can(employee, "purchase.create") && (
           <Button asChild>
             <Link href={inventoryRoutes.newPurchase}><Message text="New purchase" /></Link>
           </Button>
         )}
-      </header>
+      </PageHeader>
       <InventoryNav employee={employee} current={inventoryRoutes.purchases} />
       <div className="flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-sm font-medium">

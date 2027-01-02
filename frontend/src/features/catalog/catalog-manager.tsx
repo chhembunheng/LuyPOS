@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/page-header";
 import { toast } from "sonner";
 
 import { Message, useMessages } from "@/features/preferences/provider";
@@ -39,7 +40,7 @@ export type CatalogExportConfig<T> = {
 export function CatalogManager<T extends { id: number; name: string; isActive: boolean }>({
   session, result, query, title, itemLabel, path, resource, listResource, permission,
   headers, cells, columns: customColumns, exportConfig: customExportConfig,
-  renderFields, toPayload, extraActions, filters, scope,
+  renderFields, toPayload, extraActions, filters, scope, headerDescription, headerActions,
 }: CatalogScreenData<T> & {
   title: string; itemLabel: string; path: string; resource: string; listResource?: string; permission: string;
   headers: string[]; cells: (row: T) => ReactNode[];
@@ -47,6 +48,7 @@ export function CatalogManager<T extends { id: number; name: string; isActive: b
   exportConfig?: CatalogExportConfig<T>;
   renderFields: (item?: T) => ReactNode; toPayload: (form: FormData) => object;
   extraActions?: (item: T) => ReactNode; filters?: (values: Record<string, string>) => ReactNode; scope?: { key: string; value: number };
+  headerDescription?: ReactNode; headerActions?: ReactNode;
 }) {
   const router = useRouter();
   const t = useMessages();
@@ -272,14 +274,14 @@ export function CatalogManager<T extends { id: number; name: string; isActive: b
 
   return (
     <section className="max-w-7xl space-y-5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-semibold">{t(title)}</h1>
+      <PageHeader title={t(title)} description={headerDescription}>
+        {headerActions}
         {can(session, `${permission}.create`) && (
           <Button disabled={busy} onClick={() => { setNotice(null); setEditor({}); }}>
             <Plus aria-hidden="true" /> {t("Add {item}", { item: singular })}
           </Button>
         )}
-      </header>
+      </PageHeader>
 
       <form onSubmit={applyFilters} className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3" key={JSON.stringify(filterParams)}>
         <label className="grid gap-1 text-sm font-medium">

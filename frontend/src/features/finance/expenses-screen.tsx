@@ -1,5 +1,8 @@
 "use client";
 
+import { QuickReason, purchaseCancellationReasons } from "@/components/quick-reason";
+
+import { PageHeader } from "@/components/page-header";
 import { toast } from "sonner";
 
 import { Checkbox } from "@/components/ui/checkbox";
@@ -60,10 +63,9 @@ export function ExpensesScreen({ employee, result, query }: {
   }
 
   return <section className="w-full min-w-0 space-y-5">
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-3xl font-semibold"><Message text="Operating expenses" /></h1>
+    <PageHeader title={<Message text="Operating expenses" />}>
       {canManage && <Button onClick={() => { setEditor(!editor); setSelected(null); }}><Message text="Record expense" /></Button>}
-    </header>
+    </PageHeader>
     {error && <Alert role="alert" variant="destructive">{error}</Alert>}
     {editor && <form onSubmit={create} className={sectionClass}>
       <fieldset className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" disabled={busy}>
@@ -80,7 +82,7 @@ export function ExpensesScreen({ employee, result, query }: {
       <Button type="submit" disabled={busy}><Message text="Save expense" /></Button>
     </form>}
     {selected !== null && <form onSubmit={voidExpense} className={sectionClass}>
-      <label className="grid gap-1 text-sm"><Message text="Void reason" /><input className={fieldClass} required name="reason" maxLength={300} /></label>
+      <QuickReason key={selected} label="Void reason" reasons={["Duplicate entry", "Incorrect amount", "Wrong expense category", ...purchaseCancellationReasons.slice(-1)]} />
       <div className="flex gap-2"><Button type="submit" variant="destructive" disabled={busy}><Message text="Void expense" /></Button>
         <Button type="button" variant="outline" disabled={busy} onClick={() => setSelected(null)}><Message text="Cancel" /></Button></div>
     </form>}

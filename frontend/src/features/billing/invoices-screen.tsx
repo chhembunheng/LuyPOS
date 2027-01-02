@@ -1,8 +1,10 @@
 "use client";
 
+import { PageHeader } from "@/components/page-header";
 import { Message } from "@/features/preferences/provider";
 import type { ColumnDef } from "@tanstack/react-table";
 import axios from "axios";
+import { Printer } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo } from "react";
@@ -13,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { canOpenWorkspace, cashierWorkspace, type EmployeeSession } from "@/features/identity/access";
 import { toDataFetchResult } from "@/lib/data-table-adapter";
 import { money, readable, receiptDate } from "./display";
-import { billingApi, invoicePage, posRoute, restaurantApi } from "./routes";
+import { billingApi, invoicePage, receiptPage, posRoute, restaurantApi } from "./routes";
 import type { InvoicePage, InvoiceRow } from "./types";
 
 const INVOICE_PAGE_SIZE = 25;
@@ -116,6 +118,15 @@ export function InvoicesScreen({
       },
       size: 140,
     },
+    {
+      id: "receipt",
+      header: () => <Message text="Action" />,
+      cell: ({ row }) => <Button asChild variant="outline" size="sm">
+        <Link href={receiptPage(row.original.id)} target="_blank" rel="noopener" onClick={event => event.stopPropagation()}>
+          <Printer className="size-4" /><Message text="Reprint receipt" />
+        </Link>
+      </Button>,
+    },
   ], []);
 
   const exportConfig = useMemo(() => ({
@@ -154,14 +165,13 @@ export function InvoicesScreen({
 
   return (
     <section className="max-w-7xl space-y-4">
-      <header className="flex items-center justify-between gap-4">
-        <h1 className="text-3xl font-semibold"><Message text="Invoices" /></h1>
+      <PageHeader title={<Message text="Invoices" />}>
         {canOpenWorkspace(employee, cashierWorkspace) && (
           <Button asChild variant="outline">
             <Link href={posRoute}><Message text="Cashier POS" /></Link>
           </Button>
         )}
-      </header>
+      </PageHeader>
       <DataTable<InvoiceRow, unknown>
         getColumns={getColumns}
         fetchDataFn={fetchDataFn}

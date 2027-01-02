@@ -3,6 +3,7 @@ export const financeRoutes = {
 } as const;
 
 export const reportOptions = [
+  ["daily-closing", "Daily closing report", "report.revenue"],
   ["sales", "Sales by period", "report.revenue"],
   ["products", "Product sales", "report.revenue"],
   ["categories", "Category sales", "report.revenue"],

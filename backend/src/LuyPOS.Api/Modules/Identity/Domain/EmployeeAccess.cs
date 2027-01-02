@@ -4,6 +4,15 @@ namespace LuyPOS.Api.Modules.Identity.Domain;
 
 public static class EmployeeAccess
 {
+    public static string? DisplayName(User user, string locale = "km")
+    {
+        var translation = user.Translations.FirstOrDefault(x => x.DeletedAt == null && x.Language?.Code == locale);
+        return translation is null ? null : (translation.LastName + " " + translation.FirstName).Trim();
+    }
+
+    public static string? RoleLabel(Role role, string locale) =>
+        role.Translations.FirstOrDefault(x => x.DeletedAt == null && x.Language?.Code == locale)?.Name;
+
     public static string? RoleOf(User user) => PermissionCatalog.RoleOf(user.UserRoles
         .Where(link => link.DeletedAt == null && link.Role.DeletedAt == null).Select(link => link.Role.Code));
 

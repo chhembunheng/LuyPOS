@@ -100,12 +100,12 @@ public sealed class RoleService(IRoleRepository roles, IAuthRepository auth) : I
             throw new ForbiddenException();
         var role = code is null ? new Role { Code = $"CUSTOM_{Guid.NewGuid():N}" }
             : await roles.FindAsync(code, ct) ?? throw new NotFoundException("Role was not found.");
-        if (PermissionCatalog.IsProtectedRole(role.Code, role.Translations.FirstOrDefault()?.Name))
+        if (PermissionCatalog.IsProtectedRole(role.Code, EnglishName(role)))
             throw new ForbiddenException();
         if (await roles.NameIsTakenAsync(name.ToLowerInvariant(), code, ct))
             throw new ConflictException("A role with that name already exists.");
 
-        if (role.Translations.SingleOrDefault() is { } translation)
+        if (role.Translations.SingleOrDefault(t => t.Language?.Code != "km") is { } translation)
             translation.Name = name;
         else
             role.Translations.Add(new RoleTranslation { Name = name });
@@ -137,7 +137,7 @@ public sealed class RoleService(IRoleRepository roles, IAuthRepository auth) : I
         if ((await auth.GetEmployeeAsync(actor, sid, ct))?.Role != PermissionCatalog.Owner)
             throw new ForbiddenException();
         var role = await roles.FindAsync(code, ct) ?? throw new NotFoundException("Role was not found.");
-        if (PermissionCatalog.IsProtectedRole(role.Code, role.Translations.FirstOrDefault()?.Name))
+        if (PermissionCatalog.IsProtectedRole(role.Code, EnglishName(role)))
             throw new ForbiddenException();
         if (await roles.AssignmentCountAsync(role.Id, ct) > 0)
             throw new ConflictException("Reassign all employees with this role before deleting it.");
@@ -148,10 +148,13 @@ public sealed class RoleService(IRoleRepository roles, IAuthRepository auth) : I
         await transaction.CommitAsync(ct);
     }
 
-    private static RoleSummary ToDto(Role role, int employeeCount) => new(role.Code!, role.Translations.FirstOrDefault()?.Name ?? role.Code!,
+    private static RoleSummary ToDto(Role role, int employeeCount) => new(role.Code!, EnglishName(role) ?? role.Code!,
         role.Code is PermissionCatalog.Owner or PermissionCatalog.Staff,
         role.Code == PermissionCatalog.Owner ? PermissionCatalog.All.Order().ToArray() : role.RolePermissions
             .Where(x => x.DeletedAt == null && x.Permission.DeletedAt == null)
             .Select(x => x.Permission.Slug).Order().ToArray(),
-        PermissionCatalog.IsProtectedRole(role.Code, role.Translations.FirstOrDefault()?.Name), employeeCount);
+        PermissionCatalog.IsProtectedRole(role.Code, EnglishName(role)), employeeCount, EmployeeAccess.RoleLabel(role, "km"));
+
+    private static string? EnglishName(Role role) =>
+        role.Translations.FirstOrDefault(t => t.Language?.Code != "km")?.Name;
 }

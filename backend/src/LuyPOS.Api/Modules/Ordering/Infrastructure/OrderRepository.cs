@@ -32,6 +32,8 @@ public sealed class OrderRepository(LuyPosDbContext db) : IOrderRepository, ITab
     public async Task<MenuRows> PageMenuAsync(MenuQuery query, int pageSize, CancellationToken ct)
     {
         var rows = Menu;
+        if (query.FavoriteIds is { } favorites)
+            rows = rows.Where(x => favorites.Contains(x.Id));
         if (query.CategoryId is { } category)
             rows = rows.Where(x => x.CategoryId == category);
         if (CatalogRules.Optional(query.Search) is { } search)
@@ -95,6 +97,15 @@ public sealed class OrderRepository(LuyPosDbContext db) : IOrderRepository, ITab
         {
             var term = table.ToUpperInvariant();
             rows = rows.Where(x => x.TableNumber.Contains(term));
+        }
+        if (CatalogRules.Optional(query.Search) is { } search)
+        {
+            var term = search.ToUpperInvariant();
+            var prefixed = term.StartsWith('#');
+            var hasId = long.TryParse(prefixed ? term[1..] : term, out var id) && id > 0;
+            rows = prefixed
+                ? rows.Where(x => hasId && x.Id == id)
+                : rows.Where(x => (hasId && x.Id == id) || x.TableNumber.ToUpper().Contains(term));
         }
         var total = await rows.CountAsync(ct);
         var items = await WithItems(rows.OrderByDescending(x => x.Id).Skip((query.Page - 1) * size).Take(size)).ToArrayAsync(ct);
