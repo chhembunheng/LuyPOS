@@ -30,11 +30,21 @@ public sealed class BillingRepository(LuyPosDbContext db) : IBillingRepository, 
     public Task<Invoice?> ForSessionAsync(long sessionId, bool track, CancellationToken ct) =>
         Detailed(track).SingleOrDefaultAsync(x => x.TableSessionId == sessionId, ct);
 
-    public async Task<(Invoice[] Items, int Total)> ListAsync(int page, CancellationToken ct)
+    public async Task<(Invoice[] Items, int Total)> ListAsync(int page, CancellationToken ct, string? search = null)
     {
         const int size = 25;
-        var total = await db.Set<Invoice>().CountAsync(ct);
-        var rows = await db.Set<Invoice>().AsNoTracking().AsSplitQuery().Include(x => x.Payments).ThenInclude(p => p.Refunds)
+        var query = db.Set<Invoice>().AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToUpperInvariant();
+            var prefixed = term.StartsWith("INV-", StringComparison.Ordinal);
+            var hasId = long.TryParse(prefixed ? term[4..] : term, out var id) && id > 0;
+            query = prefixed
+                ? query.Where(x => hasId && x.Id == id)
+                : query.Where(x => (hasId && x.Id == id) || x.TableNumber.ToUpper().Contains(term));
+        }
+        var total = await query.CountAsync(ct);
+        var rows = await query.AsSplitQuery().Include(x => x.Payments).ThenInclude(p => p.Refunds)
             .OrderByDescending(x => x.Id).Skip((page - 1) * size).Take(size).ToArrayAsync(ct);
         return (rows, total);
     }

@@ -19,6 +19,7 @@ export function guestOrderPath(tableQr?: string) {
 
 export function guestOrderingAllows(path: string, method: string) {
   if (["ordering", "menu", "orders", "bill", "service-requests"].includes(path) && method === "GET") return true;
+  if (/^orders\/[1-9]\d*\/again$/.test(path)) return method === "GET";
   if (/^menu\/products\/[1-9]\d*$/.test(path)) return method === "GET";
   return ["orders", "orders/quote", "bill/request", "bill/cancel", "service-requests"].includes(path) && method === "POST";
 }

@@ -1,5 +1,8 @@
 "use client";
 
+import { QuickReason, purchaseCancellationReasons } from "@/components/quick-reason";
+
+import { PageHeader } from "@/components/page-header";
 import { toast } from "sonner";
 
 import { DatePicker } from "@/components/date-picker";
@@ -95,12 +98,10 @@ export function PurchaseEditor({ employee, initial, initialSuppliers, initialPro
   }
 
   return <section className="max-w-6xl space-y-4">
-    <header className="flex flex-wrap justify-between gap-3">
-      <div><h1 className="text-3xl font-semibold">{purchase?.number ?? "New purchase"}</h1>
-        {purchase && <p className="text-sm text-muted-foreground">{readable(purchase.status)} · {purchase.supplierName} · {displayDate(purchase.purchaseDate)}</p>}
-      </div>
+    <PageHeader title={purchase?.number ?? <Message text="New purchase" />}
+      description={purchase && <>{readable(purchase.status)} · {purchase.supplierName} · {displayDate(purchase.purchaseDate)}</>}>
       <Button asChild variant="outline"><Link href={inventoryRoutes.purchases}><Message text="Back to purchases" /></Link></Button>
-    </header>
+    </PageHeader>
     <InventoryNav employee={employee} current={inventoryRoutes.purchases} />
     {error && <Alert variant="destructive" role="alert">{error}</Alert>}
     {edit && <form onSubmit={save} className="space-y-4 rounded-lg border bg-card p-4">
@@ -169,8 +170,7 @@ export function PurchaseEditor({ employee, initial, initialSuppliers, initialPro
         {can(employee, "purchase.cancel") && <Button type="button" variant="outline" disabled={busy || dirty} onClick={() => setCancelReason("")}><Message text="Cancel draft" /></Button>}
       </div>}
       {draft && cancelReason !== null && <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); action("cancel"); }}>
-        <label className="grid gap-1 text-sm"><Message text="Cancellation reason" /><input className={inputClass} required maxLength={300} value={cancelReason}
-          onChange={event => setCancelReason(event.target.value)} /></label>
+        <QuickReason label="Cancellation reason" reasons={purchaseCancellationReasons} value={cancelReason} onChange={setCancelReason} disabled={busy} />
         <Button type="submit" disabled={busy || dirty}><Message text="Confirm cancellation" /></Button>
         <Button type="button" variant="outline" onClick={() => setCancelReason(null)}><Message text="Keep draft" /></Button>
       </form>}

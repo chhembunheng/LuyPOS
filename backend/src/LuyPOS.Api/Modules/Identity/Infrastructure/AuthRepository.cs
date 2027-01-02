@@ -63,8 +63,9 @@ public sealed class AuthRepository(LuyPosDbContext db) : IAuthRepository
             .ExecuteUpdateAsync(x => x.SetProperty(s => s.DeletedAt, now).SetProperty(s => s.UpdatedAt, now), ct);
     }
     public Task<User?> FindAccountAsync(long userId, string sessionId, CancellationToken ct) =>
-        db.Users.Include(x => x.Profile).Include(x => x.UserRoles).ThenInclude(x => x.Role)
-            .ThenInclude(x => x.Translations.Where(t => t.DeletedAt == null && t.Language.Code == "en"))
+        db.Users.Include(x => x.Profile).Include(x => x.Translations.Where(t => t.DeletedAt == null && (t.Language.Code == "km" || t.Language.Code == "en"))).ThenInclude(t => t.Language)
+            .Include(x => x.UserRoles).ThenInclude(x => x.Role)
+            .ThenInclude(x => x.Translations.Where(t => t.DeletedAt == null && (t.Language.Code == "en" || t.Language.Code == "km"))).ThenInclude(t => t.Language)
             .SingleOrDefaultAsync(x => x.Id == userId && x.Enabled &&
                 x.Sessions.Any(s => s.SessionId == sessionId && s.DeletedAt == null), ct);
 

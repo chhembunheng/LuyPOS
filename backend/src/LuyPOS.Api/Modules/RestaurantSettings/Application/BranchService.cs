@@ -14,7 +14,7 @@ namespace LuyPOS.Api.Modules.RestaurantSettings.Application;
 
 public sealed record BranchRequest([Required, RegularExpression("^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$")] string Code,
     [Required, StringLength(120)] string Name, [StringLength(255)] string? Address, bool IsActive = true);
-public sealed record BranchEmployee(long Id, string Username, bool Enabled);
+public sealed record BranchEmployee(long Id, string Username, bool Enabled, string? DisplayName = null, string? DisplayNameEn = null);
 public sealed record BranchAssignments(BranchEmployee[] Employees, long[] EmployeeIds);
 public sealed record BranchAssignmentsRequest([Required, MaxLength(500)] long[] EmployeeIds);
 
@@ -76,7 +76,9 @@ public sealed class BranchService(LuyPosDbContext db)
         await FindAsync(id, ct);
         var employees = await db.Users.AsNoTracking().Where(x =>
                 !x.UserRoles.Any(link => link.DeletedAt == null && link.Role.DeletedAt == null && link.Role.Code == PermissionCatalog.Owner))
-            .OrderBy(x => x.Name).Select(x => new BranchEmployee(x.Id, x.Name, x.Enabled)).ToArrayAsync(ct);
+            .OrderBy(x => x.Name).Select(x => new BranchEmployee(x.Id, x.Name, x.Enabled,
+                x.Translations.Where(t => t.DeletedAt == null && t.Language.Code == "km").Select(t => t.LastName + " " + t.FirstName).FirstOrDefault(),
+                x.Translations.Where(t => t.DeletedAt == null && t.Language.Code == "en").Select(t => t.LastName + " " + t.FirstName).FirstOrDefault())).ToArrayAsync(ct);
         var assigned = await db.EmployeeBranches.Where(x => x.BranchId == id).Select(x => x.UserId).ToArrayAsync(ct);
         return new BranchAssignments(employees, assigned);
     }

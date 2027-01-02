@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/page-header";
 import { Message, useMessages } from "@/features/preferences/provider";
 import { FieldSelect, SelectOption } from "@/components/field-select";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -169,7 +170,7 @@ export function MovementsScreen({
 
   return (
     <section className="max-w-7xl space-y-4">
-      <h1 className="text-3xl font-semibold"><Message text="Stock movements" /></h1>
+      <PageHeader title={<Message text="Stock movements" />} />
       <InventoryNav employee={employee} current={inventoryRoutes.movements} />
       <div className="flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-sm font-medium">

@@ -14,7 +14,7 @@ public sealed class EmployeeRepository(LuyPosDbContext db) : IEmployeeRepository
 
     public async Task<(List<User> Users, int Total)> ListAsync(string search, int page, int pageSize, bool allBranches, CancellationToken ct)
     {
-        var filter = db.Users.AsNoTracking().Where(x => x.Name.ToLower().Contains(search) || x.Email.ToLower().Contains(search));
+        var filter = db.Users.AsNoTracking().Where(x => x.Name.ToLower().Contains(search) || x.Email.ToLower().Contains(search) || x.Translations.Any(t => t.DeletedAt == null && (t.FirstName.ToLower().Contains(search) || t.LastName.ToLower().Contains(search) || (t.LastName + " " + t.FirstName).ToLower().Contains(search))));
         if (!allBranches)
             filter = filter.Where(x => db.EmployeeBranches.Any(link => link.UserId == x.Id && link.BranchId == db.ActiveBranchId));
         var count = await filter.CountAsync(ct);
@@ -36,7 +36,7 @@ public sealed class EmployeeRepository(LuyPosDbContext db) : IEmployeeRepository
     }
 
     public Task<Role?> RoleAsync(string code, CancellationToken ct) =>
-        db.Roles.Include(x => x.Translations.Where(t => t.DeletedAt == null && t.Language.Code == "en"))
+        db.Roles.Include(x => x.Translations.Where(t => t.DeletedAt == null && (t.Language.Code == "en" || t.Language.Code == "km"))).ThenInclude(t => t.Language)
             .SingleOrDefaultAsync(x => x.Code == code && x.DeletedAt == null, ct);
 
     public Task<List<Permission>> PermissionsAsync(string[] codes, CancellationToken ct) =>
@@ -70,7 +70,8 @@ public sealed class EmployeeRepository(LuyPosDbContext db) : IEmployeeRepository
     public Task SaveAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
 
     private static IQueryable<User> WithAccess(IQueryable<User> query) => query
+        .Include(x => x.Translations.Where(t => t.DeletedAt == null && (t.Language.Code == "km" || t.Language.Code == "en"))).ThenInclude(t => t.Language)
         .Include(x => x.UserRoles.Where(link => link.DeletedAt == null)).ThenInclude(x => x.Role)
-            .ThenInclude(x => x.Translations.Where(t => t.DeletedAt == null && t.Language.Code == "en"))
+            .ThenInclude(x => x.Translations.Where(t => t.DeletedAt == null && (t.Language.Code == "en" || t.Language.Code == "km"))).ThenInclude(t => t.Language)
         .Include(x => x.UserPermissions.Where(link => link.DeletedAt == null)).ThenInclude(x => x.Permission);
 }

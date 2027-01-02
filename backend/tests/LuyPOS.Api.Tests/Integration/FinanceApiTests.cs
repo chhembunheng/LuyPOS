@@ -89,6 +89,15 @@ public sealed partial class RestaurantApiTests
         Assert.Equal(2, sold[3].GetInt32());
         Assert.Equal(5m, sold[4].GetDecimal());
 
+        using var closing = JsonDocument.Parse(await owner.GetStringAsync("/api/reports?kind=daily-closing"));
+        var day = Assert.Single(closing.RootElement.GetProperty("rows").EnumerateArray());
+        Assert.Equal("USD", day[1].GetString());
+        Assert.Equal(5m, day[2].GetDecimal());
+        Assert.Equal(0m, day[3].GetDecimal());
+        Assert.Equal(1m, day[5].GetDecimal());
+        Assert.Equal(4m, day[6].GetDecimal());
+        Assert.Equal(3m, day[7].GetDecimal());
+        Assert.Equal(1m, day[8].GetDecimal());
         using var methods = JsonDocument.Parse(await owner.GetStringAsync("/api/reports?kind=payment-methods"));
         var method = Assert.Single(methods.RootElement.GetProperty("rows").EnumerateArray());
         Assert.Equal(4m, method[4].GetDecimal());
@@ -128,7 +137,7 @@ public sealed partial class RestaurantApiTests
                 new ExpenseRequest(Guid.NewGuid(), "OTHER", null, "USD", 2, "Not permitted", null, false))).StatusCode);
             Assert.Null((await staff.GetFromJsonAsync<DashboardMetrics>("/api/dashboard"))!.Revenue);
         }
-        foreach (var kind in new[] { "sales", "products", "categories", "employees", "payments", "inventory", "movements",
+        foreach (var kind in new[] { "daily-closing", "sales", "products", "categories", "employees", "payments", "inventory", "movements",
             "expenses", "profit", "cancelled", "refunds", "shifts", "payment-methods", "order-value", "expense-categories", "expense-days", "low-stock" })
         {
             var response = await owner.GetAsync($"/api/reports?kind={kind}&group=week");

@@ -4,7 +4,8 @@ import { toast } from "sonner";
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { Message, useMessages } from "@/features/preferences/provider";
-import { Users } from "lucide-react";
+import { ChevronLeft, Users } from "lucide-react";
+import Link from "next/link";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { FieldSelect, SelectOption } from "@/components/field-select";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -167,7 +168,7 @@ function AssignmentForm({ station, value, close, saved }: { station: Station; va
     <fieldset className="my-4 grid max-h-64 gap-2 overflow-auto" disabled={busy}>
       {value.employees.map((employee) => <label key={employee.id} className="flex items-center gap-2 text-sm">
         <Checkbox name="employeeId" value={String(employee.id)} defaultChecked={value.employeeIds.includes(employee.id)} />
-        {employee.username}{employee.enabled ? "" : " (unavailable)"}
+        <span className="min-w-0"><span className="block">{employee.displayName || employee.displayNameEn || employee.username}{!employee.enabled && " (unavailable)"}</span>{(employee.displayName || employee.displayNameEn) && <span className="block text-xs text-muted-foreground">{employee.displayNameEn ? employee.displayNameEn + " · " : ""}@{employee.username}</span>}</span>
       </label>)}
       {value.employees.length === 0 && <p className="text-sm"><Message text="There are no eligible employees." /></p>}
     </fieldset>
@@ -222,7 +223,7 @@ export function ModifiersScreen(props: CatalogScreenData<ModifierGroup>) {
     }),
   }), []);
 
-  return <CatalogManager {...props} title="Modifiers" itemLabel="modifier group" path={route.page} resource={route.resource}
+  return <CatalogManager {...props} title={route.label} itemLabel="add-on group" path={route.page} resource={route.resource}
     permission={route.permission} columns={columns} exportConfig={exportConfig} headers={["Group", "Selection", "Options", "Display order"]}
     cells={(item) => [<NameCell key="name" {...item} />, `${item.isRequired ? "Required" : "Optional"} · ${item.minSelections}–${item.maxSelections}`,
       item.options.length, item.displayOrder]}
@@ -290,7 +291,7 @@ export function VariantsScreen({ productId, productName, ...props }: CatalogScre
   const columns = useMemo<ColumnDef<Variant, unknown>[]>(() => [
     {
       accessorKey: "name",
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Variant" />,
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Option" />,
       cell: ({ row }) => <NameCell {...row.original} />,
       size: 220,
     },
@@ -328,9 +329,11 @@ export function VariantsScreen({ productId, productName, ...props }: CatalogScre
     }),
   }), []);
 
-  return <CatalogManager {...props} title={`Variants · ${productName}`} itemLabel="variant" path={route.page}
+  return <CatalogManager {...props} title={route.label} itemLabel="option" path={route.page}
+    headerDescription={<><Message text="Product" />: {productName}</>}
+    headerActions={<Button asChild variant="outline"><Link href={route.page}><ChevronLeft aria-hidden="true" /><Message text="Choose a different product" /></Link></Button>}
     resource={`${route.resource}/${productId}`} permission={route.permission} scope={{ key: "productId", value: productId }}
-    columns={columns} exportConfig={exportConfig} headers={["Variant", "SKU", "Selling price", "Display order"]}
+    columns={columns} exportConfig={exportConfig} headers={["Option", "SKU", "Selling price", "Display order"]}
     cells={(item) => [<NameCell key="name" {...item} />, item.sku, money(item.unitPrice), item.displayOrder]}
     renderFields={(item) => <>
       <Names item={item} />

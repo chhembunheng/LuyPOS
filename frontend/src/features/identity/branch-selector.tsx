@@ -44,12 +44,11 @@ export function BranchSelector({ branches, active }: { branches: BranchOption[];
     }
   }
 
-  if (!branches.length) return null;
-  return <div className="flex min-w-0 max-w-36 items-center gap-1 sm:max-w-52">
-    <Building2 className="hidden size-4 shrink-0 text-muted-foreground sm:block" aria-hidden="true" />
-    {branches.length === 1 ? <span className="truncate text-sm font-medium" title={branches[0].name}>{branches[0].name}</span> :
-      <FieldSelect value={String(active)} disabled={busy} onValueChange={value => void select(value)} aria-label={t("Branch")}>
+  if (branches.length <= 1) return null;
+  return <div className="flex min-w-0 max-w-52 items-center gap-2 rounded-lg px-2 xl:max-w-40 2xl:max-w-52">
+    <Building2 className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <FieldSelect className="min-w-0 border-0 bg-transparent px-0 shadow-none data-[size=default]:h-9" value={String(active)} disabled={busy} onValueChange={value => void select(value)} aria-label={t("Branch")}>
         {branches.map(branch => <SelectOption key={branch.id} value={branch.id}>{branch.name}</SelectOption>)}
-      </FieldSelect>}
+      </FieldSelect>
   </div>;
 }

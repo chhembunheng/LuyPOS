@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/page-header";
 import { toast } from "sonner";
 
 import axios from "axios";
@@ -75,11 +76,12 @@ export function ShiftsScreen({ employee, initial, history, query }: {
   }
 
   return <section className="w-full min-w-0 space-y-5">
-    <header className="flex flex-wrap justify-between gap-2"><h1 className="text-3xl font-semibold"><Message text="Cashier shifts" /></h1>
+    <PageHeader title={<Message text="Cashier shifts" />}>
       {active && <Button variant="outline" disabled={busy} onClick={() => void run(async () => {
         const result = await axios.get<Shift | null>(restaurantApi("shifts/current"));
         setActive(result.status === 204 ? null : result.data);
-      })}><Message text="Refresh" /></Button>}</header>
+      })}><Message text="Refresh" /></Button>}
+    </PageHeader>
     {error && <Alert role="alert" variant="destructive">{error}</Alert>}
     {!active && can(employee, "shift.open") && <form className={sectionClass} onSubmit={open}>
       <h2 className="font-semibold"><Message text="Open shift" /></h2>

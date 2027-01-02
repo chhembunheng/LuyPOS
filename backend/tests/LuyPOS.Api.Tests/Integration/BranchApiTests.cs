@@ -43,6 +43,11 @@ public sealed partial class RestaurantApiTests
         Assert.Equal("AVAILABLE", (await owner.GetFromJsonAsync<TableResponse>($"/api/tables/{mainTable.Id}"))!.State);
         Assert.Equal("OCCUPIED", (await secondBranch.GetFromJsonAsync<TableResponse>($"/api/tables/{branchTable.Id}"))!.State);
         Assert.Equal(HttpStatusCode.NotFound, (await owner.GetAsync($"/api/orders/{result.Order.Id}")).StatusCode);
+        var orderSearch = "/api/orders?search=" + Uri.EscapeDataString(result.Order.Number);
+        Assert.Empty((await owner.GetFromJsonAsync<OrderPage>(orderSearch))!.Items);
+        Assert.Equal(result.Order.Id, Assert.Single((await secondBranch.GetFromJsonAsync<OrderPage>(orderSearch))!.Items).Id);
+        Assert.Equal(result.Order.Id, Assert.Single((await secondBranch.GetFromJsonAsync<OrderPage>("/api/orders?search=branch-table"))!.Items).Id);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(orderSearch)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await secondBranch.PostAsync($"/api/orders/{result.Order.Id}/confirm", null)).StatusCode);
         using var guest = GuestClient(new GuestJoinResponse(result.Credential, result.Session));
         Assert.Equal(8m, (await guest.GetFromJsonAsync<SharedBill>("/api/guest/bill"))!.Amounts.Total);
@@ -58,6 +63,11 @@ public sealed partial class RestaurantApiTests
         Assert.Equal(HttpStatusCode.OK, issue.StatusCode);
         var invoice = (await issue.Content.ReadFromJsonAsync<InvoiceView>())!;
         Assert.Equal(HttpStatusCode.NotFound, (await owner.GetAsync($"/api/invoices/{invoice.Id}")).StatusCode);
+        var invoiceSearch = "/api/invoices?search=" + Uri.EscapeDataString(invoice.Number);
+        Assert.Empty((await owner.GetFromJsonAsync<InvoicePage>(invoiceSearch))!.Items);
+        Assert.Equal(invoice.Id, Assert.Single((await secondBranch.GetFromJsonAsync<InvoicePage>(invoiceSearch))!.Items).Id);
+        Assert.Equal(invoice.Id, Assert.Single((await secondBranch.GetFromJsonAsync<InvoicePage>("/api/invoices?search=branch-table"))!.Items).Id);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(invoiceSearch)).StatusCode);
         var payment = new RecordPaymentRequest(Guid.NewGuid(), "CASH_USD", "TABLE", null, null, null, null, invoice.Total, null, false);
         Assert.Equal(HttpStatusCode.OK, (await secondBranch.PostAsJsonAsync($"/api/invoices/{invoice.Id}/payments", payment)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await secondBranch.PostAsync($"/api/invoices/{invoice.Id}/checkout", null)).StatusCode);
@@ -77,6 +87,8 @@ public sealed partial class RestaurantApiTests
             Assert.Equal(HttpStatusCode.OK, (await staff.GetAsync($"/api/products/{otherItem.Id}")).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await staff.GetAsync($"/api/products/{firstItem.Id}")).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync("/api/branches")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync(orderSearch)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync(invoiceSearch)).StatusCode);
         }
     }
 }

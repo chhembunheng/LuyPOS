@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/page-header";
 import { toast } from "sonner";
 
 import { Message, useMessages } from "@/features/preferences/provider";
@@ -57,14 +58,11 @@ export function WaiterDesk({ employee, initialRequests, initialItems }: {
   const pending = requests.filter(request => request.status === "PENDING").length;
   const accepted = requests.filter(request => request.status === "ACKNOWLEDGED").length;
   return <section className="max-w-7xl space-y-5">
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-3xl font-semibold"><Message text="Waiter" /></h1>
-      <div className="flex gap-2">
-        {can(employee, "table.view") && <Button asChild variant="outline"><Link href={diningRoutes.tables.page}><Message text="Tables" /></Link></Button>}
-        {can(employee, orderRoute.permission) && <Button asChild variant="outline"><Link href={orderRoute.page}><Message text="Orders" /></Link></Button>}
-        <Button variant="outline" type="button" onClick={() => void refresh()}><RefreshCw aria-hidden="true" /><Message text="Refresh" /></Button>
-      </div>
-    </header>
+    <PageHeader title={<Message text="Waiter" />}>
+      {can(employee, "table.view") && <Button asChild variant="outline"><Link href={diningRoutes.tables.page}><Message text="Tables" /></Link></Button>}
+      {can(employee, orderRoute.permission) && <Button asChild variant="outline"><Link href={orderRoute.page}><Message text="Orders" /></Link></Button>}
+      <Button variant="outline" type="button" onClick={() => void refresh()}><RefreshCw aria-hidden="true" /><Message text="Refresh" /></Button>
+    </PageHeader>
     {error && <Alert variant="destructive" role="alert">{error}</Alert>}
     <div className={`grid gap-3 sm:grid-cols-2 ${canServe ? "lg:grid-cols-3" : ""}`}>
       {[
@@ -84,7 +82,7 @@ export function WaiterDesk({ employee, initialRequests, initialItems }: {
         <TableHeader><TableRow>{["#", "Table", "Service request", "Notes", "Status", "Actions"].map(label =>
           <TableHead key={label} scope="col" className={label === "Actions" ? "text-right" : ""}><Message text={label} /></TableHead>)}</TableRow></TableHeader>
         <TableBody>
-          {requests.map((request, index) => <TableRow key={request.id}>
+          {requests.map((request, index) => <TableRow key={request.id} id={`service-request-${request.id}`} className="scroll-mt-24 target:bg-accent">
             <TableCell className="w-14 tabular-nums">{recordNumber(index)}</TableCell>
             <TableCell className="whitespace-nowrap font-semibold">{request.tableNumber}</TableCell>
             <TableCell className="min-w-36"><span className="font-medium"><Message text={serviceLabels[request.kind] ?? request.kind} /></span>

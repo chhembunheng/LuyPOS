@@ -22,7 +22,7 @@ public sealed partial class RestaurantApiTests
         var submenu = await Create(new("Back office", "SUBMODULE", menu, null, null));
         var page = await Create(new("Custom permissions", "PAGE", submenu, null, null));
         var action = await Create(new("Modify items", "PAGE_ACTION", page, null, "product.update"));
-        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PostAsJsonAsync("/api/workspace/menu/nodes", new MenuNodeRequest("Wrong parent", "PAGE", menu, null, null))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PostAsJsonAsync("/api/workspace/menu/nodes", new MenuNodeRequest("Wrong parent", "PAGE", page, null, null))).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await owner.PostAsJsonAsync("/api/workspace/menu/nodes", new MenuNodeRequest("Duplicate route", "PAGE", submenu, "/products", null))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await owner.PostAsJsonAsync("/api/workspace/menu/nodes", new MenuNodeRequest("Unknown action", "PAGE_ACTION", page, null, "unknown.permission"))).StatusCode);
 
@@ -74,5 +74,27 @@ public sealed partial class RestaurantApiTests
             var response = await owner.PutAsJsonAsync($"/api/workspace/menu/nodes/{id}", request);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
+    }
+
+    [PostgresFact]
+    public async Task Simple_sidebar_groups_are_persisted_and_pages_can_move_directly_between_menus()
+    {
+        using var owner = await LoginAsync(Owner, OwnerPassword);
+        var initial = (await owner.GetFromJsonAsync<CapabilityNode[]>("/api/workspace/menu"))!;
+        Assert.Equal(new[] { "Home", "Sales", "Restaurant", "Food & Drinks", "Stock", "Buying", "Money", "Reports", "Tables", "Staff", "Settings" }, initial.Select(menu => menu.Label));
+        var sales = Assert.Single(initial, menu => menu.Label == "Sales");
+        var food = Assert.Single(initial, menu => menu.Label == "Food & Drinks");
+        var product = Assert.Single(food.Children, page => page.Route == "/products");
+        Assert.All(initial.SelectMany(menu => menu.Children), page => Assert.Equal("PAGE", page.Kind));
+        Assert.Equal("POS", Assert.Single(sales.Children, page => page.Route == "/pos").Label);
+        Assert.Equal(HttpStatusCode.OK, (await owner.PutAsJsonAsync($"/api/workspace/menu/nodes/{product.Id}",
+            new MenuNodeRequest("Our products", "PAGE", sales.Id, "/products", null))).StatusCode);
+        using (var scope = app!.Services.CreateScope())
+            await StartupDataSeeder.SeedAsync(scope.ServiceProvider.GetRequiredService<LuyPosDbContext>(), app.Configuration, false);
+        var updated = (await owner.GetFromJsonAsync<CapabilityNode[]>("/api/workspace/menu"))!;
+        var moved = Assert.Single(Assert.Single(updated, menu => menu.Id == sales.Id).Children, page => page.Id == product.Id);
+        Assert.Equal("Our products", moved.Label);
+        Assert.Equal("product.view", moved.Permission);
+        Assert.DoesNotContain(Assert.Single(updated, menu => menu.Id == food.Id).Children, page => page.Id == product.Id);
     }
 }

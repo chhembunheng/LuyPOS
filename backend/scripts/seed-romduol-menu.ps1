@@ -7,7 +7,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$menu = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'nick-menu.json') -Raw -Encoding utf8 |
+$menu = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'romduol-menu.json') -Raw -Encoding utf8 |
     ConvertFrom-Json -AsHashtable
 
 $optionLabels = @{
@@ -33,7 +33,7 @@ $choices = [ordered]@{
 }
 
 function Get-MenuSku([string] $Name) {
-    'NICK-' + ($Name.ToUpperInvariant() -replace '[^A-Z0-9]+', '-').Trim('-')
+    'ROMDUOL-' + ($Name.ToUpperInvariant() -replace '[^A-Z0-9]+', '-').Trim('-')
 }
 
 $sectionNames = @{}
@@ -100,7 +100,7 @@ function Get-OrCreateRecord($Records, $Path, $Key, $Body) {
 
 $openApi = Invoke-LocalApi GET '/openapi/v1.json'
 if (!$openApi.paths.'/api/products' -or !$openApi.paths.'/api/table-sessions/{id}/ordering-qr') {
-    throw 'Start the local LuyPOS development API before loading the Nick Restaurant demo menu.'
+    throw 'Start the local LuyPOS development API before loading the Romduol Eatery demo menu.'
 }
 if (!$Credential) { $Credential = Get-Credential -Message 'Local LuyPOS owner account' }
 if (!$Credential) { throw 'A local owner account is required.' }
@@ -117,9 +117,9 @@ try {
     }
 
     $settings = Invoke-LocalApi GET '/api/settings'
-    if ($settings.nameEn -ne 'Nick Restaurant Demo' -or $settings.currency -ne 'USD') {
-        $settings.nameEn = 'Nick Restaurant Demo'
-        $settings.nameKh = 'ភោជនីយដ្ឋាន Nick សាកល្បង'
+    if ($settings.nameEn -ne 'Romduol Eatery' -or $settings.nameKh -ne 'ភោជនីយដ្ឋានរំដួល' -or $settings.currency -ne 'USD') {
+        $settings.nameEn = 'Romduol Eatery'
+        $settings.nameKh = 'ភោជនីយដ្ឋានរំដួល'
         $settings.currency = 'USD'
         $null = Invoke-LocalApi PUT '/api/settings' $settings
     }
@@ -189,7 +189,7 @@ try {
         }
     }
 
-    Write-Output "Nick Restaurant demo menu is ready. $($skus.Count) items, $($sectionNames.Count) sections and six sample tables."
+    Write-Output "Romduol Eatery demo menu is ready. $($skus.Count) items, $($sectionNames.Count) sections and six sample tables."
 } finally {
     try { $null = Invoke-LocalApi POST '/api/auth/logout' }
     catch { Write-Verbose 'Could not close the local import session.' }

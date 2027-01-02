@@ -21,9 +21,9 @@ public sealed class BillingService(IBillingRepository repository, IDiningReposit
         return invoice is null ? null : await ViewAsync(invoice, ct);
     }
 
-    public async Task<InvoicePage> ListAsync(int page, CancellationToken ct)
+    public async Task<InvoicePage> ListAsync(int page, CancellationToken ct, string? search = null)
     {
-        var result = await repository.ListAsync(page, ct);
+        var result = await repository.ListAsync(page, ct, search);
         return new InvoicePage(result.Items.Select(x => new InvoiceListItem(x.Id, Number(x.Id), x.TableNumber, x.Currency,
             x.Total, x.Balance, x.State, x.CreatedAt, x.CheckedOutAt)).ToArray(), page, result.Total);
     }
@@ -354,7 +354,7 @@ public sealed class BillingService(IBillingRepository repository, IDiningReposit
 
     private async Task<InvoiceView> ViewAsync(Invoice x, CancellationToken ct)
     {
-        var methods = (await repository.SettingsAsync(ct)).PaymentMethods;
+        var settings = await repository.SettingsAsync(ct);
         return new InvoiceView(x.Id, Number(x.Id), x.TableSessionId, x.TableNumber, x.Currency, x.UsdToKhrRate,
             x.Brand, x.Cashier, x.CreatedAt, x.CheckedOutAt, x.Subtotal, x.Discount, x.DiscountReason, x.Tax,
             x.ServiceCharge, x.Total, CheckoutMoney.Convert(x.Total, x.Currency, "USD", x.UsdToKhrRate),
@@ -362,7 +362,7 @@ public sealed class BillingService(IBillingRepository repository, IDiningReposit
             x.Items.OrderBy(i => i.Id).Select(i => new InvoiceLine(i.Id, i.OrderId, i.Name, i.NameKh, i.Variant,
                 i.VariantKh, i.Modifiers, i.Quantity, i.UnitPrice, i.Subtotal, i.Discount, i.Tax, i.ServiceCharge, i.Total,
                 x.CheckedOutAt.HasValue ? 0 : x.Remaining(i.Id))).ToArray(),
-            x.Payments.OrderBy(p => p.Id).Select(ToPayment).ToArray(), methods);
+            x.Payments.OrderBy(p => p.Id).Select(ToPayment).ToArray(), settings.PaymentMethods, settings.ReceiptPaperWidth);
     }
 
     private static PaymentView ToPayment(Payment p) => new(p.Id, p.Method.ToString(), p.Status.ToString(), p.Amount,

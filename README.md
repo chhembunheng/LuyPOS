@@ -35,7 +35,7 @@ docs/                     Architecture, runbooks and roadmap
 
 ## First startup with Docker
 
-1. Copy `.env.example` to `.env`. Set a unique database password, a random signing secret of at least 32 bytes, and the initial owner's username, email and password. Use an owner password of at least 12 characters. Use the actual browser origin for `LUYPOS_APP_ORIGIN`.
+1. Copy `.env.example` to `.env`. Set a unique database password, a random signing secret of at least 32 bytes, and the initial owner's username, email and password. Use an owner password of at least 8 characters. Use the actual browser origin for `LUYPOS_APP_ORIGIN`.
 2. Start the stack with `docker compose up -d --build`. The development API applies migrations on startup. The frontend is at [http://localhost:3001](http://localhost:3001), the local API at [http://localhost:5178](http://localhost:5178), and PostgreSQL at loopback port 5433.
 3. Sign in and open **Roles and permissions → Create role**. Select the relevant page and action permissions and save. Assign the role from **Employees**, and use **Restaurant settings** to configure the installation.
 4. Remove bootstrap inputs from deployment configuration after the first successful sign-in. Subsequent boots never reapply those inputs once the OWNER assignment exists.
@@ -56,15 +56,24 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-## Nick Restaurant demo menu
+## Romduol Eatery demo menu
 
-The local demo loader adds the published USD menu, priced choices, and six sample tables. Run it after starting a local development API with an owner account. The loader can be rerun to resume an interrupted import. [Nick Restaurant menu](https://nickrestaurant.com/all-menu-2/)
+The local demo loader adds the sample USD menu, priced choices, and six sample tables. Run it after starting a local development API with an owner account. The loader can be rerun to resume an interrupted import. [Original sample menu source](https://nickrestaurant.com/all-menu-2/)
 
 ```powershell
-pwsh -File backend/scripts/seed-nick-menu.ps1 -ValidateOnly
-pwsh -File backend/scripts/seed-nick-menu.ps1
+pwsh -File backend/scripts/seed-romduol-menu.ps1 -ValidateOnly
+pwsh -File backend/scripts/seed-romduol-menu.ps1
 ```
 
+## Romduol demo staff
+
+For a local Romduol Eatery installation, set `LUYPOS_DEMO_STAFF_PASSWORD` in the local `.env` file, then run:
+
+```powershell
+docker compose up -d --no-deps backend
+```
+
+Six demo employees are seeded with bilingual names and the existing operational permission presets. Their usernames are `manager`, `cashier`, `waiter`, `kitchen`, `bartender`, and `inventory`. Each receives the configured temporary password at creation, an active main-branch assignment, and preparation-station access where applicable. Repeated startup preserves existing passwords and access. Demo accounts are never seeded in Production.
 ## Existing installations
 
 1. Stop the old API and back up the database. Test the upgrade on a restored copy. Preserve the PostgreSQL volume.

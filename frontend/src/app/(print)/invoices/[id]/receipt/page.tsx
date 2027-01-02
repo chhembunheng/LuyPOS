@@ -20,7 +20,7 @@ export default async function ReceiptPage({ params, searchParams }: {
   const items = selected ? invoice.items.filter(item => payments[0].allocations.some(allocation => allocation.itemId === item.id)) : invoice.items;
   const { brand, currency } = invoice;
 
-  return <ThermalPrint>
+  return <ThermalPrint defaultWidth={invoice.receiptPaperWidth}>
     <header>
       {/* eslint-disable-next-line @next/next/no-img-element -- The installation owns the HTTPS logo URL. */}
       {brand.logoUrl && <img src={brand.logoUrl} alt="" />}

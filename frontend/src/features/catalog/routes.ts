@@ -1,8 +1,12 @@
-export function catalogProxyAllows(path: string, method: string) {
-  if (/^(categories|products|modifiers|stations)$/.test(path)) return method === "GET" || method === "POST";
-  if (/^(categories|products|modifiers|stations)\/[1-9][0-9]*$/.test(path)) return ["GET", "PUT", "DELETE"].includes(method);
-  if (/^products\/(page|options)$|^variants\/products(\/[1-9][0-9]*)?$/.test(path)) return method === "GET";
-  if (/^stations\/[1-9][0-9]*\/employees$/.test(path)) return method === "GET" || method === "PUT";
-  if (/^variants\/[1-9][0-9]*$/.test(path)) return method === "GET" || method === "POST";
-  return /^variants\/[1-9][0-9]*\/[1-9][0-9]*$/.test(path) && ["GET", "PUT", "DELETE"].includes(method);
-}
+export const catalogRoutes = {
+  categories: { page: "/categories", resource: "categories", permission: "category", label: "Categories" },
+  products: { page: "/products", resource: "products", permission: "product", label: "Products" },
+  modifiers: { page: "/add-ons", resource: "modifiers", permission: "modifier", label: "Add-ons" },
+  variants: { page: "/sizes-and-options", resource: "variants", permission: "variant", label: "Sizes & Options" },
+  stations: { page: "/stations", resource: "stations", permission: "station", label: "Preparation stations" },
+} as const;
+
+export const legacyCatalogPageRoutes = [
+  { source: "/variants", destination: catalogRoutes.variants.page, permanent: true },
+  { source: "/modifiers", destination: catalogRoutes.modifiers.page, permanent: true },
+];

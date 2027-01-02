@@ -79,7 +79,9 @@ public sealed class CatalogRepository(LuyPosDbContext db) : ICatalogRepository
             .Select(x => new StationEmployee(x.Id, x.Name, x.Enabled &&
                 db.EmployeeBranches.Any(branch => branch.UserId == x.Id && branch.BranchId == db.ActiveBranchId) &&
                 x.UserRoles.Any(link => link.DeletedAt == null && link.Role.DeletedAt == null &&
-                    link.Role.Code != null && link.Role.Code != PermissionCatalog.Owner))).ToArrayAsync(ct);
+                    link.Role.Code != null && link.Role.Code != PermissionCatalog.Owner),
+                x.Translations.Where(t => t.DeletedAt == null && t.Language.Code == "km").Select(t => t.LastName + " " + t.FirstName).FirstOrDefault(),
+                x.Translations.Where(t => t.DeletedAt == null && t.Language.Code == "en").Select(t => t.LastName + " " + t.FirstName).FirstOrDefault())).ToArrayAsync(ct);
 
     public Task<bool> CategoryNameExistsAsync(string name, long id, CancellationToken ct) =>
         Active<ProductCategory>().AnyAsync(x => x.NormalizedName == name && x.Id != id, ct);

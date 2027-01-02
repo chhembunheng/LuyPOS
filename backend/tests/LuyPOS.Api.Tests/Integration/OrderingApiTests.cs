@@ -105,6 +105,17 @@ public sealed partial class RestaurantApiTests
 
         Assert.Equal(HttpStatusCode.OK, (await owner.PutAsJsonAsync($"/api/variants/{product.Id}/{variant.Id}",
             new VariantRequest("Extra large", null, "L", 12m, 0))).StatusCode);
+        var draft = (await guest.GetFromJsonAsync<ReorderDraft>($"/api/guest/orders/{placed.Id}/again"))!;
+        Assert.Equal(product.Id, Assert.Single(draft.Items).ProductId);
+        Assert.Equal(variant.Id, draft.Items[0].VariantId);
+        Assert.Equal(line.ModifierIds, draft.Items[0].ModifierIds);
+        Assert.Equal(line.Instructions, draft.Items[0].Instructions);
+        Assert.Equal("Extra large", Assert.Single(draft.Quote.Items).VariantName);
+        Assert.True(draft.Quote.Amounts.Total > quote.Amounts.Total);
+        using var otherGuest = GuestClient(await JoinAsync(opened.OrderingToken));
+        Assert.Equal(HttpStatusCode.NotFound, (await otherGuest.GetAsync($"/api/guest/orders/{placed.Id}/again")).StatusCode);
+        var favorites = (await owner.GetFromJsonAsync<RestaurantMenu>($"/api/pos/sessions/{opened.Session.Id}/menu?favoriteIds={product.Id}"))!;
+        Assert.Equal(product.Id, Assert.Single(favorites.Products).Id);
         var retried = await guest.PostAsJsonAsync("/api/guest/orders", request);
         Assert.Equal(HttpStatusCode.OK, retried.StatusCode);
         var replay = (await retried.Content.ReadFromJsonAsync<OrderSummary>())!;

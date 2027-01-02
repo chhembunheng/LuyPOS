@@ -1,4 +1,4 @@
-export type Role = { code: string; name: string; isBuiltIn: boolean; isProtected: boolean; permissions: string[]; employeeCount: number };
+export type Role = { code: string; name: string; nameKh?: string | null; isBuiltIn: boolean; isProtected: boolean; permissions: string[]; employeeCount: number };
 
 export function canDeleteRole(role: Role) {
   return !role.isProtected && role.employeeCount === 0;
@@ -29,12 +29,13 @@ export function disabledCapabilities(nodes: CapabilityNode[]): CapabilityNode[] 
 
 export function roleTablePage(roles: Role[], page: number, pageSize: number, search = "", sortBy = "", descending = false) {
   const term = search.trim().toLowerCase();
-  const filtered = roles.filter(role => [role.name, role.code].some(value => value.toLowerCase().includes(term)));
+  const filtered = roles.filter(role => [role.name, role.nameKh ?? "", role.code].some(value => value.toLowerCase().includes(term)));
   if (sortBy === "name" || sortBy === "code" || sortBy === "isBuiltIn" || sortBy === "permissionCount" || sortBy === "employeeCount") {
     filtered.sort((first, second) => {
       const difference = sortBy === "permissionCount" ? first.permissions.length - second.permissions.length :
         sortBy === "employeeCount" ? first.employeeCount - second.employeeCount :
-        sortBy === "isBuiltIn" ? Number(first.isBuiltIn) - Number(second.isBuiltIn) : first[sortBy].localeCompare(second[sortBy]);
+        sortBy === "isBuiltIn" ? Number(first.isBuiltIn) - Number(second.isBuiltIn) :
+        sortBy === "name" ? (first.nameKh || first.name).localeCompare(second.nameKh || second.name) : first[sortBy].localeCompare(second[sortBy]);
       return descending ? -difference : difference;
     });
   }

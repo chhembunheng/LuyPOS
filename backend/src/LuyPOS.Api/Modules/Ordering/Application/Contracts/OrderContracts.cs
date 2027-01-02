@@ -22,6 +22,7 @@ public sealed record LineSnapshot(string Name, string? NameKh, string? VariantNa
 public sealed record CartQuote(string Version, string Currency, OrderAmounts Amounts, LineSnapshot[] Items);
 public sealed record OrderSummary(long Id, string Number, string Status, string TableNumber, string Currency,
     OrderAmounts Amounts, DateTime? CreatedAt, string? RejectionReason, LineSnapshot[] Items, string Source = "QR_CODE");
+public sealed record ReorderDraft(CartLineRequest[] Items, CartQuote Quote);
 public sealed record OrderSubmission(OrderSummary Order, bool Replayed);
 public sealed record PublicOrderRequest([Required, RegularExpression("^[0-9A-F]{64}$")] string Credential,
     [Required] SubmitOrderRequest Order);
@@ -33,6 +34,7 @@ public sealed record RejectOrderRequest([Required, StringLength(300)] string Rea
 
 public class MenuQuery
 {
+    [MaxLength(50)] public long[]? FavoriteIds { get; set; }
     [StringLength(100)] public string? Search { get; set; }
     [Range(1, long.MaxValue)] public long? CategoryId { get; set; }
     [Range(1, 1000000)] public int Page { get; set; } = 1;
@@ -44,6 +46,7 @@ public class OrderListQuery
     [Range(1, long.MaxValue)] public long? SessionId { get; set; }
     [RegularExpression("^(PENDING|CONFIRMED|PREPARING|READY|SERVED|COMPLETED|REJECTED|CANCELLED)$")] public string? Status { get; set; }
     [StringLength(32)] public string? Table { get; set; }
+    [StringLength(100)] public string? Search { get; set; }
 }
 
 public sealed record OrderPage(OrderSummary[] Items, int Page, int PageSize, int Total);

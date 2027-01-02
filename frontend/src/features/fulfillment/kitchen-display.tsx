@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/page-header";
 import { Message, useMessages } from "@/features/preferences/provider";
 import { toast } from "sonner";
 import { FieldSelect, SelectOption } from "@/components/field-select";
@@ -106,17 +107,14 @@ export function KitchenDisplay({ kind, employee, initial }: {
   const canReady = can(employee, `${kind}.ready`);
 
   return <section ref={root} className="min-h-full space-y-5 bg-background fullscreen:overflow-auto fullscreen:p-6">
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-3xl font-semibold"><Message text={kind === "bar" ? "Bar" : "Kitchen"} /></h1>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" aria-pressed={sound} onClick={() => void playSound()}>{sound ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}<Message text={sound ? "Mute alerts" : "Enable sound"} /></Button>
-        <Button type="button" variant="outline" onClick={() => {
-          const screen = document.fullscreenElement ? document.exitFullscreen() : root.current?.requestFullscreen?.();
-          if (screen) void screen.catch(() => setError("Fullscreen is unavailable."));
-        }}><Maximize aria-hidden="true" /><Message text="Fullscreen" /></Button>
-        <Button type="button" variant="outline" onClick={() => void refresh()}><RefreshCw aria-hidden="true" /><Message text="Refresh" /></Button>
-      </div>
-    </header>
+    <PageHeader title={<Message text={kind === "bar" ? "Bar" : "Kitchen"} />}>
+      <Button type="button" variant="outline" aria-pressed={sound} onClick={() => void playSound()}>{sound ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}<Message text={sound ? "Mute alerts" : "Enable sound"} /></Button>
+      <Button type="button" variant="outline" onClick={() => {
+        const screen = document.fullscreenElement ? document.exitFullscreen() : root.current?.requestFullscreen?.();
+        if (screen) void screen.catch(() => setError("Fullscreen is unavailable."));
+      }}><Maximize aria-hidden="true" /><Message text="Fullscreen" /></Button>
+      <Button type="button" variant="outline" onClick={() => void refresh()}><RefreshCw aria-hidden="true" /><Message text="Refresh" /></Button>
+    </PageHeader>
     {error && <Alert variant="destructive" role="alert">{error}</Alert>}
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {ticketStates.map(({ value, label, icon: Icon }) => <button key={value} type="button" aria-pressed={status === value}

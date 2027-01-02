@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/page-header";
 import { toast } from "sonner";
 
 import { Message, useMessages } from "@/features/preferences/provider";
@@ -22,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { fetchPagedResource, toDataFetchResult } from "@/lib/data-table-adapter";
 import { can, type EmployeeSession } from "./access";
+import { minimumPasswordLength, maximumPasswordLength } from "./account-routes";
 import { employeeRolesAccess, type Employee, type EmployeePage, type PermissionOptions } from "./employee-types";
 
 type Editor = { mode: "create" } | { mode: "profile" | "access"; employee: Employee };
@@ -72,7 +74,7 @@ export function EmployeeManager({ session, employees, search, options }: {
     {
       accessorKey: "username",
       header: ({ column }) => <DataTableColumnHeader column={column} title="Employee" />,
-      cell: ({ row }) => <span className="font-medium">{row.original.username}</span>,
+      cell: ({ row }) => <div><span className="font-medium">{row.original.displayName || row.original.displayNameEn || row.original.username}</span>{(row.original.displayName || row.original.displayNameEn) && <span className="block text-xs text-muted-foreground">{row.original.displayNameEn ? row.original.displayNameEn + " · " : ""}@{row.original.username}</span>}</div>,
       size: 180,
     },
     {
@@ -82,9 +84,9 @@ export function EmployeeManager({ session, employees, search, options }: {
     },
     {
       id: "roleName",
-      accessorFn: (row) => row.roleNames?.join(", ") || row.roleName || row.role || "Legacy",
+      accessorFn: (row) => row.roleNamesKh?.join(", ") || row.roleNames?.join(", ") || row.roleName || row.role || "Legacy",
       header: ({ column }) => <DataTableColumnHeader column={column} title="Roles" />,
-      cell: ({ row }) => row.original.roleNames?.join(", ") || row.original.roleName || row.original.role || "Legacy",
+      cell: ({ row }) => <div><span>{row.original.roleNamesKh?.join(", ") || row.original.roleNames?.join(", ") || row.original.roleName || row.original.role || "Legacy"}</span>{row.original.roleNamesKh?.join(", ") !== row.original.roleNames?.join(", ") && <span className="block text-xs text-muted-foreground">{row.original.roleNames?.join(", ")}</span>}</div>,
       size: 160,
     },
     {
@@ -163,7 +165,7 @@ export function EmployeeManager({ session, employees, search, options }: {
     transformFunction: (row: Employee) => ({
       username: row.username,
       email: row.email,
-      roleName: row.roleNames?.join(", ") || row.roleName || row.role || "Legacy",
+      roleName: row.roleNamesKh?.join(", ") || row.roleNames?.join(", ") || row.roleName || row.role || "Legacy",
       status: !row.role ? "Pending enrollment" : row.enabled ? "Active" : "Inactive",
     }),
     enableCsv: true,
@@ -172,10 +174,9 @@ export function EmployeeManager({ session, employees, search, options }: {
 
   return (
     <section className="max-w-7xl space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-semibold"><Message text="Employees" /></h1>
+      <PageHeader title={<Message text="Employees" />}>
         {owner && <Button disabled={busy} onClick={() => { setNotice(null); setEditor({ mode: "create" }); }}><Plus aria-hidden="true" /> <Message text="Add employee" /></Button>}
-      </div>
+      </PageHeader>
       {editor && (
         <EmployeeEditor key={editor.mode === "create" ? "create" : `${editor.mode}-${editor.employee.id}`}
           editor={editor} options={options} busy={busy} error={notice?.error ? notice.text : undefined}
@@ -266,18 +267,19 @@ function EmployeeEditor({ editor, options, busy, error, onCancel, onSave }: {
                 if (option.code === "OWNER") return ["OWNER"];
                 return [...current.filter(code => code !== "OWNER"), option.code];
               })} />
-              {option.name}
+              {option.nameKh ? option.nameKh + " · " + option.name : option.name}
             </label>)}
           </fieldset>
         )}
         {passwordField && (
           <label className="grid gap-1 text-sm"><Message text={employee?.role ? "New password (optional)" : "Initial password"} />
-            <Input name="password" type="password" autoComplete="new-password" required={!employee?.role} minLength={12} maxLength={128} />
+            <Input name="password" type="password" autoComplete="new-password" required={!employee?.role} minLength={minimumPasswordLength} maxLength={maximumPasswordLength} />
+            <span className="text-xs text-muted-foreground"><Message text="Use a password of 8 to 128 characters." /></span>
           </label>
         )}
         {passwordField && <p className="rounded-md bg-muted p-3 text-sm text-muted-foreground sm:col-span-2"><Message text="Employees inherit permissions from their assigned roles." /></p>}
         {passwordField && hasOverrides && <Alert className="border-warning-border bg-warning-surface text-warning sm:col-span-2"><Message text="Saving access will remove existing individual permission overrides." /></Alert>}
-        {error && <Alert variant="destructive" role="alert" className="sm:col-span-2">{error}</Alert>}
+        {error && <Alert variant="destructive" role="alert" className="sm:col-span-2">{t(error)}</Alert>}
         <div className="flex justify-end gap-2 border-t pt-4 sm:col-span-2">
           <Button type="button" variant="outline" onClick={onCancel}><Message text="Cancel" /></Button>
           <Button type="submit" disabled={passwordField && roles.length === 0}><Message text={busy ? "Saving…" : "Save employee"} /></Button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/page-header";
 import { ArrowDown, ArrowUp, ChevronRight, GripVertical, LockKeyhole, ChevronDown, Check, Plus, Pencil, Trash2 } from "lucide-react";
 import axios from "axios";
 import { toast } from "sonner";
@@ -22,7 +23,7 @@ import { menuManagementApi, menuNodeApi } from "./role-routes";
 import { menuIcons, MenuNodeIcon } from "./workspace-icon";
 
 const kinds = { MODULE: "Sidebar menu", SUBMODULE: "Submenu", PAGE: "Page", PAGE_ACTION: "Page action" };
-const childKinds = { MODULE: "SUBMODULE", SUBMODULE: "PAGE", PAGE: "PAGE_ACTION", PAGE_ACTION: null } as const;
+const childKinds = { MODULE: "PAGE", SUBMODULE: "PAGE", PAGE: "PAGE_ACTION", PAGE_ACTION: null } as const;
 const parentKinds = { MODULE: null, SUBMODULE: "MODULE", PAGE: "SUBMODULE", PAGE_ACTION: "PAGE" } as const;
 const addLabels = { MODULE: "Add menu", SUBMODULE: "Add submenu", PAGE: "Add page", PAGE_ACTION: "Add page action" };
 type NodeEditor = { kind: CapabilityNode["kind"]; parentId: number | null; node?: CapabilityNode };
@@ -167,17 +168,13 @@ export function MenuManagement({ catalog, options, canEdit }: { catalog: Capabil
     editNode, deleteNode: node => { setMutationError(""); setRemoving(node); } };
 
   return <section className="flex w-full min-w-0 min-h-[calc(100dvh-7.5rem)] flex-col gap-5 md:h-[calc(100dvh-7.5rem)] md:min-h-[28rem] lg:h-[calc(100dvh-8.5rem)]">
-    <div className="flex flex-wrap items-center justify-between gap-4">
-      <div className="space-y-1">
-        <h1 className="text-3xl font-semibold">{t("Menu Management")}</h1>
-        <p className="text-sm text-muted-foreground">{t("Organize navigation and choose icons for menus, submenus, pages and actions.")}</p>
-      </div>
-      {canEdit && <div className="flex flex-wrap gap-2">
+    <PageHeader title={t("Manage Menus")} description={t("Arrange sidebar menus, pages and actions.")}>
+      {canEdit && <>
         <Button variant="outline" disabled={busy || dirty || dragged !== undefined} onClick={() => editNode({ kind: "MODULE", parentId: null })}><Plus aria-hidden /><Message text="Add menu" /></Button>
         <Button variant="outline" disabled={busy || !dirty || dragged !== undefined} onClick={() => { setNodes(baseline); setError(""); }}><Message text="Reset" /></Button>
         <Button disabled={busy || !dirty || dragged !== undefined || nodes.length === 0} onClick={save}><Message text={busy ? "Saving…" : "Save changes"} /></Button>
-      </div>}
-    </div>
+      </>}
+    </PageHeader>
     {dirty && <p className="text-sm text-muted-foreground">{t("Save or reset layout changes before adding, editing or deleting menu items.")}</p>}
     {error && <Alert variant="destructive" role="alert">{error}</Alert>}
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card">
@@ -277,7 +274,7 @@ function MenuNodeDialog({ editor, catalog, options, busy, error, onClose, onSave
   const [route, setRoute] = useState(node?.route ?? "");
   const [permission, setPermission] = useState(node?.kind === "PAGE_ACTION" ? node.permission ?? "" : "");
   const allNodes = flattenMenuNodes(catalog);
-  const parents = allNodes.filter(item => item.kind === parentKinds[editor.kind]);
+  const parents = allNodes.filter(item => item.kind === parentKinds[editor.kind] || (editor.kind === "PAGE" && item.kind === "MODULE"));
   const linkedRoutes = new Set(allNodes.filter(item => item.id !== node?.id && item.route).map(item => item.route));
   const protectedRoute = node?.route === "/dashboard" || node?.route === "/roles" || node?.route === "/menu-management";
   function submit(event: FormEvent<HTMLFormElement>) {

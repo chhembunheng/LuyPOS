@@ -171,24 +171,52 @@ public sealed partial class RestaurantApiTests : IAsyncLifetime
         using var owner = await LoginAsync(Owner, OwnerPassword);
         var options = (await owner.GetFromJsonAsync<SettingsRequest>("/api/settings"))!;
         Assert.Equal("Asia/Phnom_Penh", options.TimeZone);
+        Assert.Equal(80, options.ReceiptPaperWidth);
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PutAsJsonAsync("/api/settings", options with { ReceiptPaperWidth = 70 })).StatusCode);
 
         var invalid = await owner.PutAsJsonAsync("/api/settings", options with { PaymentMethods = ["UNSUPPORTED"] });
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
         var save = await owner.PutAsJsonAsync("/api/settings", options with
         {
             NameEn = "Market Cafe", NameKh = "ហាងកាហ្វេ", UsdToKhrRate = 4150.25m,
-            Currency = "KHR", DefaultLanguage = "zh", EnabledLanguages = ["en", "km", "zh"], AutoConfirmOrders = true
+            Currency = "KHR", DefaultLanguage = "zh", EnabledLanguages = ["en", "km", "zh"], AutoConfirmOrders = true, ReceiptPaperWidth = 58
         });
         Assert.Equal(HttpStatusCode.OK, save.StatusCode);
         var updated = (await save.Content.ReadFromJsonAsync<SettingsRequest>())!;
         Assert.NotEqual(options.Version, updated.Version);
         Assert.Equal("ហាងកាហ្វេ", updated.NameKh);
         Assert.Equal("zh", updated.DefaultLanguage);
+        Assert.Equal(58, updated.ReceiptPaperWidth);
         Assert.Equal(new[] { "en", "km", "zh" }, updated.EnabledLanguages);
         Assert.Equal(HttpStatusCode.Conflict, (await owner.PutAsJsonAsync("/api/settings", options)).StatusCode);
-        Assert.Equal(4150.25m, (await owner.GetFromJsonAsync<SettingsRequest>("/api/settings"))!.UsdToKhrRate);
+        var persisted = (await owner.GetFromJsonAsync<SettingsRequest>("/api/settings"))!;
+        Assert.Equal(4150.25m, persisted.UsdToKhrRate);
+        Assert.Equal(58, persisted.ReceiptPaperWidth);
     }
 
+    [PostgresFact]
+    public async Task Settings_logo_upload_requires_authentication_and_is_available_to_guests()
+    {
+        using var owner = await LoginAsync(Owner, OwnerPassword);
+        var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a4n0AAAAASUVORK5CYII=");
+        using var unauthorized = new MultipartFormDataContent();
+        unauthorized.Add(new ByteArrayContent(png), "image", "logo.png");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync("/api/settings/logo", unauthorized)).StatusCode);
+        using var invalid = new MultipartFormDataContent();
+        invalid.Add(new ByteArrayContent("invalid image"u8.ToArray()), "image", "invalid.png");
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PostAsync("/api/settings/logo", invalid)).StatusCode);
+        using var upload = new MultipartFormDataContent();
+        upload.Add(new ByteArrayContent(png), "image", "logo.png");
+        var response = await owner.PostAsync("/api/settings/logo", upload);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var logo = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("logoUrl").GetString()!;
+        var options = (await owner.GetFromJsonAsync<SettingsRequest>("/api/settings"))!;
+        var saved = await owner.PutAsJsonAsync("/api/settings", options with { LogoUrl = logo });
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        Assert.Equal(logo, (await saved.Content.ReadFromJsonAsync<SettingsRequest>())!.LogoUrl);
+        Assert.Equal(png, await client.GetByteArrayAsync("/api/settings/logo/" + logo.Split('/').Last()));
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/settings/logo/invalid.png")).StatusCode);
+    }
     [PostgresFact]
     public async Task Logout_and_employee_deactivation_invalidate_existing_sessions()
     {

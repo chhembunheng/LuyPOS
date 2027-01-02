@@ -12,10 +12,10 @@ public static class StartupDataSeeder
     {
         await using var transaction = await EmployeeWriteLock.BeginAsync(db, false, ct);
         var language = await EnsureLanguageAsync(db, "en", "English", "English", ct);
-        await EnsureLanguageAsync(db, "km", "Khmer", "ខ្មែរ", ct);
+        var khmer = await EnsureLanguageAsync(db, "km", "Khmer", "ខ្មែរ", ct);
 
         var owner = await EnsureRoleAsync(db, PermissionCatalog.Owner, "Owner", language, ct);
-        await EnsureRoleAsync(db, PermissionCatalog.Staff, "Staff", language, ct);
+        var staff = await EnsureRoleAsync(db, PermissionCatalog.Staff, "Staff", language, ct);
 
         var slugs = PermissionCatalog.All.ToArray();
         var known = await db.Permissions.Where(x => slugs.Contains(x.Slug)).ToDictionaryAsync(x => x.Slug, ct);
@@ -40,8 +40,12 @@ public static class StartupDataSeeder
         }
 
         await db.SaveChangesAsync(ct);
+        await EnsureRoleTranslationAsync(db, owner, khmer, "ម្ចាស់ហាង", ct);
+        await EnsureRoleTranslationAsync(db, staff, khmer, "បុគ្គលិក", ct);
+        await db.SaveChangesAsync(ct);
         await CapabilityCatalogSeeder.SeedAsync(db, language, ct);
         await BootstrapOwnerAsync(db, configuration.GetSection("Bootstrap:Owner"), owner, ct);
+        await RomduolDemoStaffSeeder.SeedAsync(db, configuration, production, language, khmer, ct);
         await transaction.CommitAsync(ct);
     }
 
@@ -54,7 +58,7 @@ public static class StartupDataSeeder
 
         var password = section["Password"];
         if (!EmployeeRules.ValidPassword(password))
-            throw new InvalidOperationException("Bootstrap owner requires a password of 12 to 128 characters.");
+            throw new InvalidOperationException("Bootstrap owner requires a password of 8 to 128 characters.");
 
         var repository = new EmployeeRepository(db);
         User user;
@@ -110,5 +114,11 @@ public static class StartupDataSeeder
         role = new Role { Code = code, Translations = [new RoleTranslation { LanguageId = language.Id, Name = label }] };
         db.Roles.Add(role);
         return role;
+    }
+
+    private static async Task EnsureRoleTranslationAsync(LuyPosDbContext db, Role role, Language language, string label, CancellationToken ct)
+    {
+        if (!await db.RoleTranslations.AnyAsync(x => x.RoleId == role.Id && x.LanguageId == language.Id && x.DeletedAt == null, ct))
+            db.RoleTranslations.Add(new RoleTranslation { RoleId = role.Id, LanguageId = language.Id, Name = label });
     }
 }

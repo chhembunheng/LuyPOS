@@ -9,7 +9,7 @@ public interface ISettingsService
     Task<SettingsRequest> UpdateAsync(SettingsRequest request, long actorId, CancellationToken ct);
 }
 
-public sealed class SettingsService(ISettingsRepository repository) : ISettingsService
+public sealed class SettingsService(ISettingsRepository repository, RestaurantLogoStorage logos) : ISettingsService
 {
     public async Task<SettingsRequest> GetAsync(CancellationToken ct) => ToDto(await repository.GetAsync(ct));
 
@@ -23,6 +23,12 @@ public sealed class SettingsService(ISettingsRepository repository) : ISettingsS
         if (setting.Version != request.Version)
             throw new ConflictException("Restaurant settings changed. Reload before saving.");
 
+        if (request.ReceiptPaperWidth is not (null or 58 or 80))
+            throw new RequestValidationException(["Choose 58 mm or 80 mm receipt paper."]);
+        setting.ReceiptPaperWidth = request.ReceiptPaperWidth ?? setting.ReceiptPaperWidth;
+        if (RestaurantLogoStorage.IsLogoUrl(request.LogoUrl) &&
+            await logos.ReadAsync(request.LogoUrl![RestaurantLogoStorage.PublicPrefix.Length..], ct) is null)
+            throw new RequestValidationException(["The restaurant logo could not be found."]);
         setting.NameEn = request.NameEn.Trim();
         setting.NameKh = request.NameKh.Trim();
         setting.LogoUrl = Optional(request.LogoUrl);
@@ -52,5 +58,5 @@ public sealed class SettingsService(ISettingsRepository repository) : ISettingsS
         x.NameEn, x.NameKh, x.LogoUrl, x.Address, x.Phone, x.Email, x.OpeningHours, x.Currency,
         x.UsdToKhrRate, x.TaxPercent, x.ServiceChargePercent, x.ReceiptHeader, x.ReceiptFooter,
         x.PaymentMethods, x.AutoConfirmOrders, x.TableSessionTimeoutMinutes, x.TimeZone, x.DefaultLanguage,
-        x.EnabledLanguages, x.Version);
+        x.EnabledLanguages, x.Version, x.ReceiptPaperWidth);
 }

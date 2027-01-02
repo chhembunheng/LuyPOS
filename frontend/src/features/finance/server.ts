@@ -32,7 +32,7 @@ export function reportQuery(params: Search, kind: string) {
 }
 
 export function allowedReport(employee: EmployeeSession, [kind, , permission]: typeof reportOptions[number]) {
-  return can(employee, permission) && (kind !== "profit" || can(employee, "report.revenue"));
+  return can(employee, permission) && (kind !== "daily-closing" || employee.role === "OWNER") && (kind !== "profit" || can(employee, "report.revenue"));
 }
 
 export function rangeTooLong(query: URLSearchParams) {

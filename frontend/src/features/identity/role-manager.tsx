@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/page-header";
 import { toast } from "sonner";
 
 import { Checkbox } from "@/components/ui/checkbox";
@@ -64,7 +65,7 @@ export function RoleManager({ roles, catalog }: { roles: Role[]; catalog: Capabi
   }, [router, t]);
   const getColumns = useCallback((): ColumnDef<Role, unknown>[] => [
     { accessorKey: "name", header: ({ column }) => <DataTableColumnHeader column={column} title="Role name" />,
-      cell: ({ row }) => <span className="font-semibold">{row.original.name}</span>, size: 240 },
+      cell: ({ row }) => <div><span className="font-semibold">{row.original.nameKh || row.original.name}</span>{row.original.nameKh && row.original.nameKh !== row.original.name && <span className="block text-xs text-muted-foreground">{row.original.name}</span>}</div>, size: 240 },
     { accessorKey: "code", header: ({ column }) => <DataTableColumnHeader column={column} title="Role code" />, size: 150 },
     { accessorKey: "isBuiltIn", header: ({ column }) => <DataTableColumnHeader column={column} title="Type" />,
       cell: ({ row }) => <Badge variant={row.original.isProtected ? "warning" : "outline"}><Message text={row.original.isProtected ? "Protected" : row.original.isBuiltIn ? "Built-in" : "Custom"} /></Badge>, size: 120 },
@@ -87,12 +88,9 @@ export function RoleManager({ roles, catalog }: { roles: Role[]; catalog: Capabi
   ], [deleting, remove]);
   return (
     <section className="max-w-7xl space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-semibold"><Message text="Roles and permissions" /></h1>
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={() => { setEditor("new"); }}><Plus aria-hidden="true" /> <Message text="Add role" /></Button>
-        </div>
-      </div>
+      <PageHeader title={<Message text="Roles and permissions" />}>
+        <Button onClick={() => { setEditor("new"); }}><Plus aria-hidden="true" /> <Message text="Add role" /></Button>
+      </PageHeader>
       <ConfirmActionDialog confirmation={confirmation} busy={deleting} error={deleteError}
         onClose={() => { setConfirmation(null); setDeleteError(""); }} />
       {disabled.length > 0 && <EnableCapabilities catalog={disabled} onEnabled={() => {

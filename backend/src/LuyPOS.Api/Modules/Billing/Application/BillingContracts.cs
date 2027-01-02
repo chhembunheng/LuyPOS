@@ -33,7 +33,7 @@ public sealed record InvoiceView(long Id, string Number, long SessionId, string 
     decimal UsdToKhrRate, ReceiptBrand Brand, string Cashier, DateTime? CreatedAt, DateTime? CheckedOutAt,
     decimal Subtotal, decimal Discount, string? DiscountReason, decimal Tax, decimal ServiceCharge,
     decimal Total, decimal TotalUsd, decimal TotalKhr, decimal NetPaid, decimal Refunded, decimal Balance, string State,
-    InvoiceLine[] Items, PaymentView[] Payments, string[] PaymentMethods);
+    InvoiceLine[] Items, PaymentView[] Payments, string[] PaymentMethods, int ReceiptPaperWidth = 80);
 public sealed record InvoiceListItem(long Id, string Number, string TableNumber, string Currency, decimal Total,
     decimal Balance, string State, DateTime? CreatedAt, DateTime? CheckedOutAt);
 public sealed record InvoicePage(InvoiceListItem[] Items, int Page, int Total);

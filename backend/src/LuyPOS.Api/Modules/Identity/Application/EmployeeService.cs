@@ -29,7 +29,7 @@ public sealed class EmployeeService(IEmployeeRepository employees, IAuthReposito
     public async Task<EmployeeResponse> CreateAsync(EmployeeCreateRequest request, long actor, string sid, CancellationToken ct)
     {
         if (!EmployeeRules.ValidPassword(request.Password))
-            throw new RequestValidationException(["Provide a password of 12 to 128 characters."]);
+            throw new RequestValidationException([EmployeeRules.PasswordLengthMessage]);
 
         await using var transaction = await employees.LockAsync(ct);
         await AuthorizeAsync(actor, sid, null, ct);
@@ -93,7 +93,7 @@ public sealed class EmployeeService(IEmployeeRepository employees, IAuthReposito
         if (request.NewPassword is not null)
         {
             if (!EmployeeRules.ValidPassword(request.NewPassword))
-                throw new RequestValidationException(["Use a password of 12 to 128 characters."]);
+                throw new RequestValidationException([EmployeeRules.PasswordLengthMessage]);
             user.Password = hasher.HashPassword(user, request.NewPassword);
             await employees.RevokeSessionsAsync(id, ct);
         }
@@ -204,13 +204,14 @@ public sealed class EmployeeService(IEmployeeRepository employees, IAuthReposito
     private static EmployeeResponse ToDto(User user, bool includeGrants)
     {
         var role = EmployeeAccess.RoleOf(user);
-        var roleName = user.UserRoles.FirstOrDefault(x => x.DeletedAt == null && x.Role.Code == role)
-            ?.Role.Translations.FirstOrDefault()?.Name;
+        var roleName = user.UserRoles.FirstOrDefault(x => x.DeletedAt == null && x.Role.Code == role) is { } link
+            ? EmployeeAccess.RoleLabel(link.Role, "en") ?? link.Role.Translations.FirstOrDefault()?.Name : null;
         var roles = EmployeeAccess.RolesOf(user);
-        var roleNames = roles.Select(code => user.UserRoles.First(x => x.DeletedAt == null && x.Role.Code == code)
-            .Role.Translations.FirstOrDefault()?.Name ?? code).ToArray();
+        var assigned = roles.Select(code => user.UserRoles.First(x => x.DeletedAt == null && x.Role.Code == code).Role).ToArray();
+        var roleNames = assigned.Select(item => EmployeeAccess.RoleLabel(item, "en") ?? item.Translations.FirstOrDefault()?.Name ?? item.Code!).ToArray();
+        var roleNamesKh = assigned.Select(item => EmployeeAccess.RoleLabel(item, "km") ?? EmployeeAccess.RoleLabel(item, "en") ?? item.Code!).ToArray();
         return new EmployeeResponse(user.Id, user.Name, user.Email, role, roleName, user.Enabled,
             includeGrants ? EmployeeAccess.DirectPermissions(user) : [],
-            includeGrants ? EmployeeAccess.DeniedPermissions(user) : [], roles, roleNames);
+            includeGrants ? EmployeeAccess.DeniedPermissions(user) : [], roles, roleNames, EmployeeAccess.DisplayName(user), roleNamesKh, EmployeeAccess.DisplayName(user, "en"));
     }
 }

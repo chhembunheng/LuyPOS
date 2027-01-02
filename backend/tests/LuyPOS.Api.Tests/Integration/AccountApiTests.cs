@@ -7,6 +7,27 @@ namespace LuyPOS.Api.Tests.Integration;
 public sealed partial class RestaurantApiTests
 {
     [PostgresFact]
+    public async Task Employee_password_policy_accepts_eight_characters_for_creation_change_and_reset()
+    {
+        using var owner = await LoginAsync(Owner, OwnerPassword);
+        var request = new EmployeeCreateRequest("eight-char-password", "eight-char@example.test", "Abc1234", "STAFF", []);
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PostAsJsonAsync("/api/employees", request)).StatusCode);
+        var employee = await CreateAsync<EmployeeResponse>(owner, "/api/employees", request with { Password = "Abc12345" });
+        using var staff = await LoginAsync(employee.Username, "Abc12345");
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await staff.PutAsJsonAsync("/api/auth/account/password",
+            new ChangePasswordRequest("Abc12345", "Def6789", "Def6789"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await staff.PutAsJsonAsync("/api/auth/account/password",
+            new ChangePasswordRequest("Abc12345", "Def67890", "Def67890"))).StatusCode);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PutAsJsonAsync($"/api/employees/{employee.Id}/access",
+            new EmployeeAccessRequest("Ghi1234", []))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await owner.PutAsJsonAsync($"/api/employees/{employee.Id}/access",
+            new EmployeeAccessRequest("Ghi12345", []))).StatusCode);
+        using var changed = await LoginAsync(employee.Username, "Ghi12345");
+        Assert.Equal(HttpStatusCode.OK, (await changed.GetAsync("/api/auth/account")).StatusCode);
+    }
+    [PostgresFact]
     public async Task Staff_can_manage_only_their_own_account_and_revoke_other_sessions()
     {
         using var owner = await LoginAsync(Owner, OwnerPassword);

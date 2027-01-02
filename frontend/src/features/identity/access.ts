@@ -3,6 +3,9 @@ import { inventoryRoutes } from "../inventory/routes.ts";
 import { menuManagementRoute } from "./role-routes.ts";
 import type { CapabilityNode } from "./role-types";
 import { financeRoutes } from "../finance/routes.ts";
+import { catalogRoutes } from "../catalog/routes.ts";
+
+export { catalogRoutes } from "../catalog/routes.ts";
 
 export type EmployeeSession = {
   id: number;
@@ -12,14 +15,6 @@ export type EmployeeSession = {
   avatar?: string | null;
   branchId?: number;
 };
-
-export const catalogRoutes = {
-  categories: { page: "/categories", resource: "categories", permission: "category", label: "Categories" },
-  products: { page: "/products", resource: "products", permission: "product", label: "Products" },
-  modifiers: { page: "/modifiers", resource: "modifiers", permission: "modifier", label: "Modifiers" },
-  variants: { page: "/variants", resource: "variants", permission: "variant", label: "Variants" },
-  stations: { page: "/stations", resource: "stations", permission: "station", label: "Preparation stations" },
-} as const;
 
 export const diningRoutes = {
   areas: { page: "/dining-areas", resource: "dining-areas", permission: "area", label: "Dining areas" },
@@ -80,7 +75,7 @@ export function canOpenWorkspace(session: EmployeeSession, workspace: Workspace)
   return (![menuManagementRoute, "/branches"].includes(workspace.href) || session.role === "OWNER") && can(session, workspace.permission) && (!workspace.anyOf || workspace.anyOf.some(permission => can(session, permission)));
 }
 
-export type WorkspaceLink = Pick<Workspace, "href" | "label" | "group"> & { groupKey?: string; submenu?: string; submenuKey?: string; icon?: string | null; groupIcon?: string | null; submenuIcon?: string | null };
+export type WorkspaceLink = Pick<Workspace, "href" | "label" | "group"> & { groupKey?: string; submenu?: string; submenuKey?: string; icon?: string | null; groupIcon?: string | null; submenuIcon?: string | null; customGroup?: boolean; customLabel?: boolean };
 
 export function getWorkspaceLinks(session: EmployeeSession): WorkspaceLink[] {
   return workspaces.filter(workspace => canOpenWorkspace(session, workspace)).map(({ href, label, group }) => ({ href, label, group }));
@@ -114,6 +109,7 @@ export function workspaceSubmenuLabel(label: string): string {
 
 export function workspaceNodeLabel(node: CapabilityNode): string {
   if (node.customName) return node.label;
+  if (node.slug?.startsWith("access-catalog.sidebar-") || (node.kind === "PAGE" && node.slug && node.route)) return node.label;
   if (node.kind === "MODULE") return workspaceMenuLabel(node.label);
   if (node.kind === "SUBMODULE") return workspaceSubmenuLabel(node.label);
   if (node.kind === "PAGE") return workspaceForPage(node)?.label ?? node.label;
@@ -139,18 +135,23 @@ export function orderedWorkspaceLinks(session: EmployeeSession, catalog: Capabil
   for (const menu of catalog) {
     const group = workspaceNodeLabel(menu);
     const groupKey = menu.slug ? String(menu.id) : undefined;
-    for (const submenu of menu.children) {
-      for (const page of submenu.children) {
+    for (const child of menu.children) {
+      const submenu = child.kind === "SUBMODULE" ? child : undefined;
+      for (const page of submenu ? submenu.children : [child]) {
+        if (page.kind !== "PAGE") continue;
         const workspace = workspaceForPage(page);
         if (workspace?.href === dashboardRoute && dashboard) {
-          dashboard.icon = page.icon;
+          dashboard.icon = page.icon ?? menu.icon;
           dashboard.label = workspaceNodeLabel(page);
+          if (page.customName) dashboard.customLabel = true;
         }
         const link = workspace && links.get(workspace.href);
         if (!link) continue;
-        ordered.push({ ...link, label: workspaceNodeLabel(page), group, submenu: workspaceNodeLabel(submenu),
-          ...(groupKey ? { groupKey, submenuKey: String(submenu.id) } : {}),
-          icon: page.icon, groupIcon: menu.icon ?? workspaceMenuDefaultIcon(menu), submenuIcon: submenu.icon });
+        ordered.push({ ...link, label: workspaceNodeLabel(page), group, ...(submenu ? { submenu: workspaceNodeLabel(submenu) } : {}),
+          ...(groupKey ? { groupKey, ...(submenu ? { submenuKey: String(submenu.id) } : {}) } : {}),
+          ...(menu.customName || submenu?.customName || (submenu?.slug && menu.slug && !submenu.slug.startsWith(menu.slug + ".")) || (page.slug && submenu?.slug && !page.slug.startsWith(submenu.slug + ".")) ? { customGroup: true } : {}),
+          ...(page.customName ? { customLabel: true } : {}),
+          icon: page.icon, groupIcon: menu.icon ?? workspaceMenuDefaultIcon(menu), ...(submenu ? { submenuIcon: submenu.icon } : {}) });
         links.delete(link.href);
       }
     }
@@ -160,5 +161,5 @@ export function orderedWorkspaceLinks(session: EmployeeSession, catalog: Capabil
 
 export function orderedWorkspaceGroups(links: WorkspaceLink[]) {
   const groups = [...new Set(links.map(link => link.groupKey ?? link.group))];
-  return links.some(link => link.submenu) ? groups : [undefined, ...workspaceGroups].filter(group => groups.includes(group));
+  return links.some(link => link.submenu || link.groupKey) ? groups : [undefined, ...workspaceGroups].filter(group => groups.includes(group));
 }

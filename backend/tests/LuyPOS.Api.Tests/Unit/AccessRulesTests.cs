@@ -8,6 +8,16 @@ namespace LuyPOS.Api.Tests.Unit;
 public sealed class AccessRulesTests
 {
     [Fact]
+    public void Password_policy_accepts_eight_characters_and_rejects_values_outside_the_range()
+    {
+        Assert.False(EmployeeRules.ValidPassword(null));
+        Assert.False(EmployeeRules.ValidPassword("1234567"));
+        Assert.False(EmployeeRules.ValidPassword("        "));
+        Assert.True(EmployeeRules.ValidPassword("12345678"));
+        Assert.True(EmployeeRules.ValidPassword(new string('a', 128)));
+        Assert.False(EmployeeRules.ValidPassword(new string('a', 129)));
+    }
+    [Fact]
     public void Every_permission_has_a_catalog_page_and_presets_grant_only_assignable_permissions()
     {
         Assert.All(PermissionCatalog.All, code => Assert.Contains(code.Split('.')[0], CapabilityTree.Pages.Keys));

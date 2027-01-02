@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/page-header";
 import { toast } from "sonner";
 
 import { Checkbox } from "@/components/ui/checkbox";
@@ -180,10 +181,9 @@ export function SuppliersScreen({ employee, result, query }: { employee: Employe
   }), []);
 
   return <section className="max-w-7xl space-y-4">
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-3xl font-semibold"><Message text="Suppliers" /></h1>
+    <PageHeader title={<Message text="Suppliers" />}>
       {can(employee, "supplier.create") && <Button type="button" onClick={() => { setError(""); setEditor("new"); }}><Plus aria-hidden="true" /> <Message text="Add supplier" /></Button>}
-    </header>
+    </PageHeader>
     <InventoryNav employee={employee} current={inventoryRoutes.suppliers} />
     <ConfirmActionDialog confirmation={confirmation} busy={busy} error={error} onClose={() => setConfirmation(null)} />
     {error && !confirmation && <Alert variant="destructive" role="alert">{error}</Alert>}
